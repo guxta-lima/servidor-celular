@@ -293,7 +293,7 @@ function formNovo(modelo) {
   const java = modelo === 'java';
   gaveta(java ? 'novo app Spring Boot / Java' : modelo === 'php' ? 'novo site PHP' : 'novo site estático', `
     <form id="f-novo" class="grid" style="gap:14px">
-      <label class="field">nome do site<input name="nome" placeholder="${java ? 'minha-api' : 'minha-loja'}" pattern="[a-z0-9][a-z0-9-]{1,29}" required spellcheck="false" autocapitalize="off"></label>
+      <label class="field">nome do site<input name="nome" placeholder="${java ? 'minha-api' : 'minha-loja'}" pattern="[a-z0-9][a-z0-9\\-]{1,29}" required spellcheck="false" autocapitalize="off"></label>
       <label class="field">descrição (opcional)<input name="desc" placeholder="${java ? 'API de pedidos' : 'Landing page da loja'}"></label>
       ${java ? `<div class="field">memória máxima (heap)<div class="chips" id="xmx">${['128m', '200m', '256m', '384m'].map(m => `<button type="button" class="chip ${m === '200m' ? 'on' : ''}" data-v="${m}">${m}</button>`).join('')}</div></div>
       <label class="field">arquivo .jar (pode enviar depois)<input type="file" name="jar" accept=".jar,.war" style="padding-top:8px"></label>

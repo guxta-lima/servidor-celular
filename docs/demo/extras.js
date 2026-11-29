@@ -240,7 +240,7 @@ function gavetaUsuario(nome) {
   const u = st.usuarios?.find(x => x.user === nome);
   gaveta(u ? `editar ${u.user}` : 'novo usuário', `
     <form id="f-user" class="grid" style="gap:14px">
-      <label class="field">usuário<input name="user" value="${esc(u?.user || '')}" ${u ? 'readonly' : ''} pattern="[a-z][a-z0-9._-]{1,23}" required spellcheck="false" autocapitalize="off"></label>
+      <label class="field">usuário<input name="user" value="${esc(u?.user || '')}" ${u ? 'readonly' : ''} pattern="[a-z][a-z0-9._\\-]{1,23}" required spellcheck="false" autocapitalize="off"></label>
       <div class="field">papel<div class="papeis">${Object.entries(PAPEL_NOME).map(([k, v]) => `<label class="papel"><input type="radio" name="papel" value="${k}" ${(u?.papel || 'dev') === k ? 'checked' : ''}>
         <b>${v}</b><small>${{ admin: 'tudo: serviços, usuários, segurança', dev: 'sites, publicar, arquivos, bancos, logs', leitura: 'só vê painel, sites e logs' }[k]}</small></label>`).join('')}</div></div>
       <label class="field">${u ? 'nova senha (deixe em branco para manter)' : 'senha'}<input name="senha" type="password" autocomplete="new-password" ${u ? '' : 'required'} minlength="4"></label>

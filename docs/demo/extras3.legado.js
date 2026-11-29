@@ -61,7 +61,7 @@ async function abaCompartilhar() {
         <div class="acts-row"><button class="btn btn-sm" data-ccopy="${esc(p.url)}">copiar</button><button class="btn btn-sm" data-cenviar="${esc(p.url)}">enviar\u2026</button>
         ${w ? `<button class="btn btn-sm btn-danger" data-pubrem="${esc(p.slug)}">fechar</button>` : ""}</div></li>`).join("")}</ul>` : ""}
       ${w ? `<form id="f-pub" class="form-inline" style="margin-top:4px"><span class="mono c-muted">${esc(base.replace(/^https?:\/\//, ""))}/</span>
-        <input name="slug" value="${pubs.length ? "" : esc(s.nome)}" placeholder="palavra (ex.: ${esc(s.nome)})" pattern="[a-z0-9][a-z0-9-]{1,29}" required spellcheck="false" style="max-width:220px">
+        <input name="slug" value="${pubs.length ? "" : esc(s.nome)}" placeholder="palavra (ex.: ${esc(s.nome)})" pattern="[a-z0-9][a-z0-9\\-]{1,29}" required spellcheck="false" style="max-width:220px">
         <button class="btn btn-primary">${pubs.length ? "adicionar outro" : "abrir endere\xE7o"}</button></form>` : ""}
     </section>
     <div style="height:14px"></div>`;

@@ -433,7 +433,7 @@ function gavetaUsuario(nome) {
   const u = (_a = st.usuarios) == null ? void 0 : _a.find((x) => x.user === nome);
   gaveta(u ? `editar ${u.user}` : "novo usu\xE1rio", `
     <form id="f-user" class="grid" style="gap:14px">
-      <label class="field">usu\xE1rio<input name="user" value="${esc((u == null ? void 0 : u.user) || "")}" ${u ? "readonly" : ""} pattern="[a-z][a-z0-9._-]{1,23}" required spellcheck="false" autocapitalize="off"></label>
+      <label class="field">usu\xE1rio<input name="user" value="${esc((u == null ? void 0 : u.user) || "")}" ${u ? "readonly" : ""} pattern="[a-z][a-z0-9._\\-]{1,23}" required spellcheck="false" autocapitalize="off"></label>
       <div class="field">papel<div class="papeis">${Object.entries(PAPEL_NOME).map(([k, v]) => `<label class="papel"><input type="radio" name="papel" value="${k}" ${((u == null ? void 0 : u.papel) || "dev") === k ? "checked" : ""}>
         <b>${v}</b><small>${{ admin: "tudo: servi\xE7os, usu\xE1rios, seguran\xE7a", dev: "sites, publicar, arquivos, bancos, logs", leitura: "s\xF3 v\xEA painel, sites e logs" }[k]}</small></label>`).join("")}</div></div>
       <label class="field">${u ? "nova senha (deixe em branco para manter)" : "senha"}<input name="senha" type="password" autocomplete="new-password" ${u ? "" : "required"} minlength="4"></label>
