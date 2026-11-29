@@ -121,6 +121,44 @@ public static class B
         return Cartao(s, margem: new Thickness(0, 0, 12, 12));
     }
 
+    /// <summary>Lista de todos os aparelhos plugados, para escolher com qual trabalhar. Vazio se não houver nenhum.</summary>
+    public static UIElement? Seletor(ServidorCelular.Servicos.EstadoCelular e, string titulo = "Aparelhos conectados")
+    {
+        if (e.Aparelhos.Count == 0) return null;
+        var w = new WrapPanel();
+        foreach (var a in e.Aparelhos)
+        {
+            var (cor, txt) = a.Situacao switch
+            {
+                ServidorCelular.Servicos.SituacaoCelular.Pronto => (Verde, a.Info?.TemServidor == true ? "servidor rodando" : $"pronto · Android {a.Info?.Android}"),
+                ServidorCelular.Servicos.SituacaoCelular.AguardandoPermissao => (Amarelo, "toque em Permitir"),
+                ServidorCelular.Servicos.SituacaoCelular.SemDepuracao => (Amarelo, a.DriverFaltando ? "falta driver ou depuração" : "ligue a depuração USB"),
+                ServidorCelular.Servicos.SituacaoCelular.Iphone => (Vermelho, "iPhone: não suportado"),
+                _ => (Apagado, ""),
+            };
+            var escolhido = a.Id == e.Atual?.Id;
+            var linha = new StackPanel { Orientation = Orientation.Horizontal };
+            linha.Children.Add(new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = cor, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+            linha.Children.Add(Pilha(
+                T(a.Titulo, "Texto", 13, (Brush)Application.Current.FindResource("TextFillColorPrimaryBrush"), FontWeights.SemiBold),
+                T(txt + (a.PeloWifi ? " · Wi-Fi" : ""), "Rotulo")));
+            var b = new Border
+            {
+                Child = linha, Padding = new Thickness(14, 9, 16, 9), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(8), Cursor = System.Windows.Input.Cursors.Hand,
+                Background = (Brush)Application.Current.FindResource(escolhido ? "VerdeFundo" : "CardBackgroundFillColorDefaultBrush"),
+                BorderBrush = escolhido ? Verde : (Brush)Application.Current.FindResource("CardStrokeColorDefaultBrush"),
+                BorderThickness = new Thickness(escolhido ? 1.5 : 1), ToolTip = $"{a.Detalhe} · {a.Id}",
+            };
+            var id = a.Id;
+            b.MouseLeftButtonUp += (_, _) => ServidorCelular.Servicos.MonitorCelular.Atual.Escolher(id);
+            w.Children.Add(b);
+        }
+        var s = Pilha(T(e.Aparelhos.Count > 1 ? $"{titulo} ({e.Aparelhos.Count}) — clique para escolher" : titulo, "Rotulo"), w);
+        s.Margin = new Thickness(0, 0, 0, 8);
+        ((FrameworkElement)s.Children[0]).Margin = new Thickness(0, 0, 0, 6);
+        return s;
+    }
+
     public static InfoBar Info(string titulo, string texto, InfoBarSeverity tipo, bool fechavel = false) => new()
     {
         Title = titulo, Message = texto, Severity = tipo, IsOpen = true, IsClosable = fechavel, Margin = new Thickness(0, 0, 0, 12),

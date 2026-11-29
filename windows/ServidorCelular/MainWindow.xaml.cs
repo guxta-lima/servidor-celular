@@ -19,35 +19,44 @@ public partial class MainWindow
             Mostrar(MonitorCelular.Atual.Estado);
             // faltou algo essencial no PC? vai direto para Dependências
             if (Ferramentas.Adb == null || Ferramentas.WebView2Versao() == null) Nav.Navigate(typeof(PaginaDependencias));
+            // atalho: ServidorCelular.exe --pagina celular|instalar|painel|tela|ferramentas|dependencias|sobre
+            var args = Environment.GetCommandLineArgs();
+            var i = Array.IndexOf(args, "--pagina");
+            if (i >= 0 && i + 1 < args.Length && Type.GetType($"ServidorCelular.Paginas.Pagina{char.ToUpper(args[i + 1][0])}{args[i + 1][1..].ToLower()}") is { } t)
+                Nav.Navigate(t);
         };
         MonitorCelular.Atual.Mudou += e => Dispatcher.Invoke(() => Mostrar(e));
+        MonitorCelular.Atual.Plugou += a => Dispatcher.Invoke(() => Plugou(a));
     }
-
-    static SituacaoCelular _ultima = SituacaoCelular.Nenhum;
 
     void Mostrar(EstadoCelular e)
     {
         var (cor, titulo, texto) = e.Situacao switch
         {
-            SituacaoCelular.Pronto => ("Verde", e.Info!.Nome, e.Info.TemServidor ? "servidor rodando" : $"Android {e.Info.Android} · pronto"),
-            SituacaoCelular.AguardandoPermissao => ("Amarelo", "Toque em Permitir", "no celular"),
-            SituacaoCelular.SemDepuracao => ("Amarelo", "Celular no cabo", "ligue a depuração USB"),
-            SituacaoCelular.Iphone => ("Vermelho", "iPhone detectado", "ainda não suportado"),
-            SituacaoCelular.Varios => ("Amarelo", "Vários aparelhos", "deixe só um no cabo"),
+            SituacaoCelular.Pronto => ("Verde", e.Atual!.Titulo, e.Info!.TemServidor ? "servidor rodando" : $"Android {e.Info.Android} · pronto"),
+            SituacaoCelular.AguardandoPermissao => ("Amarelo", e.Atual!.Titulo, "toque em Permitir nele"),
+            SituacaoCelular.SemDepuracao => ("Amarelo", e.Atual!.Titulo, "ligue a depuração USB"),
+            SituacaoCelular.Iphone => ("Vermelho", e.Atual!.Titulo, "iPhone: ainda não suportado"),
             SituacaoCelular.SemAdb => ("Apagado", "Falta o ADB", "veja Dependências"),
             _ => ("Apagado", "Nenhum celular", "plugue pelo cabo USB"),
         };
+        if (e.Aparelhos.Count > 1) texto = $"+{e.Aparelhos.Count - 1} aparelho(s) · {texto}";
         PilulaPonto.Fill = (Brush)FindResource(cor);
         PilulaTitulo.Text = titulo; PilulaTexto.Text = texto;
+    }
 
-        // plugou um celular agora: leva para a tela Celular (só quando a situação muda)
-        if (e.Situacao != _ultima && e.Situacao is SituacaoCelular.Pronto or SituacaoCelular.SemDepuracao or SituacaoCelular.AguardandoPermissao or SituacaoCelular.Iphone)
-        {
-            if (!IsVisible || WindowState == WindowState.Minimized)
-                App.Avisar(titulo, e.Situacao == SituacaoCelular.Pronto ? "Celular reconhecido. Clique para ver." : texto);
-            else if (!PaginaInstalar.Rodando) Nav.Navigate(typeof(PaginaCelular));
-        }
-        _ultima = e.Situacao;
+    /// <summary>Plugou um aparelho novo: ele vira o escolhido; leva para a tela Celular (ou avisa, se o app estiver escondido).</summary>
+    void Plugou(Aparelho a)
+    {
+        if (!IsVisible || WindowState == WindowState.Minimized)
+            App.Avisar(a.Titulo, a.Situacao switch
+            {
+                SituacaoCelular.Pronto => "Aparelho reconhecido. Clique para ver.",
+                SituacaoCelular.AguardandoPermissao => "Toque em Permitir na tela do aparelho.",
+                SituacaoCelular.Iphone => "iPhone ainda não é suportado.",
+                _ => "Ligue a depuração USB no aparelho.",
+            });
+        else if (!PaginaInstalar.Rodando) Nav.Navigate(typeof(PaginaCelular));
     }
 
     void Pilula_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => Nav.Navigate(typeof(PaginaCelular));

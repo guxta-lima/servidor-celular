@@ -26,6 +26,8 @@ public partial class PaginaCelular : Page
     void Montar(EstadoCelular e)
     {
         Corpo.Children.Clear();
+        if (B.Seletor(e) is { } sel) Corpo.Children.Add(sel);
+        var nome = e.Atual?.Titulo ?? "";
         switch (e.Situacao)
         {
             case SituacaoCelular.SemAdb:
@@ -43,8 +45,8 @@ public partial class PaginaCelular : Page
             case SituacaoCelular.SemDepuracao:
             {
                 var p = B.Pilha(
-                    B.Cabecalho(SymbolRegular.UsbStick24, B.Amarelo, "Celular no cabo, mas ainda sem acesso",
-                        $"O Windows está vendo: {e.Detalhe}. Falta ligar a depuração USB:"),
+                    B.Cabecalho(SymbolRegular.UsbStick24, B.Amarelo, $"{nome}: no cabo, mas ainda sem acesso",
+                        "O Windows está vendo o aparelho, mas o ADB não. Falta ligar a depuração USB:"),
                     B.Passos(PassosDepuracao));
                 if (e.DriverFaltando || (e.Detalhe.StartsWith("Samsung") && !Ferramentas.DriverSamsungInstalado()))
                     p.Children.Add(B.Info("Pode faltar o driver USB",
@@ -60,34 +62,29 @@ public partial class PaginaCelular : Page
 
             case SituacaoCelular.AguardandoPermissao:
                 Corpo.Children.Add(B.Cartao(B.Pilha(
-                    B.Cabecalho(SymbolRegular.PhoneLock24, B.Amarelo, "Toque em \"Permitir\" no celular",
-                        "Apareceu a pergunta \"Permitir depuração USB?\" na tela do celular. Marque \"Sempre permitir deste computador\" e toque em Permitir."),
+                    B.Cabecalho(SymbolRegular.PhoneLock24, B.Amarelo, $"Toque em \"Permitir\" no {nome}",
+                        "Apareceu a pergunta \"Permitir depuração USB?\" na tela do aparelho. Marque \"Sempre permitir deste computador\" e toque em Permitir."),
                     B.T("Não apareceu? Desbloqueie a tela do celular, ou desplugue e plugue o cabo de novo.", "Rotulo"))));
                 break;
 
             case SituacaoCelular.Iphone:
                 Corpo.Children.Add(B.Cartao(B.Pilha(
                     B.Cabecalho(SymbolRegular.ErrorCircle24, B.Vermelho, "iPhone ainda não é suportado",
-                        $"Detectei: {e.Detalhe}. Este projeto roda o servidor dentro do Termux, que só existe no Android. " +
+                        $"Detectei: {nome}. Este projeto roda o servidor dentro do Termux, que só existe no Android. " +
                         "No iPhone (iOS) a Apple não permite instalar um servidor assim. Use um celular ou tablet Android 7+ — até um bem antigo serve."),
                     B.Botoes(B.Botao("Ver por que (Sobre)", SymbolRegular.Info24, () => Ui.Navegar(typeof(PaginaSobre))))),
                     (System.Windows.Media.Brush)FindResource("VermelhoFundo")));
                 break;
 
-            case SituacaoCelular.Varios:
-                Corpo.Children.Add(B.Cartao(B.Cabecalho(SymbolRegular.Warning24, B.Amarelo, "Mais de um aparelho conectado",
-                    $"Vejo: {e.Detalhe}. Deixe plugado só o celular que vai virar servidor.")));
-                break;
-
             case SituacaoCelular.Pronto:
-                Detalhes(e.Info!);
+                Detalhes(e.Info!, nome);
                 break;
         }
     }
 
-    void Detalhes(InfoCelular i)
+    void Detalhes(InfoCelular i, string nome)
     {
-        var titulo = i.TemServidor ? "Servidor rodando neste celular" : "Celular reconhecido";
+        var titulo = i.TemServidor ? $"{nome}: servidor rodando" : $"{nome}: reconhecido";
         var sub = $"{i.Nome} · Android {i.Android} · {i.Abi}" + (i.Ip != "" ? $" · Wi-Fi {i.Ip}" : " · sem Wi-Fi");
         Corpo.Children.Add(B.Cartao(B.Cabecalho(i.TemServidor ? SymbolRegular.Server24 : SymbolRegular.PhoneCheckmark20, B.Verde, titulo, sub)));
 

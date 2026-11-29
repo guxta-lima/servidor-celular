@@ -28,7 +28,7 @@ que qualquer pessoa consiga: baixar um `Setup.exe`, clicar em avançar, plugar o
 | Tela | O que faz |
 |---|---|
 | **Início** | seus servidores em cartões (online/offline, tempo de resposta), atalhos para painel e sites |
-| **Celular** | o celular plugado agora: modelo, Android, armazenamento, RAM, bateria, se já tem o servidor. Avisa: depuração USB desligada, "toque em Permitir", iPhone não suportado, **armazenamento cheio → recomenda formatar** |
+| **Celular** | todos os aparelhos plugados (escolha um) e os dados do escolhido: modelo, Android, armazenamento, RAM, bateria, se já tem o servidor. Avisa: depuração USB desligada, "toque em Permitir", iPhone não suportado, **armazenamento cheio → recomenda formatar** |
 | **Instalar** | assistente em etapas: verificação → limpeza (seguro/servidor/nenhuma, com a lista) → apps → ajustes → instalação dentro do Termux (progresso ao vivo) → pronto (endereço e senha) |
 | **Painel** | o painel web do servidor escolhido, dentro da janela (WebView2) |
 | **Tela** | espelhar e controlar o celular pelo cabo ou Wi-Fi (scrcpy) |
@@ -39,6 +39,9 @@ que qualquer pessoa consiga: baixar um `Setup.exe`, clicar em avançar, plugar o
 
 ## Regras do reconhecimento
 
+- **Vários aparelhos ao mesmo tempo:** o app lista todos os que estão no cabo (ou no ADB pelo Wi-Fi), cada um com a sua
+  situação e o nome que o Windows mostra ("Galaxy A5 (2016)", "Tab A8 de …"). Clique num para escolher; o último plugado
+  já vem escolhido. Celular, Instalar, Tela e Ferramentas trabalham sempre com o escolhido.
 - Celular aparece pelo ADB (`adb devices -l`) e pelo Windows (eventos de dispositivo USB), para avisar também quando o
   cabo está plugado mas a depuração USB está desligada.
 - Apple (VID `05AC`) → aviso "iPhone ainda não é suportado".

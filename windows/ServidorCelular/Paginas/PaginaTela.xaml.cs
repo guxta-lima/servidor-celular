@@ -17,6 +17,7 @@ public partial class PaginaTela : Page
     void Montar(EstadoCelular e)
     {
         Corpo.Children.Clear();
+        if (B.Seletor(e, "Qual aparelho espelhar") is { } sel && Ferramentas.Scrcpy != null) Corpo.Children.Add(sel);
         if (Ferramentas.Scrcpy == null)
         {
             Corpo.Children.Add(B.Cartao(B.Pilha(
@@ -26,13 +27,13 @@ public partial class PaginaTela : Page
         }
         if (e.Situacao != SituacaoCelular.Pronto)
         {
-            Corpo.Children.Add(B.Cartao(B.Cabecalho(SymbolRegular.PlugDisconnected24, B.Apagado, "Plugue o celular",
+            Corpo.Children.Add(B.Cartao(B.Cabecalho(SymbolRegular.PlugDisconnected24, B.Apagado, e.Aparelhos.Count == 0 ? "Plugue o celular" : "Este aparelho ainda não está pronto",
                 "Para espelhar, o celular precisa estar no cabo com a depuração USB ligada (veja a tela Celular). Depois de ligar pelo cabo uma vez, dá para usar o Wi-Fi.")));
             return;
         }
         var i = e.Info!;
         Corpo.Children.Add(B.Cartao(B.Pilha(
-            B.Cabecalho(SymbolRegular.ShareScreenStart24, B.Verde, i.Nome, "Pronto para espelhar. Abre numa janela própria; feche a janela para parar."),
+            B.Cabecalho(SymbolRegular.ShareScreenStart24, B.Verde, e.Atual!.Titulo, "Pronto para espelhar. Abre numa janela própria; feche a janela para parar."),
             B.Botoes(
                 B.Botao("Espelhar pelo cabo", SymbolRegular.UsbStick24, () => Espelhar(i.Serial), ControlAppearance.Primary),
                 B.Botao("Espelhar pelo Wi-Fi", SymbolRegular.Wifi124, () => PeloWifi(i))))));

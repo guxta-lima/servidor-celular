@@ -905,6 +905,14 @@ tocados. No A5 a etapa não aparece porque `AVISO_SENHA_INICIAL=0` (decisão de 
   *Acerto:* `pkill -f "…809[9]"` — o colchete impede o padrão de casar com o próprio comando.
 - *Erro:* o estilo do formulário de login estava preso ao `#form-login`; a tela nova saiu com os campos lado a lado.
 
+## Fase — app reconhece todos os aparelhos, não só um (29/11)
+
+**Relato:** pluguei o tablet e o app só mostrava o A5. **Causa:** o reconhecimento foi escrito para um aparelho: se um
+estava pronto, os outros eram ignorados (o tablet estava `unauthorized`, esperando "Permitir"). **Correção:** o monitor
+agora monta uma lista com todos (ADB + dispositivos USB do Windows, casados pelo serial; o nome amigável vem da
+interface MTP do mesmo aparelho, achada pelo `ParentIdPrefix` no registro). As telas ganharam um seletor; o último
+plugado vira o escolhido. Novo atalho `ServidorCelular.exe --pagina celular`.
+
 ## Lições aprendidas
 
 1. **`pkill -f` e `stop` no mesmo comando derrubam a própria sessão SSH.** O padrão casa com a linha de comando do shell remoto que está rodando o próprio comando. Isso aconteceu com o `cloudflared`, o `tunel-vps stop` e o `mariadbd`. Coloque o comando num arquivo de script, ou use `pkill -f "bin/mariadb[d]"`.
@@ -953,4 +961,5 @@ tocados. No A5 a etapa não aparece porque `AVISO_SENHA_INICIAL=0` (decisão de 
 27. **Android 7 + Brasil = fuso errado** (tabela velha com horário de verão). Use `TZ=America/Sao_Paulo` nos serviços do Termux e data/hora automática.
 28. **Dois "religadores" (vigia + comando manual) podem duplicar um serviço.** Scripts de laço devem recusar uma segunda cópia pela lista de processos, não só pelo arquivo de PID.
 29. **`catch {}` em laço de fundo esconde erro de tela.** Registre sempre em arquivo, mesmo que não mostre para a pessoa.
+31. **"Funciona com o meu aparelho" não é teste de "funciona com aparelhos".** Teste com dois plugados ao mesmo tempo.
 30. **Script com perguntas não vira interface.** Para um app, porte a lógica e receba as escolhas prontas antes de começar.

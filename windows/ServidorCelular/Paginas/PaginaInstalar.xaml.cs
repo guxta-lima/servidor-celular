@@ -31,7 +31,7 @@ public partial class PaginaInstalar : Page
     }
 
     string _chave = "";
-    static string Chave(EstadoCelular e) => $"{e.Situacao}|{e.Info?.Serial}|{e.Info?.TemServidor}|{e.Info?.Espaco}";
+    static string Chave(EstadoCelular e) => $"{e.Situacao}|{e.Atual?.Id}|{e.Info?.TemServidor}|{e.Info?.Espaco}|{string.Join(",", e.Aparelhos.Select(a => a.Id + a.Situacao))}";
 
     static T Solto<T>(T el) where T : FrameworkElement
     {
@@ -46,11 +46,13 @@ public partial class PaginaInstalar : Page
         var e = MonitorCelular.Atual.Estado;
         _chave = Chave(e);
         Corpo.Children.Clear();
+        if (B.Seletor(e, "Em qual aparelho instalar") is { } sel) Corpo.Children.Add(sel);
         if (e.Situacao != SituacaoCelular.Pronto)
         {
             Corpo.Children.Add(B.Cartao(B.Pilha(
-                B.Cabecalho(SymbolRegular.PlugDisconnected24, B.Apagado, "Plugue o celular primeiro",
-                    "O assistente começa quando um celular Android estiver conectado e autorizado. A tela Celular mostra o passo a passo."),
+                B.Cabecalho(SymbolRegular.PlugDisconnected24, B.Apagado, e.Aparelhos.Count == 0 ? "Plugue o celular primeiro" : "Este aparelho ainda não está pronto",
+                    e.Aparelhos.Count == 0 ? "O assistente começa quando um celular Android estiver conectado e autorizado. A tela Celular mostra o passo a passo."
+                        : "Escolha um aparelho pronto acima, ou veja na tela Celular o que falta neste."),
                 B.Botoes(B.Botao("Ir para Celular", SymbolRegular.Phone24, () => Ui.Navegar(typeof(PaginaCelular)), ControlAppearance.Primary)))));
             return;
         }
@@ -60,7 +62,7 @@ public partial class PaginaInstalar : Page
             Corpo.Children.Add(B.Info("Este celular não dá", $"Android {i.Android}: o servidor precisa de Android 7 ou mais novo.", InfoBarSeverity.Error));
             return;
         }
-        Corpo.Children.Add(B.Cartao(B.Cabecalho(SymbolRegular.PhoneCheckmark20, B.Verde, i.Nome,
+        Corpo.Children.Add(B.Cartao(B.Cabecalho(SymbolRegular.PhoneCheckmark20, B.Verde, e.Atual!.Titulo,
             $"Android {i.Android} · {Formatar.Bytes(i.DadosLivre)} livres · bateria {i.Bateria}%{(i.Carregando ? " (carregando)" : "")}")));
         if (i.Espaco == NivelEspaco.Cheio)
             Corpo.Children.Add(B.Info("Armazenamento quase cheio", "Recomendo formatar o celular antes (veja a tela Celular) ou escolher a limpeza \"Servidor dedicado\".", InfoBarSeverity.Error));

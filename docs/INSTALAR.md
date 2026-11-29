@@ -26,7 +26,7 @@ de root. Ideal é usar um aparelho dedicado a ser servidor.
 
 <img src="img/app-celular.jpg" alt="App reconhecendo o celular" width="760">
 
-1. Baixe o **`ServidorCelular-Setup-2.1.0.exe`** em [Releases](https://github.com/guxta-lima/servidor-celular/releases/latest)
+1. Baixe o **`ServidorCelular-Setup-<versão>.exe`** em [Releases](https://github.com/guxta-lima/servidor-celular/releases/latest)
    e abra. Não precisa de administrador. Se o Windows mostrar "O Windows protegeu o computador", clique em
    **Mais informações → Executar assim mesmo** (o instalador não é assinado digitalmente).
 2. Abra o app. Ele confere o PC e instala sozinho o que faltar (menu **Dependências**).
