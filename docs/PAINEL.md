@@ -15,6 +15,7 @@ HTML/CSS/JS puro sem framework, API em PHP puro e dados em JSON. Pensado para ro
 | **Servidor** | aparelho, CPU por núcleo + temperatura, memória/swap, disco por pasta, bateria, rede, portas, processos; limpar caches; **reiniciar o celular** |
 | **Aparelho** | dados do aparelho e tela remota (noVNC pelo próprio painel, só admin) |
 | **Segurança** | sessões ativas, histórico de acessos, bloqueios, IPs bloqueados, política de senhas, **proteções do servidor** (checklist), **firewall da rede local** |
+| **Primeiro acesso** | quem entra com a senha inicial do servidor cria a própria conta de administrador antes de qualquer coisa; o `root` é desativado |
 | **Usuários** | **login mestre dos sistemas** (no topo: escolha login + senha → cadastra no banco de cada site, com o resultado de cada um); criar/editar/desativar usuários e papéis |
 | 🔔 | notificações do vigia (agora + histórico, marcar lidas, conferir agora) |
 
@@ -51,6 +52,7 @@ Todas as chamadas são `GET/POST /api?a=AÇÃO` com JSON. Escrita exige o cabeç
   `ips`, `ip_bloquear`, `ip_desbloquear`, `politica`
 - **Compartilhar**: `comp_listar`, `comp_criar`, `comp_revogar`, `pub_salvar`, `pub_remover` (endereço público); públicos: `comp_info`, `comp_entrar`, `comp_baixar`,
   `comp_check` (nginx)
+- **Primeiro acesso**: `login` e `me` devolvem `primeiro_acesso`; `primeiro_admin` (`{user, senha}`) cria o admin e troca a sessão. Até lá, as outras ações respondem 428.
 - **Login mestre**: `mestre_info`, `mestre_salvar`, `mestre_aplicar`
 - **Vigia**: `alertas`, `alertas_lidos`, `alertas_vigiar`, `alertas_seguranca`
 - **Rede local**: `rede_info`, `rede_salvar`

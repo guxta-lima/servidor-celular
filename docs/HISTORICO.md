@@ -891,6 +891,20 @@ Android.
 - *Erro:* textos pretos em fundo escuro: `Page` não herda a cor do tema. *Acerto:* `Foreground` no topo de cada página.
 - *Acerto:* testar o Setup como usuário (instalação silenciosa, abrir o app instalado, conferir "veio com o app").
 
+## Fase — primeiro acesso: cada dono cria o seu administrador (29/11)
+
+**Pergunta:** quem instala o próprio servidor tem chance de criar o usuário admin dele? **Antes:** não — todo servidor
+começava com `root` + senha inicial aleatória, e trocar a senha era só um aviso.
+
+**Agora:** quem entra com a senha inicial vê só a tela "Crie sua conta de administrador". A API recusa todo o resto
+(428), os sites `/s/` e a tela remota ficam fechados; ao criar, o `root` é desativado e a sessão passa para a conta nova.
+Testado numa **cópia isolada do painel no próprio A5** (outra pasta de dados, porta 8099) — os usuários reais não foram
+tocados. No A5 a etapa não aparece porque `AVISO_SENHA_INICIAL=0` (decisão de manter a senha).
+
+- *Erro repetido:* `pkill -f "php -S …8099"` dentro do `ssh` matou a própria sessão SSH (lição 3 de novo).
+  *Acerto:* `pkill -f "…809[9]"` — o colchete impede o padrão de casar com o próprio comando.
+- *Erro:* o estilo do formulário de login estava preso ao `#form-login`; a tela nova saiu com os campos lado a lado.
+
 ## Lições aprendidas
 
 1. **`pkill -f` e `stop` no mesmo comando derrubam a própria sessão SSH.** O padrão casa com a linha de comando do shell remoto que está rodando o próprio comando. Isso aconteceu com o `cloudflared`, o `tunel-vps stop` e o `mariadbd`. Coloque o comando num arquivo de script, ou use `pkill -f "bin/mariadb[d]"`.

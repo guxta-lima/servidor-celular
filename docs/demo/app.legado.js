@@ -60,6 +60,7 @@ $("#form-login").addEventListener("submit", async (e) => {
     st.papel = j.papel;
     st.senhaFraca = !!j.senha_fraca;
     f.reset();
+    if (j.primeiro_acesso) return mostrarPrimeiro();
     iniciarApp();
     const voltar = new URLSearchParams(location.search).get("voltar");
     if (voltar && voltar.startsWith("/s/")) location.href = voltar;
@@ -676,6 +677,51 @@ $("#pal-list").addEventListener("click", (e) => {
     f();
   }
 });
+function mostrarPrimeiro() {
+  $("#login").hidden = true;
+  $("#app").hidden = true;
+  $("#primeiro").hidden = false;
+  $("#primeiro-velho").textContent = st.user;
+  setTimeout(() => $("#form-primeiro").user.focus(), 200);
+}
+$("#form-primeiro").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, btn = $("button", f), err = $("#primeiro-err");
+  err.textContent = "";
+  if (f.senha.value !== f.senha2.value) {
+    err.textContent = "\u2717 As duas senhas n\xE3o s\xE3o iguais.";
+    f.senha2.focus();
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const j = await api("primeiro_admin", { method: "POST", body: { user: f.user.value.trim().toLowerCase(), senha: f.senha.value } });
+    st.csrf = j.csrf;
+    st.user = j.user;
+    st.papel = j.papel;
+    st.senhaFraca = false;
+    f.reset();
+    $("#primeiro").hidden = true;
+    iniciarApp();
+    toast(j.msg);
+  } catch (x) {
+    err.textContent = "\u2717 " + x.message;
+    const c = $("#primeiro .login-card");
+    c.classList.remove("shake");
+    void c.offsetWidth;
+    c.classList.add("shake");
+  } finally {
+    btn.disabled = false;
+  }
+});
+$("#primeiro-sair").onclick = async (e) => {
+  e.preventDefault();
+  await api("logout", { method: "POST" }).catch(() => {
+  });
+  st.csrf = "";
+  $("#primeiro").hidden = true;
+  mostrarLogin();
+};
 $("#palette").addEventListener("click", (e) => {
   if (e.target.id === "palette") fechar();
 });
@@ -688,7 +734,7 @@ $("#btn-palette").onclick = abrirPaleta;
       st.user = j.user;
       st.papel = j.papel;
       st.senhaFraca = j.senha_fraca;
-      iniciarApp();
+      j.primeiro_acesso ? mostrarPrimeiro() : iniciarApp();
       return;
     }
   } catch (e) {

@@ -45,7 +45,10 @@ também avisa no 🔔 quando:
 
 ## Recomendações
 
-- Troque a senha inicial no primeiro acesso e use uma senha longa no admin.
+- **Primeiro acesso obrigatório:** quem entra com a senha inicial do servidor só consegue criar a própria conta de
+  administrador (nome e senha de 8+ caracteres, diferente da inicial). Até isso, a API recusa tudo (HTTP 428), os sites
+  privados `/s/` e a tela remota ficam fechados. Ao criar, o `root` é desativado. Com `AVISO_SENHA_INICIAL=0` no
+  `config.env` (quem decidiu manter a senha inicial), essa etapa não aparece.
 - Use uma senha forte no droidVNC (`VNC_SENHA`).
 - Remova os links compartilhados que não usar mais.
 - Não marque "incluir banco" em links para terceiros: o dump inclui os usuários do sistema (com hash de senha).

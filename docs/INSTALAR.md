@@ -40,7 +40,8 @@ de root. Ideal é usar um aparelho dedicado a ser servidor.
    com progresso; pode usar outras telas enquanto isso.
 6. No fim aparecem o endereço do painel, a **senha inicial** e a senha da tela remota. Ficam guardados também em
    `%LOCALAPPDATA%\ServidorCelular\credenciais-MODELO.txt`. O servidor entra na sua lista (tela **Início**).
-7. **Abrir o painel** (dentro do próprio app), troque a senha e vá em **Acesso**.
+7. **Abrir o painel** (dentro do próprio app). Entre com `root` e a senha inicial: o painel pede para você **criar a sua
+   conta de administrador** (seu nome e sua senha) e desativa o `root`. Depois, vá em **Acesso**.
 
 Depois de instalado, o app continua útil: abre o painel de cada servidor, **espelha a tela** do celular (scrcpy, pelo
 cabo ou Wi-Fi), abre o SSH, reinicia o celular, restaura os apps removidos e fica na bandeja avisando quando um
@@ -72,7 +73,8 @@ servidor cai e volta. Detalhes em [APP-WINDOWS.md](APP-WINDOWS.md).
    - envia o projeto e roda a instalação dentro do Termux. Dá para acompanhar na tela do celular.
 6. No fim, ele mostra o endereço do painel, a **senha inicial** e a senha da tela remota. Guarda tudo também em
    `instalador\dados\credenciais-MODELO.txt` (fora do Git, mova para um lugar seguro).
-7. Abra o painel, **troque a senha** e vá em **Acesso** para escolher como acessar de fora.
+7. Abra o painel, entre com `root` e a senha inicial e **crie a sua conta de administrador** (o painel pede isso no
+   primeiro acesso e desativa o `root`). Depois vá em **Acesso** para escolher como acessar de fora.
 
 **Opções:**
 - `INSTALAR.bat -Simular` só mostra o que faria (detecta o aparelho, monta a lista de limpeza, confere os APKs).

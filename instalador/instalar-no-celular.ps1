@@ -225,7 +225,7 @@ Titulo '6/6 Resultado'
 $info = @{}; ($pronto -split "`n") | ForEach-Object { if ($_ -match '^(\w+)=(.*)$') { $info[$Matches[1]] = $Matches[2].Trim() } }
 if ($info.resultado -eq '0') {
   Write-Host "Servidor instalado!" -ForegroundColor Green
-  Write-Host "  Painel:        $($info.painel)   (usuário root)"
+  Write-Host "  Painel:        $($info.painel)   (usuário root; no primeiro acesso você cria a sua conta de admin)"
   Write-Host "  Senha inicial: $($info.senha_inicial)   ← troque no primeiro acesso"
   Write-Host "  Tela remota:   senha $VncSenha (já configurada no celular)"
   Write-Host "  SSH:           ssh -p 8022 $($info.usuario_ssh)@$($info.ip)"

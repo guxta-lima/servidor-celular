@@ -51,8 +51,8 @@ kbd{font-size:11px;padding:1px 6px;border:1px solid var(--line2);border-bottom-w
 .login-banner{margin:0 0 14px;color:var(--green);font-size:12px;line-height:1.25;opacity:.9}
 .prompt{font:13px var(--mono);margin:0 0 18px;min-height:20px}
 .caret{display:inline-block;width:8px;height:15px;background:var(--green);vertical-align:-2px;margin-left:2px;animation:pisca 1s steps(1) infinite}
-#form-login{display:grid;gap:12px}
-#form-login label{display:grid;gap:6px;font:12px var(--mono);color:var(--mut)}
+#form-login,#form-primeiro{display:grid;gap:12px}
+#form-login label,#form-primeiro label{display:grid;gap:6px;font:12px var(--mono);color:var(--mut)}
 input{height:38px;padding:0 12px;border-radius:var(--r2);border:1px solid var(--line2);background:var(--bg2);outline:none;transition:border-color .15s,box-shadow .15s;min-width:0}
 input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #39c5cf22}
 .login-err{min-height:20px;margin:0;color:var(--red);font:12px var(--mono)}
@@ -389,3 +389,8 @@ select.sel-site,#ac-site{height:38px;border-radius:8px;background:var(--bg2);bor
 .cod pre{margin:0;max-height:260px;overflow:auto;border:0;border-radius:0;font-size:12px}
 .explica{margin:4px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--bg2)}
 .explica summary{cursor:pointer;font-weight:600}.explica p,.explica ul{margin:8px 0;color:var(--mut);font-size:13px}.explica b,.explica code{color:var(--tx)}
+
+/* primeiro acesso */
+.primeiro-tit{margin:10px 0 6px;font:600 18px/1.3 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:0;text-transform:none}
+.primeiro-txt{color:var(--mut);font-size:13px;line-height:1.5;margin:0 0 14px}
+.primeiro-txt b{color:var(--tx)}

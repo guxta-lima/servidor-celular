@@ -68,7 +68,7 @@ sozinho** e não precisa de root.
 | 4 | Plugue o celular no cabo e toque em **Permitir** — o app reconhece e mostra espaço, memória e bateria | 1 min |
 | 5 | **Instalar servidor** → escolha a **limpeza** (*segura* é a recomendada) e confira a lista | 2 min |
 | 6 | **Espere** — o assistente instala Termux, tela remota e todo o servidor, mostrando cada etapa | 20–40 min |
-| 7 | Abra o painel no endereço mostrado e **troque a senha** | 1 min |
+| 7 | Abra o painel, entre com `root` e a senha inicial e **crie sua conta de administrador** (o `root` é desativado) | 1 min |
 | 8 | Menu **Acesso** → escolha *só rede local*, *Cloudflare Tunnel* ou *VPS* e siga o assistente | 5–30 min |
 | 9 | **Acoplar** → crie seu primeiro site → em *compartilhar*, crie o **endereço público** | 2 min |
 | 10 | (opcional) No celular do dia a dia, instale o app: `seu-endereço/app.apk` | 1 min |

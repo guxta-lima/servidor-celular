@@ -120,7 +120,7 @@ nano ~/painel/config.env                 # DOMINIO, VNC_SENHA, SENHA_INICIAL, RE
 nano ~/.config/servidor-celular.env      # VPS_HOST, TUNEL_WS_URL
 servidor restart
 ```
-Teste em casa: `http://IP-DO-CELULAR:8090`, usuário `root`. **Troque a senha no primeiro acesso**: Segurança →
+Teste em casa: `http://IP-DO-CELULAR:8090`, usuário `root` e a senha inicial. **No primeiro acesso o painel pede para criar a sua conta de administrador** (o `root` é desativado). Para trocar a senha depois: Segurança →
 trocar minha senha.
 
 ### 2.4 Tela remota (droidVNC-NG)

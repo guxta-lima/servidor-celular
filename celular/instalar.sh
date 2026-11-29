@@ -104,7 +104,7 @@ passo "9/9 Pronto"
 IP=$(ifconfig wlan0 2>/dev/null | awk '/inet /{print $2; exit}')
 cat <<EOF
 
-  Painel na rede de casa:  http://${IP:-IP-DO-CELULAR}:8090   (usuário root)
+  Painel na rede de casa:  http://${IP:-IP-DO-CELULAR}:8090   (usuário root; no primeiro acesso você cria a sua conta)
   Senha inicial:           a do SENHA_INICIAL em ~/painel/config.env
                            (ou, se vazio, gerada no primeiro acesso em ~/painel/data/senha-inicial.txt)
   SSH a partir do PC:      ssh -p 8022 $(whoami)@${IP:-IP-DO-CELULAR}

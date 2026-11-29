@@ -171,9 +171,11 @@ if ($logado) $_SESSION['exp'] = time() + 43200;
 elseif (!empty($_SESSION['user'])) { $_SESSION = []; } // sessão encerrada pelo admin ou usuário desativado
 
 // Usado pelo nginx (auth_request) para proteger /s/<site>/
-if ($acao === 'check') { http_response_code($logado ? 204 : 401); exit; }
+// Primeiro acesso (entrou com a senha inicial do servidor): fica marcado na sessão até criar a própria conta de admin.
+$primeiro = $logado && !empty($_SESSION['primeiro']);
+if ($acao === 'check') { http_response_code($logado && !$primeiro ? 204 : 401); exit; }
 // Tela remota (/tela/): só administradores
-if ($acao === 'check_admin') { http_response_code($logado && (usuarios()[(string)$_SESSION['user']]['papel'] ?? '') === 'admin' ? 204 : 401); exit; }
+if ($acao === 'check_admin') { http_response_code($logado && !$primeiro && (usuarios()[(string)$_SESSION['user']]['papel'] ?? '') === 'admin' ? 204 : 401); exit; }
 // IP bloqueado manualmente (o nginx já recusa; isto é uma segunda barreira)
 if (ip_esta_bloqueado(ip_cliente())) erro('Acesso bloqueado para este endereço.', 403);
 // Webhook de deploy automático (GitHub/GitLab): não usa login, usa token.
@@ -216,21 +218,48 @@ if ($acao === 'login') {
     $_SESSION['user'] = $nomeIn;
     $_SESSION['exp'] = time() + 43200;
     $_SESSION['csrf'] = bin2hex(random_bytes(24));
+    // senha inicial do servidor + admin = primeiro acesso: antes de tudo, a pessoa cria a conta dela
+    $_SESSION['primeiro'] = $u['papel'] === 'admin' && senha_inicial_em_uso($u['hash'] ?? '');
     registrar_sessao(session_id(), $nomeIn);
     $us[$nomeIn]['ultimo_login'] = date('c'); salvar_usuarios($us);
-    registrar_acesso($nomeIn, true);
-    resposta(['ok' => true, 'user' => $nomeIn, 'papel' => $u['papel'], 'csrf' => $_SESSION['csrf'], 'senha_fraca' => senha_inicial_em_uso($u['hash'] ?? '')]);
+    registrar_acesso($nomeIn, true, $_SESSION['primeiro'] ? 'primeiro acesso (senha inicial)' : '');
+    resposta(['ok' => true, 'user' => $nomeIn, 'papel' => $u['papel'], 'csrf' => $_SESSION['csrf'], 'senha_fraca' => senha_inicial_em_uso($u['hash'] ?? ''),
+              'primeiro_acesso' => $_SESSION['primeiro']]);
 }
 if ($acao === 'me') {
     if (!$logado) resposta(['ok' => false, 'logado' => false]);
     $u = usuarios()[$_SESSION['user']] ?? [];
     resposta(['ok' => true, 'logado' => true, 'user' => $_SESSION['user'], 'papel' => $u['papel'] ?? 'leitura', 'csrf' => $_SESSION['csrf'],
-              'senha_fraca' => senha_inicial_em_uso($u['hash'] ?? '')]);
+              'senha_fraca' => senha_inicial_em_uso($u['hash'] ?? ''), 'primeiro_acesso' => $primeiro]);
 }
 
 // A partir daqui, só logado. Ações de escrita exigem o token CSRF.
 if (!$logado) erro('não autenticado', 401);
 if ($metodo === 'POST' && !hash_equals($_SESSION['csrf'] ?? '', $_SERVER['HTTP_X_CSRF'] ?? '')) erro('token inválido', 403);
+if ($primeiro) {
+    // cria o administrador escolhido pela pessoa, desativa o usuário inicial e já entra com a conta nova
+    if ($acao === 'primeiro_admin' && $metodo === 'POST') {
+        $in = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
+        $nome = strtolower(trim((string)($in['user'] ?? ''))); $senha = (string)($in['senha'] ?? '');
+        $velho = (string)$_SESSION['user']; $us = usuarios();
+        if (!usuario_valido($nome)) erro('Usuário inválido: 2 a 24 letras minúsculas, números, ponto, hífen ou _ (começando com letra).');
+        if ($nome === $velho) erro("Escolha um nome diferente de \"$velho\": esse usuário inicial vai ser desativado.");
+        if (isset($us[$nome])) erro('Esse usuário já existe. Escolha outro nome.');
+        if (strlen($senha) < 8) erro('Use uma senha de pelo menos 8 caracteres.');
+        if ($m = senha_ok($senha)) erro($m);
+        if (password_verify($senha, $us[$velho]['hash'])) erro('Use uma senha diferente da senha inicial.');
+        $us[$nome] = ['hash' => password_hash($senha, PASSWORD_DEFAULT), 'papel' => 'admin', 'ativo' => true, 'criado' => date('c'), 'ultimo_login' => date('c')];
+        $us[$velho]['ativo'] = false;
+        salvar_usuarios($us);
+        session_regenerate_id(true);
+        $_SESSION['user'] = $nome; $_SESSION['primeiro'] = false; $_SESSION['csrf'] = bin2hex(random_bytes(24));
+        registrar_sessao(session_id(), $nome);
+        encerrar_sessoes_de($velho);
+        registrar_acesso($nome, true, "primeiro acesso: criou o administrador $nome e desativou $velho");
+        resposta(['ok' => true, 'user' => $nome, 'papel' => 'admin', 'csrf' => $_SESSION['csrf'], 'msg' => "Pronto! Você entrou como $nome."]);
+    }
+    if ($acao !== 'logout') erro('Primeiro acesso: crie sua conta de administrador antes de continuar.', 428);
+}
 $EU = (string)$_SESSION['user']; $SID = session_id();
 $PAPEL = usuarios()[$EU]['papel'] ?? 'leitura';
 session_write_close(); // libera a sessão para requisições paralelas

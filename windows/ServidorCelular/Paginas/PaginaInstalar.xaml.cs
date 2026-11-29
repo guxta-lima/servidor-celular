@@ -237,12 +237,12 @@ public partial class PaginaInstalar : Page
             Grid.SetRow(v, n); Grid.SetColumn(v, 1);
             dados.Children.Add(a); dados.Children.Add(v);
         }
-        Linha("Painel", r.Painel); Linha("Usuário", "root"); Linha("Senha inicial", r.SenhaInicial);
+        Linha("Painel", r.Painel); Linha("Primeiro login", "root"); Linha("Senha inicial", r.SenhaInicial);
         Linha("Tela remota", "senha " + r.VncSenha); Linha("SSH", $"ssh -p 8022 {r.UsuarioSsh}@{r.Ip}");
         Corpo.Children.Add(B.Cartao(B.Pilha(
             B.Cabecalho(SymbolRegular.CheckmarkCircle24, B.Verde, "Servidor instalado!", $"{i.Nome} já está servindo na sua rede."),
             new Border { Height = 12 }, dados,
-            B.T($"Esses dados foram guardados em {r.ArquivoCredenciais}. Troque a senha no primeiro acesso.", "Rotulo")),
+            B.T($"Esses dados foram guardados em {r.ArquivoCredenciais}. No primeiro acesso o painel pede para você criar a sua conta de administrador (seu nome e sua senha) e desativa o root.", "Rotulo")),
             (Brush)FindResource("VerdeFundo")));
         Servidor? sv = r.Painel != "" ? Servidores.Adicionar(i.Nome, r.Painel, i.Nome, r.Ip, r.UsuarioSsh) : null;
         Corpo.Children.Add(B.Botoes(
