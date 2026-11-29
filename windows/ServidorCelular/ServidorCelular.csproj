@@ -11,7 +11,7 @@
     <AssemblyName>ServidorCelular</AssemblyName>
     <ApplicationIcon>Recursos\icone.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.4.0</Version>
+    <Version>2.4.1</Version>
     <Product>Servidor no celular</Product>
     <Company>servidor-celular</Company>
     <Description>Transforma um Android velho num servidor de sites.</Description>
