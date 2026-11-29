@@ -8,7 +8,7 @@ const BACKUP_CFG = DATA . '/backup.json';
 const AVISOS_CFG = DATA . '/avisos.json';
 const REPO_GITHUB = 'guxta-lima/servidor-celular';
 // Versão deste código. Sobe junto com cada versão publicada (tag vX.Y.Z no GitHub).
-const VERSAO_SERVIDOR = '2.2.0';
+const VERSAO_SERVIDOR = '2.3.0';
 
 // =====================================================================================================
 // Backups (o trabalho pesado é do script celular/bin/backup; aqui é agenda, lista e download)

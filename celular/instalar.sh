@@ -79,7 +79,7 @@ grep -q '^PasswordAuthentication no' "$S" || echo 'PasswordAuthentication no' >>
 [ -f "$HOME/.ssh/tunel_vps" ] || ssh-keygen -t ed25519 -N '' -C "tunel-$(whoami)" -f "$HOME/.ssh/tunel_vps" >/dev/null
 
 passo "7/9 Painel web (~/painel, porta 8090)"
-rsync -a --delete --exclude data --exclude tela --exclude config.env "$REPO/painel/api" "$REPO/painel/public" "$REPO/painel/bin" "$HOME/painel/"
+rsync -a --delete --exclude data --exclude tela --exclude config.env --exclude "*.apk" "$REPO/painel/api" "$REPO/painel/public" "$REPO/painel/bin" "$HOME/painel/"
 mkdir -p "$HOME/painel/data"; chmod 700 "$HOME/painel/data"
 if [ ! -f "$HOME/painel/config.env" ]; then
   cp "$REPO/painel/config.exemplo.env" "$HOME/painel/config.env"; chmod 600 "$HOME/painel/config.env"

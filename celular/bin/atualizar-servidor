@@ -70,7 +70,7 @@ voltar() {
 if [ -n "${ATUALIZAR_SIMULAR:-}" ]; then passo 4 "simulação: $TAG baixada e conferida, cópia guardada em $BK; nada foi trocado" ok; exit 0; fi
 
 ETAPA=5; passo 5 "aplicando $TAG"
-rsync -a --delete --exclude data --exclude tela --exclude config.env "$N/painel/api" "$N/painel/public" "$N/painel/bin" "$HOME/painel/" || voltar "falhou ao copiar o painel"
+rsync -a --delete --exclude data --exclude tela --exclude config.env --exclude "*.apk" "$N/painel/api" "$N/painel/public" "$N/painel/bin" "$HOME/painel/" || voltar "falhou ao copiar o painel"
 for f in "$N"/celular/bin/*; do install -m 755 "$f" "$PREFIX/bin/$(basename "$f")"; done
 for f in "$N"/celular/boot/*; do install -m 755 "$f" "$HOME/.termux/boot/$(basename "$f")"; done
 
