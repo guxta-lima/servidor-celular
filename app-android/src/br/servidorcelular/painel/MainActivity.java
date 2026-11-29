@@ -27,7 +27,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 
 /**
- * App do painel do servidor A5: abre o mesmo painel web em tela cheia.
+ * App do painel do servidor: abre o mesmo painel web em tela cheia.
  * No próprio celular-servidor usa http://127.0.0.1:8090 (funciona até sem internet);
  * em qualquer outro aparelho usa o domínio configurado na compilação (res/values/config.xml, gerado pelo compilar.sh).
  */
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle estado) {
         super.onCreate(estado);
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0a0e14"));
+        web.setBackgroundColor(Color.parseColor("#202020"));
         setContentView(web);
 
         WebSettings ws = web.getSettings();
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
         ws.setDomStorageEnabled(true);
         ws.setSupportMultipleWindows(false); // links "abrir em nova aba" abrem aqui mesmo
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " A5PainelApp/1.0");
+        ws.setUserAgentString(ws.getUserAgentString() + " A5PainelApp/2.4 ServidorCelularApp/2.4");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
@@ -163,14 +163,16 @@ public class MainActivity extends Activity {
     }
 
     private String paginaErro(String motivo) {
+        // mesmo visual do painel e do app do Windows (Fluent escuro)
         return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
-            + "<body style='margin:0;background:#0a0e14;color:#e6edf3;font:15px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center'>"
-            + "<div style='padding:24px'><div style='font:700 40px monospace;color:#3fb950'>&gt;_</div>"
-            + "<h2 style='margin:12px 0 6px'>Servidor fora do alcance</h2>"
-            + "<p style='color:#8b949e;max-width:320px'>Sem resposta do painel (" + motivo.replace("<", "") + ").<br>"
+            + "<body style='margin:0;background:#202020;color:#fff;font:15px \"Segoe UI\",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center'>"
+            + "<div style='margin:16px;padding:28px 24px;max-width:360px;background:#2d2d2d;border:1px solid #ffffff14;border-radius:8px'>"
+            + "<div style='display:inline-grid;place-items:center;width:48px;height:48px;border-radius:10px;background:#3fb95026;border:1px solid #3fb95055;color:#3fb950;font:700 18px monospace'>&gt;_</div>"
+            + "<h2 style='margin:14px 0 6px;font-size:20px;font-weight:600'>Servidor fora do alcance</h2>"
+            + "<p style='color:#c5c5c5;margin:0'>Sem resposta do painel (" + motivo.replace("<", "") + ").<br>"
             + "Confira a internet. Se o Wi-Fi tiver página de login, faça o login no navegador.</p>"
-            + "<a href='" + base + "' style='display:inline-block;margin-top:14px;padding:10px 22px;border-radius:8px;background:#3fb950;color:#0a0e14;font-weight:700;text-decoration:none'>tentar de novo</a>"
-            + "<br><a href='app://trocar' style='display:inline-block;margin-top:14px;color:#8b949e'>trocar endereço do servidor</a>"
+            + "<a href='" + base + "' style='display:block;margin-top:18px;padding:10px 22px;border-radius:4px;background:#a3d9a5;color:#0a1f0c;font-weight:600;text-decoration:none'>Tentar de novo</a>"
+            + "<a href='app://trocar' style='display:block;margin-top:10px;padding:10px 22px;border-radius:4px;background:#ffffff0f;border:1px solid #ffffff14;color:#fff;text-decoration:none'>Trocar o endereço do servidor</a>"
             + "</div></body></html>";
     }
 

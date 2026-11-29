@@ -161,6 +161,12 @@ function rota_manutencao(string $acao, array $entrada, string $EU, string $PAPEL
         erro('ação desconhecida', 404);
     }
 
+    // app Android do painel (qualquer papel): o que o dono deixou no servidor ou o da última versão no GitHub
+    if ($acao === 'app_android') {
+        $local = is_file(__DIR__ . '/../public/app.apk');
+        resposta(['ok' => true, 'url' => $local ? 'app.apk' : 'https://github.com/' . REPO_GITHUB . '/releases/latest/download/ServidorCelular-Painel.apk']);
+    }
+
     if ($PAPEL !== 'admin') erro('Só administradores mexem nisso.', 403);
     switch ($acao) {
     // ---- backups ----

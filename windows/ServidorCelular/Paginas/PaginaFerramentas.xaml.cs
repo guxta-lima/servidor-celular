@@ -83,12 +83,32 @@ public partial class PaginaFerramentas : Page
     async Task Ssh()
     {
         if (Ferramentas.Ssh == null) { Ui.Aviso("Falta o cliente SSH", "Instale em Dependências.", ControlAppearance.Caution); Ui.Navegar(typeof(PaginaDependencias)); return; }
-        var sv = Servidores.Lista.FirstOrDefault(s => s.IpLocal != "" && s.UsuarioSsh != "");
-        var ip = new TextBox { Text = sv?.IpLocal ?? MonitorCelular.Atual.Estado.Info?.Ip ?? "", PlaceholderText = "IP do celular, ex.: 192.168.0.50", Margin = new Thickness(0, 6, 0, 12) };
-        var us = new TextBox { Text = sv?.UsuarioSsh ?? "", PlaceholderText = "usuário do Termux, ex.: u0_a123", Margin = new Thickness(0, 6, 0, 0) };
-        var p = B.Pilha(B.T("IP do celular", "Rotulo"), ip, B.T("Usuário (aparece no fim da instalação)", "Rotulo"), us); p.Width = 400;
-        if (!await Ui.Dialogo("Terminal SSH", p, "Conectar")) return;
-        var cmd = $"\"{Ferramentas.Ssh}\" -p 8022 {us.Text.Trim()}@{ip.Text.Trim()}";
+        // servidores da lista que já têm acesso SSH (apelido do ~/.ssh/config ou IP + usuário)
+        var comAcesso = Servidores.Lista.Where(s => s.TemAcessoSsh).ToList();
+        Servidor? sv = comAcesso.Count == 1 ? comAcesso[0] : null;
+        if (comAcesso.Count > 1)
+        {
+            var lista = new System.Windows.Controls.ComboBox { Margin = new Thickness(0, 6, 0, 0), MinWidth = 360 };
+            foreach (var x in comAcesso) lista.Items.Add($"{x.Nome}  ({(x.ApelidoSsh != "" ? x.ApelidoSsh : x.IpLocal)})");
+            lista.SelectedIndex = 0;
+            if (!await Ui.Dialogo("Terminal SSH", B.Pilha(B.T("Qual servidor?", "Rotulo"), lista), "Conectar")) return;
+            sv = comAcesso[Math.Max(0, lista.SelectedIndex)];
+        }
+        string destino;
+        if (sv != null)
+            destino = sv.ApelidoSsh.Trim() != "" ? sv.ApelidoSsh.Trim() : $"-p 8022 {sv.UsuarioSsh.Trim()}@{sv.IpLocal.Trim()}";
+        else
+        {
+            // nenhum servidor com acesso salvo: pergunta. Só sugere o IP do aparelho no cabo se ele tiver o servidor.
+            var info = MonitorCelular.Atual.Estado.Info;
+            var ip = new TextBox { Text = info?.TemServidor == true ? info.Ip : "", PlaceholderText = "IP do celular, ex.: 192.168.0.50", Margin = new Thickness(0, 6, 0, 12) };
+            var us = new TextBox { Text = "", PlaceholderText = "usuário do Termux, ex.: u0_a123", Margin = new Thickness(0, 6, 0, 0) };
+            var p = B.Pilha(B.T("IP do celular", "Rotulo"), ip, B.T("Usuário (aparece no fim da instalação)", "Rotulo"), us); p.Width = 400;
+            if (!await Ui.Dialogo("Terminal SSH", p, "Conectar")) return;
+            if (ip.Text.Trim() == "" || us.Text.Trim() == "") { Ui.Aviso("Faltou o IP ou o usuário", "", ControlAppearance.Caution); return; }
+            destino = $"-p 8022 {us.Text.Trim()}@{ip.Text.Trim()}";
+        }
+        var cmd = $"\"{Ferramentas.Ssh}\" {destino}";
         var t = Terminal(cmd);
         Processo.Abrir(t, t == "wt.exe" ? cmd : $"/k {cmd}");
     }

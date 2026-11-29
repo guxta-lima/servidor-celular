@@ -514,7 +514,7 @@ if (in_array($acao, ['comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar
 if (str_starts_with($acao, 'mestre_')) rota_mestre($acao, $entrada, $EU, $PAPEL);
 if (str_starts_with($acao, 'rede_')) rota_rede($acao, $entrada, $EU, $PAPEL);
 if (str_starts_with($acao, 'acesso_')) rota_acesso($acao, $entrada, $EU, $PAPEL);
-if (preg_match('/^(backup|atualizar|avisos|totp)_/', $acao)) rota_manutencao($acao, $entrada, $EU, $PAPEL, $metodo);
+if (preg_match('/^((backup|atualizar|avisos|totp)_|app_android$)/', $acao)) rota_manutencao($acao, $entrada, $EU, $PAPEL, $metodo);
 if (in_array($acao, ['alertas', 'alertas_lidos', 'alertas_vigiar', 'alertas_seguranca'], true)) rota_alertas($acao, $entrada, $EU);
 
 switch ($acao) {

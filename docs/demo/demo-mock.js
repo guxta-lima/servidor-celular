@@ -828,9 +828,10 @@
     },
     backup_config: ({ b }) => { R.backup_info(); const c = S.manut.cfg; if ('ligado' in b) c.ligado = !!b.ligado; if ('hora' in b) c.hora = +b.hora; if ('manter' in b) c.manter = +b.manter; return { ok: true, msg: 'Agenda de backup salva.', config: clone(c) }; },
     backup_apagar: ({ b }) => { R.backup_info(); S.manut.lista = S.manut.lista.filter(x => x.nome !== b.nome); return { ok: true, msg: 'Backup apagado.' }; },
-    atualizar_info: () => ({ ok: true, atual: { versao: 'v2.2.0' }, github: { tag: 'v2.2.0', url: 'https://github.com/guxta-lima/servidor-celular/releases', publicada: new Date().toISOString() }, tem_nova: false, estado: {} }),
+    atualizar_info: () => ({ ok: true, atual: { versao: 'v2.4.1' }, github: { tag: 'v2.4.1', url: 'https://github.com/guxta-lima/servidor-celular/releases', publicada: new Date().toISOString() }, tem_nova: false, estado: {} }),
     atualizar_estado: () => ({ ok: true, estado: {} }),
-    atualizar_aplicar: () => erro('A v2.2.0 não é mais nova que a instalada (v2.2.0).'),
+    app_android: () => ({ ok: true, url: 'https://github.com/guxta-lima/servidor-celular/releases/latest/download/ServidorCelular-Painel.apk' }),
+    atualizar_aplicar: () => erro('A v2.4.1 não é mais nova que a instalada (v2.4.1).'),
     avisos_info: () => { R.backup_info(); const a = S.manut.avisos; return { ok: true, telegram_tem_token: a.tem_token, telegram_chat: a.telegram_chat, ntfy_topico: a.ntfy_topico, ntfy_servidor: 'https://ntfy.sh', nivel: a.nivel, resolvidos: a.resolvidos, sugestao_topico: 'servidor-' + Math.random().toString(16).slice(2, 14) }; },
     avisos_salvar: ({ b }) => {
       R.backup_info(); const a = S.manut.avisos;

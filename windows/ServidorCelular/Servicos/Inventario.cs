@@ -269,6 +269,15 @@ public static class InventarioApps
             removidos, diaADia, porque, tamanhos.Count > 0);
     }
 
+    /// <summary>Checagem rápida (só a lista de apps de terceiros): o aparelho parece o celular do dia a dia?</summary>
+    public static async Task<(bool sim, string porque)> PareceDoDiaADia(string serial, CancellationToken ct = default)
+    {
+        var terceiros = Pacotes(await Adb.Shell(serial, "pm list packages -3", 30_000, ct)).ToHashSet();
+        var pessoais = DoDiaADia.Where(terceiros.Contains).Select(p => Nomes.GetValueOrDefault(p, p)).ToList();
+        if (pessoais.Count > 0) return (true, $"tem {string.Join(", ", pessoais.Take(4))}{(pessoais.Count > 4 ? "…" : "")}");
+        return terceiros.Count >= 25 ? (true, $"tem {terceiros.Count} apps instalados por você") : (false, "");
+    }
+
     // ------------------------------------------------------------------ remover e devolver
 
     /// <summary>Guarda a lista completa e a dos removidos (mesmo formato do instalador) e tira um por um.</summary>

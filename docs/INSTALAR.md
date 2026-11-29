@@ -124,7 +124,7 @@ servidor cai e volta. Detalhes em [APP-WINDOWS.md](APP-WINDOWS.md).
 |---|---|
 | Painel | `http://IP-DO-CELULAR:8090` (usuário `root`) |
 | Acesso de fora | painel → **Acesso** ([ACESSO.md](ACESSO.md)) |
-| App do painel | gere o APK (`app-android/compilar.sh`) ou baixe em `http://IP-DO-CELULAR:8090/app.apk`, se publicado. Na primeira abertura ele pergunta o endereço |
+| App do painel | no painel, menu do usuário → **app para o celular** (baixa o `ServidorCelular-Painel.apk` da última versão no GitHub, ou o `app.apk` que você deixar no servidor). Na primeira abertura ele pergunta o endereço do painel e avisa no celular quando o servidor cai e quando volta |
 | Publicar sites | painel → Acoplar / Sites → publicar; endereço público fixo em Sites → gerenciar → compartilhar |
 | Avisos no seu celular | o servidor já vem com um tópico do **ntfy** (aparece no fim da instalação e em painel → Sistema → avisos). Instale o app ntfy e assine o tópico — no celular, o botão **assinar com um toque** faz isso. Telegram também dá |
 | Backups | todo dia às 3h, em `~/backups` (painel → Sistema → backups); o app do Windows copia para o PC |

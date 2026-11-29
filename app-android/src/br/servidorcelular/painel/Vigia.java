@@ -54,9 +54,10 @@ public class Vigia extends JobService {
             boolean antes = sp.getBoolean("ok", true);
             if (antes != ok) {
                 sp.edit().putBoolean("ok", ok).putLong("mudou", System.currentTimeMillis()).apply();
-                avisar(ok ? "Servidor A5 de volta" : "Servidor A5 fora do ar",
-                       ok ? "O painel voltou a responder."
-                          : "O painel não responde. Veja se o celular está ligado e com internet (Wi-Fi com página de login bloqueia o túnel).");
+                String nome = android.net.Uri.parse(MainActivity.externo(this)).getHost();
+                avisar(ok ? "Servidor de volta" : "Servidor fora do ar",
+                       ok ? nome + " voltou a responder."
+                          : nome + " não responde. Veja se o celular-servidor está ligado e com internet (Wi-Fi com página de login bloqueia o túnel).");
             }
             jobFinished(p, false);
         }).start();

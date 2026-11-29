@@ -29,7 +29,7 @@ que qualquer pessoa consiga: baixar um `Setup.exe`, clicar em avançar, plugar o
 |---|---|
 | **Início** | seus servidores em cartões (online/offline, tempo de resposta), atalhos para painel e sites |
 | **Celular** | todos os aparelhos plugados (escolha um) e os dados do escolhido: modelo, Android, armazenamento, RAM, bateria, se já tem o servidor. Avisa: depuração USB desligada, "toque em Permitir", iPhone não suportado, **armazenamento cheio → recomenda formatar** |
-| **Instalar** | assistente em etapas: verificação → limpeza (seguro/servidor/nenhuma, com a lista) → apps → ajustes → instalação dentro do Termux (progresso ao vivo) → pronto (endereço e senha) |
+| **Instalar** | se o aparelho parece o **celular do dia a dia** (WhatsApp, banco… ou 25+ apps seus), mostra um alerta, começa a limpeza em "Nenhuma" e pede confirmação antes de instalar. Assistente em etapas: verificação → limpeza (seguro/servidor/nenhuma, com a lista) → apps → ajustes → instalação dentro do Termux (progresso ao vivo) → pronto (endereço e senha) |
 | **Painel** | o painel web do servidor escolhido, dentro da janela (WebView2) |
 | **Tela** | espelhar e controlar o celular pelo cabo ou Wi-Fi (scrcpy) |
 | **Limpeza de apps** | escaneia o aparelho e lista **todos** os apps em grupos (recomendado tirar, só para servidor, instalados por você, outros do sistema, protegidos). Você marca app por app, ou usa **Marcar recomendados** / **Marcar tudo que dá para tirar** / **Desmarcar tudo**, com busca e filtro. Também devolve os que saíram antes |

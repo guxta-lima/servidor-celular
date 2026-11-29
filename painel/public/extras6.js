@@ -174,3 +174,17 @@ const _carregarInfoV6 = carregarInfo;
 carregarInfo = async function () { const r = await _carregarInfoV6.apply(this, arguments); cartaoBackup(); cartaoAtualizar(); cartaoAvisos(); return r; };
 const _carregarSegurancaV6 = carregarSeguranca;
 carregarSeguranca = async function () { const r = await _carregarSegurancaV6.apply(this, arguments); cartaoDuasEtapas(); return r; };
+
+// ---------- app para o celular (Android) ----------
+// O APK vai em cada versão publicada no GitHub; se o dono deixou um app.apk no servidor, usa esse.
+(function () {
+  const b = document.getElementById('m-app');
+  if (!b || /A5PainelApp\//.test(navigator.userAgent)) return;   // dentro do próprio app não precisa
+  b.hidden = false;
+  b.onclick = async () => {
+    try {
+      const r = await fetch('api?a=app_android', { credentials: 'same-origin' }).then(x => x.json());
+      if (r && r.url) location.href = r.url;
+    } catch (e) { /* sem rede: nada a fazer */ }
+  };
+})();

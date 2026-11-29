@@ -6,6 +6,6 @@
         <item name="android:navigationBarColor">@color/fundo</item>
         <item name="android:colorAccent">@color/destaque</item>
     </style>
-    <color name="fundo">#0a0e14</color>
+    <color name="fundo">#202020</color>
     <color name="destaque">#3fb950</color>
 </resources>

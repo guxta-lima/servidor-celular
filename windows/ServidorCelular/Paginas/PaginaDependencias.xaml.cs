@@ -25,7 +25,7 @@ public partial class PaginaDependencias : Page
                 () => Ferramentas.Scrcpy is { } s ? Caminho(s) : null, p => Ferramentas.InstalarScrcpy(p), false),
             new("Cliente SSH do Windows", "abrir o terminal do servidor e criar a chave de acesso",
                 () => Ferramentas.Ssh, _ => Ferramentas.InstalarSsh(), false, Dica: "pede permissão de administrador"),
-            new("Driver USB Samsung", "só para celulares Samsung: sem ele o PC não enxerga o aparelho",
+            new("Driver USB Samsung", "o PC enxergar celulares Samsung (só eles precisam deste)",
                 () => Ferramentas.DriverSamsungInstalado() ? "instalado" : null, null, false, Ferramentas.UrlDriverSamsung, "baixe no site da Samsung e instale (avançar, avançar)"),
         ];
         Loaded += (_, _) => Montar();

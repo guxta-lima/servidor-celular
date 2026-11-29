@@ -21,6 +21,8 @@ public partial class PaginaInstalar : Page
     CancellationTokenSource? _cancelar;
     ResultadoInstalacao? _resultado;
     string _serialEscolhas = "";
+    // celular do dia a dia: conferido uma vez por aparelho; nesse caso a limpeza começa em "Nenhuma"
+    readonly Dictionary<string, (bool sim, string porque)> _pessoal = [];
 
     public PaginaInstalar()
     {
@@ -66,6 +68,12 @@ public partial class PaginaInstalar : Page
             $"Android {i.Android} · {Formatar.Bytes(i.DadosLivre)} livres · bateria {i.Bateria}%{(i.Carregando ? " (carregando)" : "")}")));
         if (i.Espaco == NivelEspaco.Cheio)
             Corpo.Children.Add(B.Info("Armazenamento quase cheio", "Recomendo formatar o celular antes (veja a tela Celular) ou escolher a limpeza \"Servidor dedicado\".", InfoBarSeverity.Error));
+        if (!i.TemServidor && !_pessoal.ContainsKey(i.Serial)) { _ = ConferirPessoal(i); return; }
+        var pessoal = !i.TemServidor && _pessoal.TryGetValue(i.Serial, out var pp) && pp.sim;
+        if (pessoal)
+            Corpo.Children.Add(B.Info("Este parece o seu celular do dia a dia",
+                $"Ele {_pessoal[i.Serial].porque}. O servidor é feito para um celular sobrando: ele fica ligado na tomada, com o Termux rodando o tempo todo. " +
+                "A limpeza de apps começa em \"Nenhuma\" aqui. Se for mesmo este, siga sabendo disso.", InfoBarSeverity.Error));
         if (i.TemServidor)
             Corpo.Children.Add(B.Info("Já tem um servidor aqui", "Instalar de novo atualiza os arquivos e mantém seus sites, bancos e configurações.", InfoBarSeverity.Informational));
 
@@ -106,6 +114,15 @@ public partial class PaginaInstalar : Page
         return r;
     }
 
+    async Task ConferirPessoal(InfoCelular i)
+    {
+        Corpo.Children.Add(B.T("Conferindo o aparelho…", "Rotulo"));
+        try { _pessoal[i.Serial] = await InventarioApps.PareceDoDiaADia(i.Serial); }
+        catch { _pessoal[i.Serial] = (false, ""); }
+        if (_pessoal[i.Serial].sim) { _nivel = NivelLimpeza.Nenhuma; _serialEscolhas = ""; }
+        if (!Rodando && _resultado == null) Escolhas();
+    }
+
     async Task CarregarLimpeza(InfoCelular i, StackPanel destino)
     {
         destino.Children.Clear();
@@ -142,6 +159,10 @@ public partial class PaginaInstalar : Page
 
     async Task Comecar(InfoCelular i)
     {
+        if (!i.TemServidor && _pessoal.TryGetValue(i.Serial, out var pp) && pp.sim && !await Ui.Confirmar("Instalar no seu celular do dia a dia?",
+                $"Este aparelho {pp.porque}. O servidor deixa o celular ligado e ocupado o tempo todo e muda ajustes de energia e tela. " +
+                "O normal é usar um celular sobrando.", "Instalar mesmo assim", true))
+            return;
         if (i.Espaco == NivelEspaco.Cheio && !await Ui.Confirmar("Instalar mesmo com pouco espaço?",
                 $"Só {Formatar.Bytes(i.DadosLivre)} livres. A instalação pode falhar no meio. O recomendado é formatar o celular antes.", "Instalar mesmo assim", true))
             return;

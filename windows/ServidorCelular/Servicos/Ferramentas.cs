@@ -95,6 +95,9 @@ public static class Ferramentas
     /// <summary>Samsung precisa do driver USB da própria Samsung para o ADB enxergar o aparelho.</summary>
     public static bool DriverSamsungInstalado()
     {
+        // o driver pode ter vindo pelo Windows Update (não aparece em "programas instalados"): confere os serviços dele
+        foreach (var svc in new[] { "dg_ssudbus", "ssudmdm", "ssudqcfilter" })
+            try { using var sk = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + svc); if (sk != null) return true; } catch { }
         try
         {
             using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")

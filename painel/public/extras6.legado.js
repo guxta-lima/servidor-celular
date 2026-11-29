@@ -254,3 +254,15 @@ carregarSeguranca = async function() {
   cartaoDuasEtapas();
   return r;
 };
+(function() {
+  const b = document.getElementById("m-app");
+  if (!b || /A5PainelApp\//.test(navigator.userAgent)) return;
+  b.hidden = false;
+  b.onclick = async () => {
+    try {
+      const r = await fetch("api?a=app_android", { credentials: "same-origin" }).then((x) => x.json());
+      if (r && r.url) location.href = r.url;
+    } catch (e) {
+    }
+  };
+})();
