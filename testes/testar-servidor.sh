@@ -5,7 +5,7 @@
 [ -f "$(dirname "$0")/.env" ] && . "$(dirname "$0")/.env"
 CEL=${CEL_SSH:-celular}; CEL_FORA=${CEL_FORA_SSH:-celular-fora}; VPS=${VPS_SSH:-vps}
 # IP local atual do celular (muda quando ele troca de rede): pergunta a ele pela VPS. Ou: A5_IP=x.x.x.x bash testar-servidor.sh
-IP=${A5_IP:-$(ssh -o BatchMode=yes -o ConnectTimeout=20 $CEL_FORA "ifconfig wlan0 2>/dev/null | awk '/inet /{print \$2; exit}'" 2>/dev/null)}; IP=${IP:-192.168.18.94}
+IP=${A5_IP:-$(ssh -o BatchMode=yes -o ConnectTimeout=20 $CEL_FORA "ifconfig wlan0 2>/dev/null | awk '/inet /{print \$2; exit}'" 2>/dev/null)}; [ -n "$IP" ] || { echo "Não achei o IP do celular: defina A5_IP no testes/.env"; exit 1; }
 # Configuração local (fora do Git): testes/.env  — copie de testes/.env.exemplo
 [ -f "$(dirname "$0")/.env" ] && . "$(dirname "$0")/.env"
 L=http://$IP:8090; X=https://${DOMINIO:?defina DOMINIO em testes/.env}
