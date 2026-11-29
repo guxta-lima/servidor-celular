@@ -9,7 +9,7 @@ const PERMISSOES = [
               'arq_listar', 'arq_ler', 'arq_salvar', 'arq_pasta', 'arq_renomear', 'arq_excluir', 'arq_enviar', 'arq_baixar',
               'deploy_info', 'git_importar', 'git_atualizar', 'url_importar', 'webhook_gerar', 'servidor',
               'db_tabelas', 'db_dados', 'db_linha_salvar', 'db_linha_excluir', 'db_sql', 'db_excluir', 'db_tabela_excluir', 'db_exportar', 'db_importar',
-              'comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar', 'rede_info', 'alertas', 'alertas_lidos', 'alertas_vigiar',
+              'comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar', 'pub_salvar', 'pub_remover', 'rede_info', 'alertas', 'alertas_lidos', 'alertas_vigiar',
               'senha', 'sessoes', 'sessao_encerrar', 'logout'],
     'leitura' => ['status', 'sites', 'info', 'logs', 'site_arquivos', 'arq_listar', 'arq_ler', 'arq_baixar', 'deploy_info', 'servidor',
                   'db_tabelas', 'db_dados', 'comp_listar', 'rede_info', 'alertas', 'alertas_lidos', 'senha', 'sessoes', 'sessao_encerrar', 'logout'],

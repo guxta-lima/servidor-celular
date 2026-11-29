@@ -40,17 +40,32 @@ function enviarLink(url, nome) {
   window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank", "noopener");
 }
 async function abaCompartilhar() {
-  var _a;
+  var _a, _b;
   const c = $("#aba-corpo"), s = sAtual, w = pode("admin", "dev");
   c.innerHTML = '<p class="c-muted">carregando\u2026</p>';
-  let links = [];
+  let links = [], pubs = [];
   try {
-    links = (await api("comp_listar", { query: "&nome=" + encodeURIComponent(s.nome) })).links;
+    const r = await api("comp_listar", { query: "&nome=" + encodeURIComponent(s.nome) });
+    links = r.links;
+    pubs = r.publicos || [];
   } catch (x) {
     c.innerHTML = `<p class="c-muted">${esc(x.message)}</p>`;
     return;
   }
+  const base = urlExterna();
   c.innerHTML = `
+    <section class="pub"><h4>\u{1F310} endere\xE7o p\xFAblico do site</h4>
+      <p class="c-muted">Um endere\xE7o fixo e f\xE1cil de lembrar que abre <b>direto no site</b>, sem o login do painel \u2014 \xE9 o que voc\xEA manda para as pessoas. (O site ainda pode ter o login pr\xF3prio dele.)</p>
+      ${pubs.length ? `<ul class="links-comp">${pubs.map((p) => `<li><div class="lc-top"><b class="mono sel">${esc(p.url)}</b></div>
+        <small class="c-muted">aberto ${tempo(p.criado)} por ${esc(p.por)}</small>
+        <div class="acts-row"><button class="btn btn-sm" data-ccopy="${esc(p.url)}">copiar</button><button class="btn btn-sm" data-cenviar="${esc(p.url)}">enviar\u2026</button>
+        ${w ? `<button class="btn btn-sm btn-danger" data-pubrem="${esc(p.slug)}">fechar</button>` : ""}</div></li>`).join("")}</ul>` : ""}
+      ${w ? `<form id="f-pub" class="form-inline" style="margin-top:4px"><span class="mono c-muted">${esc(base.replace(/^https?:\/\//, ""))}/</span>
+        <input name="slug" value="${pubs.length ? "" : esc(s.nome)}" placeholder="palavra (ex.: ${esc(s.nome)})" pattern="[a-z0-9][a-z0-9-]{1,29}" required spellcheck="false" style="max-width:220px">
+        <button class="btn btn-primary">${pubs.length ? "adicionar outro" : "abrir endere\xE7o"}</button></form>` : ""}
+    </section>
+    <div style="height:14px"></div>`;
+  c.insertAdjacentHTML("beforeend", `
     ${w ? `<section class="pub"><h4>\u{1F517} novo link de compartilhamento</h4>
       <p class="c-muted">Quem receber o link abre o site <b>sem precisar do login do painel</b>. D\xE1 para p\xF4r prazo, senha e deixar baixar os arquivos.</p>
       <form id="f-comp" class="grid" style="gap:12px">
@@ -81,9 +96,21 @@ async function abaCompartilhar() {
       <div class="acts-row">
         <a class="btn btn-primary" href="api?a=site_exportar&nome=${encodeURIComponent(s.nome)}&banco=1">baixar .zip com banco</a>
         <a class="btn" href="api?a=site_exportar&nome=${encodeURIComponent(s.nome)}&banco=0">s\xF3 os arquivos</a>
-      </div></section>`;
+      </div></section>`);
+  (_a = $("#f-pub")) == null ? void 0 : _a.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const slug = e.target.slug.value.trim().toLowerCase();
+    try {
+      const r = await post("pub_salvar", { nome: s.nome, slug });
+      copiar(r.url);
+      toast("endere\xE7o aberto e copiado");
+      abaCompartilhar();
+    } catch (x) {
+      toast(x.message, "err");
+    }
+  });
   let dias = 7;
-  (_a = $("#comp-dias")) == null ? void 0 : _a.addEventListener("click", (e) => {
+  (_b = $("#comp-dias")) == null ? void 0 : _b.addEventListener("click", (e) => {
     const b = e.target.closest("[data-dias]");
     if (!b) return;
     dias = +b.dataset.dias;
@@ -113,7 +140,16 @@ async function abaCompartilhar() {
   }
 }
 document.addEventListener("click", async (e) => {
-  const cp = e.target.closest("[data-ccopy]"), en = e.target.closest("[data-cenviar]"), rv = e.target.closest("[data-crevogar]");
+  const cp = e.target.closest("[data-ccopy]"), en = e.target.closest("[data-cenviar]"), rv = e.target.closest("[data-crevogar]"), pr = e.target.closest("[data-pubrem]");
+  if (pr && confirm("Fechar este endere\xE7o p\xFAblico? Quem tiver o link n\xE3o abre mais o site.")) {
+    try {
+      await post("pub_remover", { slug: pr.dataset.pubrem });
+      toast("endere\xE7o fechado");
+      abaCompartilhar();
+    } catch (x) {
+      toast(x.message, "err");
+    }
+  }
   if (cp) copiar(cp.dataset.ccopy);
   if (en) enviarLink(en.dataset.cenviar, sAtual ? sAtual.nome : "site");
   if (rv && confirm("Remover este link? Quem tiver o endere\xE7o n\xE3o consegue mais abrir.")) {

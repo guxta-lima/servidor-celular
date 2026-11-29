@@ -455,7 +455,7 @@ if (str_starts_with($acao, 'arq_')) rota_arquivos($acao, $entrada, $metodo);
 if (in_array($acao, ['deploy_info', 'git_importar', 'git_atualizar', 'webhook_gerar', 'url_importar'], true)) rota_deploy($acao, $entrada);
 if (in_array($acao, ['servidor', 'reiniciar_celular', 'limpar'], true)) rota_servidor($acao, $entrada, $EU);
 if (str_starts_with($acao, 'db_')) rota_bancos($acao, $entrada, $metodo, $EU);
-if (in_array($acao, ['comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar'], true)) rota_comp($acao, $entrada, $EU);
+if (in_array($acao, ['comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar', 'pub_salvar', 'pub_remover'], true)) rota_comp($acao, $entrada, $EU);
 if (str_starts_with($acao, 'mestre_')) rota_mestre($acao, $entrada, $EU, $PAPEL);
 if (str_starts_with($acao, 'rede_')) rota_rede($acao, $entrada, $EU, $PAPEL);
 if (in_array($acao, ['alertas', 'alertas_lidos', 'alertas_vigiar', 'alertas_seguranca'], true)) rota_alertas($acao, $entrada, $EU);
@@ -579,6 +579,7 @@ case 'site_excluir': {
     $meta = meta_sites(); unset($meta[$n]); gravar_json(DATA . '/sites.json', $meta);
     $d = deploys(); if (isset($d[$n])) { unset($d[$n]); salvar_deploys($d); }
     $cs = comps(); foreach ($cs as $t => $c) if ($c['site'] === $n) unset($cs[$t]); salvar_comps($cs);
+    $ps = publicos(); foreach ($ps as $sl => $p) if ($p['site'] === $n) unset($ps[$sl]); gravar_json(PUBLICOS_JSON, $ps);
     escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
     resposta(['ok' => $ok, 'log' => $log]);
 }

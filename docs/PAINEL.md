@@ -26,7 +26,7 @@ HTML/CSS/JS puro sem framework, API em PHP puro e dados em JSON. Pensado para ro
 | arquivos | gerenciador com editor, upload de arquivos e de pastas, criar/renomear/excluir |
 | publicar | enviar `.zip/.html/.php/.jar`, importar do GitHub/GitLab, baixar de link, deploy automático (webhook), `git push` |
 | logs | log do app Java |
-| compartilhar | links públicos (validade, senha, download), **exportar .zip com banco** |
+| compartilhar | **endereço público fixo** (`seu-dominio/palavra` abre direto no site, sem login do painel), links com validade/senha/download, **exportar .zip com banco** |
 | configurações | memória do app Java, excluir site |
 
 ## Papéis
@@ -49,7 +49,7 @@ Todas as chamadas são `GET/POST /api?a=AÇÃO` com JSON. Escrita exige o cabeç
 - **Bancos**: `bancos`, `db_tabelas|dados|linha_salvar|linha_excluir|sql|excluir|tabela_excluir|exportar|importar`
 - **Usuários e segurança**: `usuarios`, `usuario_salvar`, `usuario_excluir`, `acessos`, `bloqueios`, `bloqueio_limpar`,
   `ips`, `ip_bloquear`, `ip_desbloquear`, `politica`
-- **Compartilhar**: `comp_listar`, `comp_criar`, `comp_revogar`; públicos: `comp_info`, `comp_entrar`, `comp_baixar`,
+- **Compartilhar**: `comp_listar`, `comp_criar`, `comp_revogar`, `pub_salvar`, `pub_remover` (endereço público); públicos: `comp_info`, `comp_entrar`, `comp_baixar`,
   `comp_check` (nginx)
 - **Login mestre**: `mestre_info`, `mestre_salvar`, `mestre_aplicar`
 - **Vigia**: `alertas`, `alertas_lidos`, `alertas_vigiar`, `alertas_seguranca`

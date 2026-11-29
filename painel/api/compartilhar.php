@@ -27,35 +27,55 @@ function comp_liberado(string $t, array $c): bool {
 }
 function comp_url(string $t): string { return URL_EXTERNA . "/c/$t/"; }
 
-// Blocos do nginx (um por link ativo), incluídos no painel.conf.
+// Um bloco do nginx que entrega um site sob um prefixo (/c/TOKEN ou /palavra), com ou sem checagem.
+function bloco_site(string $prefixo, int $porta, bool $java, string $auth = ''): string {
+    $reescrita = $java
+        ? "        proxy_set_header X-Forwarded-Prefix $prefixo;\n"
+        : "        proxy_set_header Accept-Encoding \"\";\n        sub_filter_types text/css;\n        sub_filter_once off;\n"
+          . "        sub_filter 'href=\"/' 'href=\"$prefixo/';\n        sub_filter 'src=\"/' 'src=\"$prefixo/';\n"
+          . "        sub_filter 'action=\"/' 'action=\"$prefixo/';\n        sub_filter 'url(/' 'url($prefixo/';\n";
+    return "    location = $prefixo { return 301 $prefixo/; }\n"
+         . "    location ^~ $prefixo/ {\n"
+         . $auth
+         . "        proxy_pass http://127.0.0.1:$porta/;\n"
+         . "        proxy_set_header Host \$host;\n"
+         . "        proxy_set_header X-Forwarded-Proto \$http_x_forwarded_proto;\n"
+         . $reescrita
+         // Java já devolve os redirecionamentos com o prefixo; nos outros, o painel acrescenta.
+         . ($java ? "        proxy_redirect off;\n"
+                  : "        proxy_redirect / $prefixo/;\n        proxy_redirect ~^https?://[^/]+/(.*)\$ $prefixo/\$1;\n")
+         . "        proxy_hide_header X-Frame-Options;\n"
+         . "        add_header X-Frame-Options SAMEORIGIN always;\n"
+         . "    }\n";
+}
+
+// Blocos do nginx (um por link ativo + um por endereço público), incluídos no painel.conf.
 function comp_locations(): string {
     $out = ''; $confs = listar_confs();
+    $javaDe = fn($s) => is_file(HOME_DIR . "/sites/$s/java.env");
     foreach (comps() as $t => $c) {
         if (!comp_token_valido($t) || !comp_ativo($c) || empty($confs[$c['site']]['porta'])) continue;
-        $p = $confs[$c['site']]['porta']; $java = is_file(HOME_DIR . "/sites/{$c['site']}/java.env");
-        $reescrita = $java
-            ? "        proxy_set_header X-Forwarded-Prefix /c/$t;\n"
-            : "        proxy_set_header Accept-Encoding \"\";\n        sub_filter_types text/css;\n        sub_filter_once off;\n"
-              . "        sub_filter 'href=\"/' 'href=\"/c/$t/';\n        sub_filter 'src=\"/' 'src=\"/c/$t/';\n"
-              . "        sub_filter 'action=\"/' 'action=\"/c/$t/';\n        sub_filter 'url(/' 'url(/c/$t/';\n";
-        $out .= "    location = /c/$t { return 301 /c/$t/; }\n"
-              . "    location ^~ /c/$t/ {\n"
-              . "        auth_request /_auth_comp;\n"
-              . "        error_page 401 403 = @comp_negado;\n"
-              . "        proxy_pass http://127.0.0.1:$p/;\n"
-              . "        proxy_set_header Host \$host;\n"
-              . "        proxy_set_header X-Forwarded-Proto \$http_x_forwarded_proto;\n"
-              . $reescrita
-              // Java já devolve os redirecionamentos com o prefixo /c/TOKEN; nos outros, o painel acrescenta.
-              . ($java ? "        proxy_redirect off;\n"
-                       : "        proxy_redirect / /c/$t/;\n        proxy_redirect ~^https?://[^/]+/(.*)\$ /c/$t/\$1;\n")
-              . "        proxy_hide_header X-Frame-Options;\n"
-              . "        add_header X-Frame-Options SAMEORIGIN always;\n"
-              . "        add_header X-Robots-Tag \"noindex, nofollow\" always;\n"
-              . "    }\n";
+        $out .= bloco_site("/c/$t", (int)$confs[$c['site']]['porta'], $javaDe($c['site']),
+            "        auth_request /_auth_comp;\n        error_page 401 403 = @comp_negado;\n        add_header X-Robots-Tag \"noindex, nofollow\" always;\n");
+    }
+    // endereços públicos fixos: seu-dominio/palavra → site, sem login do painel
+    foreach (publicos() as $slug => $p) {
+        if (!slug_valido($slug) || empty($confs[$p['site']]['porta'])) continue;
+        $out .= bloco_site("/$slug", (int)$confs[$p['site']]['porta'], $javaDe($p['site']));
     }
     return $out . "    location ~ \"^/c/([A-Za-z0-9_-]{22})\" { return 302 /compartilhado.html?t=\$1; }\n";
 }
+
+// ---------- endereço público fixo (seu-dominio/palavra) ----------
+const PUBLICOS_JSON = DATA . '/publicos.json';
+const SLUGS_RESERVADOS = ['api', 's', 'c', 'tela', 'tela-ws', 'app', 'core', 'vendor', 'painel', 'admin', 'login', 'logout',
+    'compartilhado', 'compartilhado.html', 'index', 'index.html', 'favicon.ico', 'robots.txt', 'static', 'assets', '_tunel'];
+function publicos(): array { return ler_json(PUBLICOS_JSON); }
+function slug_valido(string $s): bool {
+    return (bool)preg_match('/^[a-z0-9][a-z0-9-]{1,29}$/', $s) && !in_array($s, SLUGS_RESERVADOS, true)
+        && !str_starts_with($s, '_tunel') && !is_file(HOME_DIR . "/painel/public/$s");
+}
+function publico_url(string $slug): string { return URL_EXTERNA . "/$slug/"; }
 
 // ---------- exportar (.zip com os arquivos do site + dump do banco) ----------
 function banco_do_site(string $n): ?string {
@@ -156,7 +176,9 @@ function rota_comp(string $acao, array $entrada, string $EU): never {
             'baixar_banco' => !empty($c['baixar_banco']), 'acessos' => $c['acessos'] ?? 0, 'downloads' => $c['downloads'] ?? 0,
             'ultimo' => $c['ultimo'] ?? null, 'nota' => $c['nota'] ?? ''];
         usort($lista, fn($a, $b) => strcmp($b['criado'], $a['criado']));
-        resposta(['ok' => true, 'links' => $lista]);
+        $pubs = [];
+        foreach (publicos() as $slug => $p) if ($n === '' || $p['site'] === $n) $pubs[] = ['slug' => $slug, 'site' => $p['site'], 'url' => publico_url($slug), 'criado' => $p['criado'], 'por' => $p['por']];
+        resposta(['ok' => true, 'links' => $lista, 'publicos' => $pubs]);
     }
     case 'comp_criar': {
         $n = (string)($entrada['nome'] ?? '');
@@ -177,6 +199,25 @@ function rota_comp(string $acao, array $entrada, string $EU): never {
         $t = (string)($entrada['token'] ?? ''); if (!isset($todos[$t])) erro('Link não encontrado.');
         $site = $todos[$t]['site']; unset($todos[$t]); salvar_comps($todos); escrever_conf_painel(); recarregar_nginx();
         registrar_acesso($EU, true, "removeu um link de compartilhamento do site $site");
+        resposta(['ok' => true]);
+    }
+    case 'pub_salvar': {
+        $n = (string)($entrada['nome'] ?? ''); $slug = strtolower(trim((string)($entrada['slug'] ?? '')));
+        if (!isset(listar_confs()[$n])) erro('Site não encontrado.');
+        if (!slug_valido($slug)) erro('Endereço inválido ou reservado: use 2 a 30 letras minúsculas, números ou hífen (ex.: loja, sigebom).');
+        $pubs = publicos();
+        if (isset($pubs[$slug]) && $pubs[$slug]['site'] !== $n) erro("O endereço /$slug já é do site {$pubs[$slug]['site']}.");
+        $pubs[$slug] = ['site' => $n, 'criado' => date('c'), 'por' => $EU];
+        gravar_json(PUBLICOS_JSON, $pubs); escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
+        if (!$ok) { unset($pubs[$slug]); gravar_json(PUBLICOS_JSON, $pubs); escrever_conf_painel(); recarregar_nginx(); erro('O nginx recusou: ' . $log, 500); }
+        registrar_acesso($EU, true, "abriu o endereço público /$slug para o site $n");
+        resposta(['ok' => true, 'url' => publico_url($slug)]);
+    }
+    case 'pub_remover': {
+        $slug = (string)($entrada['slug'] ?? ''); $pubs = publicos();
+        if (!isset($pubs[$slug])) erro('Endereço não encontrado.');
+        unset($pubs[$slug]); gravar_json(PUBLICOS_JSON, $pubs); escrever_conf_painel(); recarregar_nginx();
+        registrar_acesso($EU, true, "fechou o endereço público /$slug");
         resposta(['ok' => true]);
     }
     case 'site_exportar': {

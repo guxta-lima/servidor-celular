@@ -35,9 +35,22 @@ function enviarLink(url, nome) {
 async function abaCompartilhar() {
   const c = $('#aba-corpo'), s = sAtual, w = pode('admin', 'dev');
   c.innerHTML = '<p class="c-muted">carregando…</p>';
-  let links = [];
-  try { links = (await api('comp_listar', { query: '&nome=' + encodeURIComponent(s.nome) })).links; } catch (x) { c.innerHTML = `<p class="c-muted">${esc(x.message)}</p>`; return; }
+  let links = [], pubs = [];
+  try { const r = await api('comp_listar', { query: '&nome=' + encodeURIComponent(s.nome) }); links = r.links; pubs = r.publicos || []; } catch (x) { c.innerHTML = `<p class="c-muted">${esc(x.message)}</p>`; return; }
+  const base = urlExterna();
   c.innerHTML = `
+    <section class="pub"><h4>🌐 endereço público do site</h4>
+      <p class="c-muted">Um endereço fixo e fácil de lembrar que abre <b>direto no site</b>, sem o login do painel — é o que você manda para as pessoas. (O site ainda pode ter o login próprio dele.)</p>
+      ${pubs.length ? `<ul class="links-comp">${pubs.map(p => `<li><div class="lc-top"><b class="mono sel">${esc(p.url)}</b></div>
+        <small class="c-muted">aberto ${tempo(p.criado)} por ${esc(p.por)}</small>
+        <div class="acts-row"><button class="btn btn-sm" data-ccopy="${esc(p.url)}">copiar</button><button class="btn btn-sm" data-cenviar="${esc(p.url)}">enviar…</button>
+        ${w ? `<button class="btn btn-sm btn-danger" data-pubrem="${esc(p.slug)}">fechar</button>` : ''}</div></li>`).join('')}</ul>` : ''}
+      ${w ? `<form id="f-pub" class="form-inline" style="margin-top:4px"><span class="mono c-muted">${esc(base.replace(/^https?:\/\//, ''))}/</span>
+        <input name="slug" value="${pubs.length ? '' : esc(s.nome)}" placeholder="palavra (ex.: ${esc(s.nome)})" pattern="[a-z0-9][a-z0-9-]{1,29}" required spellcheck="false" style="max-width:220px">
+        <button class="btn btn-primary">${pubs.length ? 'adicionar outro' : 'abrir endereço'}</button></form>` : ''}
+    </section>
+    <div style="height:14px"></div>`;
+  c.insertAdjacentHTML('beforeend', `
     ${w ? `<section class="pub"><h4>🔗 novo link de compartilhamento</h4>
       <p class="c-muted">Quem receber o link abre o site <b>sem precisar do login do painel</b>. Dá para pôr prazo, senha e deixar baixar os arquivos.</p>
       <form id="f-comp" class="grid" style="gap:12px">
@@ -68,7 +81,11 @@ async function abaCompartilhar() {
       <div class="acts-row">
         <a class="btn btn-primary" href="api?a=site_exportar&nome=${encodeURIComponent(s.nome)}&banco=1">baixar .zip com banco</a>
         <a class="btn" href="api?a=site_exportar&nome=${encodeURIComponent(s.nome)}&banco=0">só os arquivos</a>
-      </div></section>`;
+      </div></section>`);
+  $('#f-pub')?.addEventListener('submit', async e => {
+    e.preventDefault(); const slug = e.target.slug.value.trim().toLowerCase();
+    try { const r = await post('pub_salvar', { nome: s.nome, slug }); copiar(r.url); toast('endereço aberto e copiado'); abaCompartilhar(); } catch (x) { toast(x.message, 'err'); }
+  });
   let dias = 7;
   $('#comp-dias')?.addEventListener('click', e => { const b = e.target.closest('[data-dias]'); if (!b) return; dias = +b.dataset.dias; $$('#comp-dias .chip').forEach(x => x.classList.toggle('on', x === b)); });
   const f = $('#f-comp');
@@ -86,7 +103,10 @@ async function abaCompartilhar() {
 }
 
 document.addEventListener('click', async e => {
-  const cp = e.target.closest('[data-ccopy]'), en = e.target.closest('[data-cenviar]'), rv = e.target.closest('[data-crevogar]');
+  const cp = e.target.closest('[data-ccopy]'), en = e.target.closest('[data-cenviar]'), rv = e.target.closest('[data-crevogar]'), pr = e.target.closest('[data-pubrem]');
+  if (pr && confirm('Fechar este endereço público? Quem tiver o link não abre mais o site.')) {
+    try { await post('pub_remover', { slug: pr.dataset.pubrem }); toast('endereço fechado'); abaCompartilhar(); } catch (x) { toast(x.message, 'err'); }
+  }
   if (cp) copiar(cp.dataset.ccopy);
   if (en) enviarLink(en.dataset.cenviar, sAtual ? sAtual.nome : 'site');
   if (rv && confirm('Remover este link? Quem tiver o endereço não consegue mais abrir.')) {
