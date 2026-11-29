@@ -142,15 +142,18 @@ public static class B
             linha.Children.Add(Pilha(
                 T(a.Titulo, "Texto", 13, (Brush)Application.Current.FindResource("TextFillColorPrimaryBrush"), FontWeights.SemiBold),
                 T(txt + (a.PeloWifi ? " · Wi-Fi" : ""), "Rotulo")));
-            var b = new Border
+            // botão de verdade: funciona com teclado (Tab/Enter), leitor de tela e automação
+            var b = new Button
             {
-                Child = linha, Padding = new Thickness(14, 9, 16, 9), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(8), Cursor = System.Windows.Input.Cursors.Hand,
+                Content = linha, Padding = new Thickness(14, 9, 16, 9), Margin = new Thickness(0, 0, 8, 8), Cursor = System.Windows.Input.Cursors.Hand,
+                Appearance = ControlAppearance.Secondary, HorizontalContentAlignment = HorizontalAlignment.Left,
                 Background = (Brush)Application.Current.FindResource(escolhido ? "VerdeFundo" : "CardBackgroundFillColorDefaultBrush"),
                 BorderBrush = escolhido ? Verde : (Brush)Application.Current.FindResource("CardStrokeColorDefaultBrush"),
                 BorderThickness = new Thickness(escolhido ? 1.5 : 1), ToolTip = $"{a.Detalhe} · {a.Id}",
             };
+            System.Windows.Automation.AutomationProperties.SetName(b, $"{a.Titulo}: {txt}" + (escolhido ? " (escolhido)" : ""));
             var id = a.Id;
-            b.MouseLeftButtonUp += (_, _) => ServidorCelular.Servicos.MonitorCelular.Atual.Escolher(id);
+            b.Click += (_, _) => ServidorCelular.Servicos.MonitorCelular.Atual.Escolher(id);
             w.Children.Add(b);
         }
         var s = Pilha(T(e.Aparelhos.Count > 1 ? $"{titulo} ({e.Aparelhos.Count}) — clique para escolher" : titulo, "Rotulo"), w);

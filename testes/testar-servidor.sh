@@ -138,7 +138,7 @@ if [ $COMPLETO = 1 ]; then
 
   echo "== 14. Servidor detalhado, bancos e segurança avançada"
   t "status detalhado (cpu, bateria, processos)" "api $L/api?a=servidor | grep -q '\"processos\"'"
-  t "vnc aceita login local (necessário p/ reiniciar)" "ssh -o BatchMode=yes $CEL 'php -r \"require getenv(\\\"HOME\\\").\\\"/painel/api/celular.php\\\"; [\\\$s]=vnc_conectar(); fclose(\\\$s); echo 1;\"' | grep -q 1"
+  t "vnc aceita login local (necessário p/ reiniciar)" "ssh -o BatchMode=yes $CEL 'php -r \"require getenv(\\\"HOME\\\").\\\"/painel/api/config.php\\\"; require getenv(\\\"HOME\\\").\\\"/painel/api/celular.php\\\"; [\\\$s]=vnc_conectar(); fclose(\\\$s); echo 1;\"' | grep -q 1"
   t "reiniciar celular exige confirmação" "api -H 'Content-Type: application/json' -d '{\"confirmar\":\"nao\"}' $L/api?a=reiniciar_celular | grep -q Confirmação"
   api -H 'Content-Type: application/json' -d '{"nome":"zz_teste"}' $L/api?a=bancos >/dev/null
   t "SQL cria tabela e insere" "api -H 'Content-Type: application/json' -d '{\"db\":\"zz_teste\",\"sql\":\"CREATE TABLE t (id INT AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(20)); INSERT INTO t (nome) VALUES (\\\"a\\\"),(\\\"b\\\")\"}' $L/api?a=db_sql | grep -q afetadas"
