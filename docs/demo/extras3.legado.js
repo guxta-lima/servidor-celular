@@ -171,7 +171,8 @@ document.addEventListener("click", async (e) => {
       const lista = Object.entries(r.resultados);
       const ok = lista.filter(([, v]) => v.ok).length;
       toast(lista.length === 1 ? lista[0][1].msg : `login mestre: ${ok} de ${lista.length} sites com banco de usu\xE1rios`, lista.some(([, v]) => v.ok) ? "ok" : "err");
-      if (st.view === "seguranca") cartaoMestre();
+      mestreRes = Object.assign(mestreRes, r.resultados);
+      if (st.view === "usuarios") cartaoMestre();
       else caixaLoginMestre();
     } catch (x) {
       toast(x.message, "err");
@@ -208,25 +209,38 @@ document.addEventListener("click", (e) => {
   s.textContent = ver ? s.dataset.oculto : "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
   b.textContent = ver ? "esconder" : "mostrar";
 });
+let mestreRes = {};
 async function cartaoMestre() {
   if (st.papel !== "admin") return;
-  const grid = $("#v-seguranca .grid");
-  if (!grid) return;
+  const v = $("#v-usuarios"), ref = v && v.querySelector(".papeis-info");
+  if (!ref) return;
   let el = $("#card-mestre");
   if (!el) {
-    grid.insertAdjacentHTML("afterbegin", '<article class="card" id="card-mestre"></article>');
+    ref.insertAdjacentHTML("beforebegin", '<article class="card" id="card-mestre" style="margin-bottom:16px"></article>');
     el = $("#card-mestre");
   }
   try {
-    const m = await infoMestre(true), sites = Object.entries(m.sites);
-    el.innerHTML = `<header class="card-h"><h2>login mestre dos sistemas</h2><button class="btn btn-sm" data-mestre-aplicar="*">aplicar em todos</button></header>
-      <p class="c-muted" style="margin-top:0">Um administrador igual em todos os sites que t\xEAm banco de usu\xE1rios (Spring, PHP\u2026), para entrar e criar os usu\xE1rios. N\xE3o aparece nas p\xE1ginas dos sites.</p>
-      <form id="f-mestre" class="grid" style="gap:10px">
-        <label class="field">usu\xE1rio<input name="login" value="${esc(m.login)}" spellcheck="false" autocomplete="off"></label>
-        <label class="field">senha<div class="form-inline"><input name="senha" type="password" value="${esc(m.senha)}" autocomplete="new-password"><button type="button" class="btn btn-sm" id="mestre-ver">mostrar</button></div></label>
-        <button class="btn btn-primary">salvar e reaplicar</button>
+    const m = await infoMestre(true), sis = Object.entries(m.sistemas || {});
+    const comBanco = sis.filter(([, b]) => b).length;
+    const linha = ([n, banco]) => {
+      const i = m.sites[n], r = mestreRes[n];
+      let est;
+      if (!banco) est = '<span class="c-muted">sem banco de dados \u2014 o login \xE9 do pr\xF3prio c\xF3digo</span>';
+      else if (r && !r.ok) est = `<span class="c-red">\u2718 ${esc(r.msg)}</span>`;
+      else if (i) est = `<span class="c-green">\u2714 cadastrado</span> <small class="c-muted">tabela ${esc(i.tabela)}${i.papel ? " \xB7 perfil " + esc(i.papel) : ""} \xB7 senha em ${esc(i.senha)} \xB7 ${tempo(i.quando)}</small>`;
+      else est = '<span class="c-yellow">ainda n\xE3o cadastrado</span>';
+      return `<li><span class="mono">${esc(n)}</span><b>${est}${banco ? ` <button class="btn btn-sm" data-mestre-aplicar="${esc(n)}">${i ? "recadastrar" : "cadastrar"}</button>` : ""}</b></li>`;
+    };
+    el.innerHTML = `<header class="card-h"><h2>\u{1F511} login mestre dos sistemas</h2></header>
+      <p class="c-muted" style="margin-top:0">Escolha um login e uma senha: o painel cadastra esse administrador direto no banco de cada sistema hospedado (Spring, PHP\u2026), no formato de senha que o sistema usa. Serve para entrar e criar os usu\xE1rios de verdade. N\xE3o aparece nas p\xE1ginas dos sites.</p>
+      <form id="f-mestre" class="grid" style="gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:end">
+        <label class="field">login a usar em todos os sistemas<input name="login" value="${esc(m.login)}" spellcheck="false" autocomplete="off" placeholder="ex.: admin@minhaescola.com"></label>
+        <label class="field">senha (m\xEDn. 8)<div class="form-inline"><input name="senha" type="password" value="${esc(m.senha)}" autocomplete="new-password" minlength="8"><button type="button" class="btn btn-sm" id="mestre-ver">mostrar</button></div></label>
+        <button class="btn btn-primary"${comBanco ? "" : " disabled"}>salvar e cadastrar ${comBanco === 1 ? "no sistema" : `em todos (${comBanco})`}</button>
       </form>
-      <ul class="kv" style="margin-top:12px">${sites.length ? sites.map(([n, i]) => `<li><span>${esc(n)}</span><b>${esc(i.tabela)}${i.papel ? " \xB7 " + esc(i.papel) : ""} \xB7 ${tempo(i.quando)}</b></li>`).join("") : '<li class="c-muted">ainda n\xE3o aplicado em nenhum sistema</li>'}</ul>`;
+      <h4 style="margin:16px 0 6px">sistemas</h4>
+      <ul class="kv">${sis.length ? sis.map(linha).join("") : '<li class="c-muted">nenhum site acoplado ainda</li>'}</ul>
+      <p class="hint">Se o login mudar, o usu\xE1rio antigo \xE9 renomeado (n\xE3o fica um administrador esquecido no banco).</p>`;
     $("#mestre-ver").onclick = () => {
       const i = $("#f-mestre").senha;
       i.type = i.type === "password" ? "text" : "password";
@@ -234,20 +248,24 @@ async function cartaoMestre() {
     };
     $("#f-mestre").onsubmit = async (e) => {
       e.preventDefault();
-      const f = e.target;
+      const f = e.target, b = f.querySelector("button.btn-primary");
+      b.disabled = true;
+      b.textContent = "cadastrando\u2026";
       try {
-        toast((await post("mestre_salvar", { login: f.login.value.trim(), senha: f.senha.value })).msg);
-        cartaoMestre();
+        const r = await post("mestre_salvar", { login: f.login.value.trim(), senha: f.senha.value, todos: 1 });
+        mestreRes = r.resultados || {};
+        toast(r.msg, Object.values(mestreRes).some((x) => !x.ok) ? "err" : "ok");
       } catch (x) {
         toast(x.message, "err");
       }
+      cartaoMestre();
     };
   } catch (x) {
     el.innerHTML = `<p class="c-muted">${esc(x.message)}</p>`;
   }
 }
-const _carregarSegurancaV3 = carregarSeguranca;
-carregarSeguranca = async function() {
-  await _carregarSegurancaV3();
+const _carregarUsuariosV3 = carregarUsuarios;
+carregarUsuarios = async function() {
   cartaoMestre();
+  return _carregarUsuariosV3();
 };

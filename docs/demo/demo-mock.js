@@ -17,6 +17,8 @@
     return D[a] || { ok: true };
   };
   const ACOES = { comp_criar: () => ({ ok: true, url: 'https://painel.meuservidor.com.br/c/DemoDemoDemoDemoDemo12/', pagina: 'https://painel.meuservidor.com.br/compartilhado.html?t=DemoDemoDemoDemoDemo12' }),
+                  mestre_salvar: () => ({ ok: true, msg: 'Demonstração: login mestre cadastrado em 2 de 2 sistemas.', resultados: { 'api-spring': { ok: true }, loja: { ok: true } } }),
+                  mestre_aplicar: () => ({ ok: true, resultados: { 'api-spring': { ok: true, msg: 'Demonstração: login mestre atualizado.' } } }),
                   pub_salvar: () => ({ ok: true, url: 'https://painel.meuservidor.com.br/exemplo/' }),
                   acesso_testar: () => ({ ok: true, dns: 'painel.meuservidor.com.br aponta para 203.0.113.10', vps: 'a VPS 203.0.113.10 responde na porta 2222 ✔', estado: D.status.acesso }),
                   alertas_seguranca: () => D.alertas_seguranca, alertas_lidos: () => ({ ok: true }), alertas_vigiar: () => ({ ok: true, abertos: 1, novos: [] }) };

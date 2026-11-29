@@ -19,8 +19,9 @@ function mestre(): array {
 }
 function salvar_mestre(array $m): void { gravar_json(MESTRE_JSON, $m); @chmod(MESTRE_JSON, 0600); }
 function db_root(string $banco): mysqli {
+    mysqli_report(MYSQLI_REPORT_OFF);
     $db = @new mysqli('localhost', 'root', '', $banco, 0, MYSQL_SOCK);
-    if ($db->connect_errno) erro('MariaDB indisponível: ' . $db->connect_error);
+    if ($db->connect_errno) throw new RuntimeException('MariaDB indisponível: ' . $db->connect_error);
     $db->set_charset('utf8mb4'); return $db;
 }
 function q(mysqli $db, string $v): string { return "'" . $db->real_escape_string($v) . "'"; }
@@ -64,7 +65,11 @@ function valor_parecido(?string $v, int $max): string {
     return substr($o, 0, max(1, $max ?: strlen($o)));
 }
 
-function aplicar_mestre(string $n): array {
+function aplicar_mestre(string $n, ?string $antigo = null): array {
+    try { return aplicar_mestre_($n, $antigo); }
+    catch (Throwable $e) { return ['ok' => false, 'msg' => 'Falhou: ' . $e->getMessage()]; }
+}
+function aplicar_mestre_(string $n, ?string $antigo): array {
     $m = mestre();
     $banco = banco_do_site($n);
     if (!$banco) return ['ok' => false, 'msg' => 'Este site não tem banco de dados: o login (se houver) é do próprio código do site.'];
@@ -84,6 +89,10 @@ function aplicar_mestre(string $n): array {
         $papelValor = current(array_filter($vals, fn($v) => preg_match('/admin|adm|master|root|super/i', $v))) ?: null;
     }
     $r = $db->query("SELECT 1 FROM $T WHERE $L = " . q($db, $m['login']) . ' LIMIT 1'); $existe = $r ? $r->num_rows : 0;
+    if (!$existe && $antigo && $antigo !== $m['login']) {
+        $r = $db->query("SELECT 1 FROM $T WHERE $L = " . q($db, $antigo) . ' LIMIT 1');
+        if ($r && $r->num_rows && $db->query("UPDATE $T SET $L = " . q($db, $m['login']) . " WHERE $L = " . q($db, $antigo))) $existe = 1;
+    }
     $sets = ["$S = " . q($db, $hash)];
     if ($papelValor !== null) $sets[] = idt($u['papel']) . ' = ' . q($db, $papelValor);
     if ($u['ativo']) $sets[] = idt($u['ativo']) . ' = 1';
@@ -124,15 +133,21 @@ function rota_mestre(string $acao, array $entrada, string $EU, string $PAPEL): n
     $m = mestre();
     switch ($acao) {
     case 'mestre_info':
-        resposta(['ok' => true, 'login' => $m['login'], 'senha' => $m['senha'], 'sites' => $m['sites']]);
+        $sistemas = []; foreach (array_keys(listar_confs()) as $n) $sistemas[$n] = banco_do_site($n);
+        resposta(['ok' => true, 'login' => $m['login'], 'senha' => $m['senha'], 'sites' => $m['sites'], 'sistemas' => $sistemas]);
     case 'mestre_salvar': {
         $login = trim((string)($entrada['login'] ?? '')); $senha = (string)($entrada['senha'] ?? '');
         if (!preg_match('/^[A-Za-z0-9._@+-]{3,60}$/', $login)) erro('Login inválido (3 a 60 letras, números, . _ @ + -).');
         if (strlen($senha) < 8) erro('A senha mestre precisa de pelo menos 8 caracteres.');
+        $antigo = $m['login'];
         $m['login'] = $login; $m['senha'] = $senha; salvar_mestre($m);
         registrar_acesso($EU, true, 'alterou o login mestre dos sistemas');
-        $res = []; foreach (array_keys($m['sites']) as $n) if (isset(listar_confs()[$n])) $res[$n] = aplicar_mestre($n)['msg'];
-        resposta(['ok' => true, 'msg' => 'Login mestre salvo' . ($res ? ' e reaplicado em ' . count($res) . ' site(s).' : '.'), 'sites' => $res]);
+        // "todos" = cada site com banco; senão, só os que já tinham o mestre
+        $alvos = !empty($entrada['todos']) ? array_keys(array_filter(array_map('banco_do_site', array_combine(array_keys(listar_confs()), array_keys(listar_confs())))))
+                                           : array_filter(array_keys($m['sites']), fn($n) => isset(listar_confs()[$n]));
+        $res = []; foreach ($alvos as $n) $res[$n] = aplicar_mestre($n, $antigo);
+        $ok = count(array_filter($res, fn($r) => $r['ok']));
+        resposta(['ok' => true, 'msg' => 'Login mestre salvo' . ($res ? " e cadastrado em $ok de " . count($res) . ' sistema(s).' : '.'), 'resultados' => $res]);
     }
     case 'mestre_aplicar': {
         $alvos = ($entrada['nome'] ?? '') === '*' ? array_keys(listar_confs()) : [(string)($entrada['nome'] ?? '')];

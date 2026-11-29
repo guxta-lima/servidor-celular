@@ -14,8 +14,8 @@ HTML/CSS/JS puro sem framework, API em PHP puro e dados em JSON. Pensado para ro
 | **Logs** | nginx, acessos, MariaDB, túnel, apps Java (ao vivo) |
 | **Servidor** | aparelho, CPU por núcleo + temperatura, memória/swap, disco por pasta, bateria, rede, portas, processos; limpar caches; **reiniciar o celular** |
 | **Aparelho** | dados do aparelho e tela remota (noVNC pelo próprio painel, só admin) |
-| **Segurança** | sessões ativas, histórico de acessos, bloqueios, IPs bloqueados, política de senhas, **login mestre**, **proteções do servidor** (checklist), **firewall da rede local** |
-| **Usuários** | criar/editar/desativar usuários e papéis |
+| **Segurança** | sessões ativas, histórico de acessos, bloqueios, IPs bloqueados, política de senhas, **proteções do servidor** (checklist), **firewall da rede local** |
+| **Usuários** | **login mestre dos sistemas** (no topo: escolha login + senha → cadastra no banco de cada site, com o resultado de cada um); criar/editar/desativar usuários e papéis |
 | 🔔 | notificações do vigia (agora + histórico, marcar lidas, conferir agora) |
 
 ### Dentro de um site (gerenciar)
@@ -82,6 +82,8 @@ php ~/painel/api/index.php deploy NOME           # atualizar do repositório (us
   2. Descobre o formato da senha (BCrypt, Argon2, MD5, SHA, texto).
   3. Copia os campos obrigatórios de um admin existente; nas colunas únicas, troca os dígitos e as letras por valores
      aleatórios.
-  4. Cria o usuário mestre com papel de admin.
+  4. Cria o usuário mestre com papel de admin (ou atualiza a senha, se já existe).
+  5. Se o login mudou, renomeia o usuário antigo em vez de criar outro.
+  6. Um sistema com erro não impede os outros: cada um mostra ✔ ou o motivo da falha.
 - **Navegador antigo**: o `carregar.js` testa `String.prototype.replaceAll`. Sem ele (Chrome < 85), carrega
   `*.legado.js` e `app.legado.css`, gerados pelo esbuild com alvo Chrome 64, mais margens no lugar de `gap` em flexbox.

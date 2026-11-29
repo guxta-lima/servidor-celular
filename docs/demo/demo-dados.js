@@ -826,6 +826,7 @@ window.DEMO = {
   "ok": true,
   "login": "mestre@servidor.local",
   "senha": "Demo-Mestre-2026",
+  "sistemas": {"api-spring": "api-spring", "loja": "loja", "portfolio": null, "blog": null},
   "sites": {
    "api-spring": {
     "tabela": "bombeiro",
