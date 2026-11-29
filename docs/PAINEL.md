@@ -1,0 +1,87 @@
+# Painel web
+
+Abre em `http://IP-DO-CELULAR:8090` (rede confiável) ou `https://seu-dominio` (qualquer lugar). Leve:
+HTML/CSS/JS puro sem framework, API em PHP puro e dados em JSON. Pensado para rodar a 60 FPS e funcionar no celular.
+
+## Abas
+
+| Aba | O que tem |
+|---|---|
+| **Visão geral** | CPU, memória, disco, bateria ao vivo; serviços (ligar/parar/reiniciar); links de acesso; sites recentes |
+| **Sites** | cards dos sites: gerenciar, ver (visualizador desktop/tablet/celular), abrir |
+| **Acoplar** | criar site: estático, PHP ou Spring Boot/Java (heap 128–384 MB) |
+| **Bancos** | bancos e tabelas: ver/editar/excluir registros, console SQL (comandos perigosos bloqueados), exportar/importar `.sql` |
+| **Logs** | nginx, acessos, MariaDB, túnel, apps Java (ao vivo) |
+| **Servidor** | aparelho, CPU por núcleo + temperatura, memória/swap, disco por pasta, bateria, rede, portas, processos; limpar caches; **reiniciar o celular** |
+| **Aparelho** | dados do aparelho e tela remota (noVNC pelo próprio painel, só admin) |
+| **Segurança** | sessões ativas, histórico de acessos, bloqueios, IPs bloqueados, política de senhas, **login mestre**, **proteções do servidor** (checklist), **firewall da rede local** |
+| **Usuários** | criar/editar/desativar usuários e papéis |
+| 🔔 | notificações do vigia (agora + histórico, marcar lidas, conferir agora) |
+
+### Dentro de um site (gerenciar)
+
+| Aba | O que tem |
+|---|---|
+| visão geral | endereços, tamanho, último deploy, app Java (ligar/parar/reiniciar), **login do sistema (mestre)** |
+| arquivos | gerenciador com editor, upload de arquivos e de pastas, criar/renomear/excluir |
+| publicar | enviar `.zip/.html/.php/.jar`, importar do GitHub/GitLab, baixar de link, deploy automático (webhook), `git push` |
+| logs | log do app Java |
+| compartilhar | links públicos (validade, senha, download), **exportar .zip com banco** |
+| configurações | memória do app Java, excluir site |
+
+## Papéis
+
+| Papel | Pode |
+|---|---|
+| admin | tudo (inclui usuários, segurança, tela remota, reiniciar, login mestre, rede local) |
+| dev | sites, publicar, arquivos, bancos, links, exportar, logs |
+| leitura | só ver (status, sites, arquivos, logs, bancos em modo leitura) |
+
+## API (resumo)
+
+Todas as chamadas são `GET/POST /api?a=AÇÃO` com JSON. Escrita exige o cabeçalho `X-CSRF` da sessão.
+
+- **Sessão**: `login`, `me`, `logout`, `senha`, `sessoes`, `sessao_encerrar`, `sessoes_encerrar_todas`
+- **Sistema**: `status`, `info`, `servico`, `servidor`, `limpar`, `reiniciar_celular`, `logs`
+- **Sites**: `sites`, `site_criar`, `site_excluir`, `site_upload`, `site_arquivos`, `java`, `site_exportar`
+- **Arquivos**: `arq_listar|ler|salvar|pasta|renomear|excluir|enviar|baixar`
+- **Deploy**: `deploy_info`, `git_importar`, `git_atualizar`, `url_importar`, `webhook_gerar`, `hook` (público, com token)
+- **Bancos**: `bancos`, `db_tabelas|dados|linha_salvar|linha_excluir|sql|excluir|tabela_excluir|exportar|importar`
+- **Usuários e segurança**: `usuarios`, `usuario_salvar`, `usuario_excluir`, `acessos`, `bloqueios`, `bloqueio_limpar`,
+  `ips`, `ip_bloquear`, `ip_desbloquear`, `politica`
+- **Compartilhar**: `comp_listar`, `comp_criar`, `comp_revogar`; públicos: `comp_info`, `comp_entrar`, `comp_baixar`,
+  `comp_check` (nginx)
+- **Login mestre**: `mestre_info`, `mestre_salvar`, `mestre_aplicar`
+- **Vigia**: `alertas`, `alertas_lidos`, `alertas_vigiar`, `alertas_seguranca`
+- **Rede local**: `rede_info`, `rede_salvar`
+
+Comandos de terminal (no celular):
+```bash
+php ~/painel/api/index.php gerar-conf            # reescreve o painel.conf do nginx
+php ~/painel/api/index.php aplicar-redes         # regrava o firewall da rede local
+php ~/painel/api/index.php senha root NOVA       # recuperar a senha
+php ~/painel/api/index.php vigiar                # uma conferida do vigia
+php ~/painel/api/index.php deploy NOME           # atualizar do repositório (usado pelo webhook)
+```
+
+## Como funcionam algumas partes
+
+- **Reiniciar o celular**:
+  1. O painel confirma que a tela remota responde.
+  2. Ele conecta no VNC local, "aperta" a tecla End (menu de desligar) e toca em Reiniciar e em Confirmar.
+  3. As coordenadas são proporcionais à tela do A5; em outro aparelho, ajuste em `api/celular.php`.
+  4. Só funciona com a tela ligada, ou seja, na tomada.
+- **Prefixos**: o site aparece em `/s/NOME/`.
+  - Sites estáticos/PHP têm os links reescritos (`sub_filter`).
+  - Apps Java recebem `X-Forwarded-Prefix` e montam os links sozinhos. Por isso não passam pelo `sub_filter`, que antes
+    gerava `/s/NOME/s/NOME/`.
+- **Visualizador (olho)**: abre o site num iframe do painel. O nginx troca `X-Frame-Options: DENY` (comum no Spring
+  Security) por `SAMEORIGIN`.
+- **Login mestre**:
+  1. Acha a tabela de usuários (colunas de login + senha).
+  2. Descobre o formato da senha (BCrypt, Argon2, MD5, SHA, texto).
+  3. Copia os campos obrigatórios de um admin existente; nas colunas únicas, troca os dígitos e as letras por valores
+     aleatórios.
+  4. Cria o usuário mestre com papel de admin.
+- **Navegador antigo**: o `carregar.js` testa `String.prototype.replaceAll`. Sem ele (Chrome < 85), carrega
+  `*.legado.js` e `app.legado.css`, gerados pelo esbuild com alvo Chrome 64, mais margens no lugar de `gap` em flexbox.

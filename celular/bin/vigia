@@ -1,0 +1,19 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# vigia: confere o servidor a cada minuto e gera os alertas do sininho do painel. Uso: vigia [start|stop|status|agora]
+# Liga no boot (~/.termux/boot/60-vigia). Registro: ~/vigia.log. Lógica em ~/painel/api/vigia.php.
+PIDF=$PREFIX/var/run/vigia.pid; LOG=$HOME/vigia.log; API=$HOME/painel/api/index.php
+vivo() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+case "${1:-start}" in
+  stop)   vivo && kill "$(cat "$PIDF")"; rm -f "$PIDF"; echo "vigia parado"; exit 0 ;;
+  status) vivo && echo "vigia: ligado" || echo "vigia: desligado"; exit 0 ;;
+  agora)  php "$API" vigiar; exit 0 ;;
+  start)  vivo && { echo "vigia ja esta ligado"; exit 0; }
+          nohup "$0" laco >> "$LOG" 2>&1 < /dev/null & echo $! > "$PIDF"; echo "vigia ligado"; exit 0 ;;
+  laco)   ;;
+  *)      echo "uso: vigia [start|stop|status|agora]"; exit 1 ;;
+esac
+while :; do
+  [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 524288 ] && tail -c 131072 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+  nice -n 10 php "$API" vigiar
+  sleep 60
+done

@@ -1,0 +1,52 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# novo-site NOME PORTA  — cria pasta, config do nginx e repositório git
+set -euo pipefail
+NOME="${1:-}"; PORTA="${2:-}"
+if [[ ! "$NOME" =~ ^[a-z0-9-]+$ ]] || [[ ! "$PORTA" =~ ^[0-9]+$ ]] || [ "$PORTA" -lt 1024 ] || [ "$PORTA" -gt 65535 ]; then
+  echo "uso: novo-site NOME PORTA   (nome: letras minúsculas, números e '-'; porta: 1024-65535)"
+  exit 1
+fi
+SITES_CONF="$PREFIX/etc/nginx/sites"
+if grep -qsE "listen $PORTA;" "$SITES_CONF"/*.conf; then
+  echo "A porta $PORTA já está em uso por outro site."; exit 1
+fi
+[ -e "$SITES_CONF/$NOME.conf" ] && { echo "O site '$NOME' já existe."; exit 1; }
+
+WEB="$HOME/sites/$NOME"; REPO="$HOME/repos/$NOME.git"
+PHP_SOCK="$(cat "$HOME/.php-fpm-sock" 2>/dev/null || echo "$PREFIX/var/run/php-fpm.sock")"
+mkdir -p "$WEB"
+[ -e "$WEB/index.html" ] || [ -e "$WEB/index.php" ] || \
+  echo "<h1>$NOME</h1><p>Rodando no celular. Publique com git push.</p>" > "$WEB/index.html"
+
+cat > "$SITES_CONF/$NOME.conf" <<CONF
+server {
+    listen $PORTA;
+    include /data/data/com.termux/files/usr/etc/nginx/so-rede-confiavel.inc;
+    root $WEB;
+    index index.php index.html;
+    location / { try_files \$uri \$uri/ =404; }
+    location ~ \.php\$ {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
+        fastcgi_pass unix:$PHP_SOCK;
+    }
+    location ~ /\.git { deny all; }
+}
+CONF
+
+if [ ! -d "$REPO" ]; then
+  git init --bare -q "$REPO"
+  cat > "$REPO/hooks/post-receive" <<HOOK
+#!/data/data/com.termux/files/usr/bin/sh
+while read old new ref; do
+  git -c advice.detachedHead=false --work-tree="$WEB" --git-dir="$REPO" checkout -q -f "\$new"
+  echo "Publicado: $NOME (\${ref#refs/heads/})"
+done
+HOOK
+  chmod +x "$REPO/hooks/post-receive"
+fi
+
+nginx -t -q && { pgrep -f "nginx: master" >/dev/null && nginx -s reload || nginx; }
+echo "Site '$NOME' criado na porta $PORTA."
+echo "No PC:  git remote add celular ssh://$(whoami)@IP-DO-CELULAR:8022/~/repos/$NOME.git"
+echo "        git push celular main"

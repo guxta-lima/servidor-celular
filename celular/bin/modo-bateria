@@ -1,0 +1,42 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# modo-bateria: cuida do servidor quando o celular sai da tomada. Uso: modo-bateria [start|stop|status]
+#  - Na tomada: tudo ligado, tela fica acesa (preta) -> reinício pelo painel funciona.
+#  - Na bateria: a tela apaga sozinha (o "manter acesa" só vale na tomada); o servidor continua no ar.
+#  - Bateria abaixo do LIMITE (padrão 15%) e fora da tomada: desliga sites, banco, apps Java e túnel e
+#    solta a trava de energia (o celular pode dormir). O SSH local continua.
+#  - Voltou para a tomada: religa tudo sozinho.
+# Ajuste o limite em ~/.config/modo-bateria.conf (LIMITE=15). Registro em ~/modo-bateria.log.
+EST=$HOME/.modo-bateria; LOG=$HOME/modo-bateria.log; PIDF=$PREFIX/var/run/modo-bateria.pid
+CONF=$HOME/.config/modo-bateria.conf; PS=${MB_PS:-/sys/class/power_supply}   # MB_PS: só para teste
+vivo() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+case "${1:-start}" in
+  stop)   vivo && kill "$(cat "$PIDF")"; rm -f "$PIDF"; echo "modo-bateria parado"; exit 0 ;;
+  status) vivo && echo "modo-bateria: ligado" || echo "modo-bateria: desligado"; cat "$EST" 2>/dev/null; exit 0 ;;
+  start)  vivo && { echo "modo-bateria ja esta ligado"; exit 0; }
+          mkdir -p "$(dirname "$PIDF")" "$(dirname "$CONF")"; [ -f "$CONF" ] || echo "LIMITE=15" > "$CONF"
+          nohup "$0" laco >> "$LOG" 2>&1 < /dev/null & echo $! > "$PIDF"; echo "modo-bateria ligado"; exit 0 ;;
+  laco)   ;;
+  *)      echo "uso: modo-bateria [start|stop|status]"; exit 1 ;;
+esac
+log() { echo "$(date '+%F %T') $*"; }
+na_tomada() { [ "$(cat $PS/ac/online 2>/dev/null)" = 1 ] || [ "$(cat $PS/usb/online 2>/dev/null)" = 1 ] || [ "$(cat $PS/wireless/online 2>/dev/null)" = 1 ]; }
+desligado=0; anterior=""
+[ -f "$EST" ] && grep -q '^economia=1' "$EST" && desligado=1
+while :; do
+  LIMITE=15; . "$CONF" 2>/dev/null
+  nivel=$(cat $PS/battery/capacity 2>/dev/null || echo 100)
+  if na_tomada; then fonte=tomada; else fonte=bateria; fi
+  [ "$fonte" != "$anterior" ] && log "energia: $fonte ($nivel%)"
+  if [ $fonte = bateria ] && [ "$nivel" -lt "$LIMITE" ] && [ $desligado = 0 ]; then
+    log "bateria em $nivel% (< $LIMITE%): desligando o servidor para poupar energia"
+    tunel-vps stop >/dev/null 2>&1; for e in $HOME/sites/*/java.env; do [ -f "$e" ] && java-app stop "$(basename "$(dirname "$e")")" >/dev/null 2>&1; done; servidor stop >/dev/null 2>&1
+    termux-wake-unlock 2>/dev/null; desligado=1
+  elif [ $fonte = tomada ] && [ $desligado = 1 ]; then
+    log "voltou para a tomada ($nivel%): religando tudo"
+    termux-wake-lock 2>/dev/null; servidor start >/dev/null 2>&1; tunel-vps start >/dev/null 2>&1
+    java-app iniciar-todos >/dev/null 2>&1; desligado=0
+  fi
+  echo "fonte=$fonte nivel=$nivel limite=$LIMITE economia=$desligado t=$(date +%s)" > "$EST"
+  anterior=$fonte
+  sleep 30
+done

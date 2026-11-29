@@ -1,0 +1,784 @@
+<?php
+// Painel do servidor A5 — API única. Rotas por ?a=acao. Tudo em JSON.
+declare(strict_types=1);
+
+const HOME_DIR = '/data/data/com.termux/files/home';
+const PREFIX   = '/data/data/com.termux/files/usr';
+const DATA     = HOME_DIR . '/painel/data';
+const SITES_CONF = PREFIX . '/etc/nginx/sites';
+const PAINEL_PORTA = 8090;
+const PHP_SOCK = PREFIX . '/var/run/php-fpm.sock';
+const RESERVADOS = ['painel', 'api', 's', 'admin', 'root'];
+$GLOBALS['INC_SRV'] = PREFIX . '/etc/nginx/so-rede-confiavel.inc'; // ver rede.php
+
+require __DIR__ . '/config.php';
+
+@mkdir(DATA . '/sess', 0700, true);
+@mkdir(DATA . '/tmp', 0700, true);
+
+require __DIR__ . '/usuarios.php';
+require __DIR__ . '/arquivos.php';
+require __DIR__ . '/deploy.php';
+require __DIR__ . '/servidor.php';
+require __DIR__ . '/bancos.php';
+require __DIR__ . '/compartilhar.php';
+require __DIR__ . '/mestre.php';
+require __DIR__ . '/rede.php';
+require __DIR__ . '/vigia.php';
+
+// Uso pelo terminal:
+//   php index.php gerar-conf        reescreve o painel.conf do nginx
+//   php index.php deploy NOME       baixa a última versão do repositório e publica (usado pelo webhook)
+//   php index.php senha USUARIO X   troca a senha de um usuário (recuperação)
+if (PHP_SAPI === 'cli') {
+    $cmd = $argv[1] ?? '';
+    if ($cmd === 'gerar-conf') { escrever_conf_painel(); echo "painel.conf gerado\n"; }
+    elseif ($cmd === 'vigiar') { $r = vigiar(); foreach ($r['novos'] as $a) echo date('Y-m-d H:i:s') . " [{$a['nivel']}] {$a['titulo']}\n"; }
+    elseif ($cmd === 'aplicar-redes') { [$ok, $log] = aplicar_redes(redes_config()); echo $ok ? "redes aplicadas\n" : $log; }
+    elseif ($cmd === 'deploy' && nome_valido($argv[2] ?? '')) { $r = git_atualizar($argv[2]); echo ($r[0] ? 'ok: ' : 'erro: ') . $r[1] . "\n"; }
+    elseif ($cmd === 'reiniciar-celular') {
+        require_once __DIR__ . '/celular.php';
+        $log = DATA . '/reinicio.log';
+        try { reiniciar_celular(); file_put_contents($log, date('c') . " comandos enviados\n", FILE_APPEND); }
+        catch (Throwable $e) { file_put_contents($log, date('c') . ' ERRO: ' . $e->getMessage() . "\n", FILE_APPEND); exit(1); }
+    }
+    elseif ($cmd === 'senha' && isset($argv[2], $argv[3])) {
+        $u = usuarios(); if (!isset($u[$argv[2]])) { echo "usuário não existe\n"; exit(1); }
+        $u[$argv[2]]['hash'] = password_hash($argv[3], PASSWORD_DEFAULT); $u[$argv[2]]['ativo'] = true; salvar_usuarios($u);
+        echo "senha de {$argv[2]} alterada\n";
+    }
+    exit;
+}
+
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+mysqli_report(MYSQLI_REPORT_OFF);
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+// ---------- utilidades ----------
+function resposta(array $d, int $code = 200): never { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+function erro(string $msg, int $code = 400): never { resposta(['ok' => false, 'erro' => $msg], $code); }
+function ler_json(string $f, $padrao = []) { $s = @file_get_contents($f); $j = $s ? json_decode($s, true) : null; return is_array($j) ? $j : $padrao; }
+function gravar_json(string $f, $d): void { $tmp = $f . '.tmp'; file_put_contents($tmp, json_encode($d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)); rename($tmp, $f); }
+
+function rodar(string $cmd, int $timeout = 60): array {
+    $env = ['PATH' => PREFIX . '/bin', 'HOME' => HOME_DIR, 'PREFIX' => PREFIX, 'TMPDIR' => PREFIX . '/tmp', 'LANG' => 'C.UTF-8',
+            'ANDROID_DATA' => '/data', 'ANDROID_ROOT' => '/system', 'TZ' => 'America/Sao_Paulo'];
+    $p = proc_open(['/data/data/com.termux/files/usr/bin/bash', '-c', $cmd], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, HOME_DIR, $env);
+    if (!is_resource($p)) return [127, '', 'falha ao executar'];
+    stream_set_blocking($pipes[1], false); stream_set_blocking($pipes[2], false);
+    $out = $err = ''; $ini = time();
+    while (true) {
+        $out .= stream_get_contents($pipes[1]); $err .= stream_get_contents($pipes[2]);
+        $st = proc_get_status($p);
+        if (!$st['running']) { $out .= stream_get_contents($pipes[1]); $err .= stream_get_contents($pipes[2]); $code = $st['exitcode']; break; }
+        if (time() - $ini > $timeout) { proc_terminate($p, 9); $code = 124; break; }
+        usleep(20000);
+    }
+    fclose($pipes[1]); fclose($pipes[2]); proc_close($p);
+    return [$code, trim($out), trim($err)];
+}
+// Roda em segundo plano, sobrevivendo ao fim da requisição (ex.: reiniciar o próprio PHP).
+function rodar_solto(string $cmd): void { rodar('nohup bash -c ' . escapeshellarg('sleep 1; ' . $cmd) . ' >/dev/null 2>&1 &', 5); }
+function rodando(string $padrao): bool { [$c] = rodar('pgrep -f ' . escapeshellarg($padrao) . ' >/dev/null', 5); return $c === 0; }
+function porta_aberta(int $p): bool { $s = @fsockopen('127.0.0.1', $p, $e, $m, 0.4); if ($s) { fclose($s); return true; } return false; }
+function ip_cliente(): string { return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'; }
+// Túnel até a VPS: o script tunel-vps grava a rota atual em ~/.tunel-estado (modo=direto|reserva|desligado desde=… caiu=…)
+function tunel_estado(): array {
+    parse_str(str_replace(' ', '&', trim((string)@file_get_contents(HOME_DIR . '/.tunel-estado'))), $e);
+    $vivo = rodando('tunel-vps laco');
+    $modo = $vivo ? ($e['modo'] ?? 'desligado') : 'parado';
+    return ['modo' => $modo, 'on' => in_array($modo, ['direto', 'reserva'], true), 'desde' => (int)($e['desde'] ?? 0), 'caiu' => (int)($e['caiu'] ?? 0), 'ultimo' => $e['ultimo'] ?? null];
+}
+// Modo bateria (script modo-bateria): fonte=tomada|bateria, limite e se o servidor foi desligado para economizar
+function energia_estado(): array {
+    parse_str(str_replace(' ', '&', trim((string)@file_get_contents(HOME_DIR . '/.modo-bateria'))), $e);
+    return ['fonte' => $e['fonte'] ?? 'tomada', 'limite' => (int)($e['limite'] ?? 15), 'economia' => ($e['economia'] ?? '0') === '1', 'monitor' => rodando('modo-bateria laco')];
+}
+// Rede atual: Wi-Fi (wlan0) ou dados móveis (rmnet*/ccmni*) e o IP local
+function rede_atual(): array {
+    [, $o] = rodar('ifconfig 2>/dev/null', 5); $ifs = []; $atual = '';
+    foreach (explode("\n", $o) as $l) {
+        if (preg_match('/^(\S+?):? /', $l, $m)) $atual = $m[1];
+        elseif (preg_match('/inet (?:addr:)?([\d.]+)/', $l, $m) && $atual !== 'lo') $ifs[$atual] = $m[1];
+    }
+    $nome = isset($ifs['wlan0']) ? 'wlan0' : (array_key_first($ifs) ?? '');
+    return ['ip' => $ifs[$nome] ?? '', 'interface' => $nome, 'tipo' => $nome === 'wlan0' ? 'Wi-Fi' : ($nome ? 'dados móveis' : 'sem rede')];
+}
+function ip_local(string $ip): bool { return str_starts_with($ip, '192.168.') || str_starts_with($ip, '10.') || $ip === '127.0.0.1'; }
+function nome_valido(string $n): bool { return (bool)preg_match('/^[a-z0-9][a-z0-9-]{1,29}$/', $n) && !in_array($n, RESERVADOS, true); }
+
+// ---------- links compartilhados (públicos, sem login e sem sessão) ----------
+if (in_array($_GET['a'] ?? '', ['comp_check', 'comp_info', 'comp_entrar', 'comp_baixar'], true)) {
+    if (ip_esta_bloqueado(ip_cliente())) erro('Acesso bloqueado para este endereço.', 403);
+    rota_comp_publica($_GET['a'], $_SERVER['REQUEST_METHOD'] ?? 'GET');
+}
+
+// ---------- sessão ----------
+$https = ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+session_save_path(DATA . '/sess');
+session_name('painel_a5');
+// No app A5 Servidor o login dura 12 h mesmo fechando o app (no navegador vale até fechar a janela).
+$app = str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'A5PainelApp/');
+session_set_cookie_params(['lifetime' => $app ? 43200 : 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict', 'secure' => $https]);
+ini_set('session.gc_maxlifetime', '43200');
+ini_set('session.use_strict_mode', '1');
+session_start();
+
+$acao = $_GET['a'] ?? '';
+$metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$logado = !empty($_SESSION['user']) && ($_SESSION['exp'] ?? 0) > time() && validar_sessao(session_id(), (string)$_SESSION['user']);
+if ($logado) $_SESSION['exp'] = time() + 43200;
+elseif (!empty($_SESSION['user'])) { $_SESSION = []; } // sessão encerrada pelo admin ou usuário desativado
+
+// Usado pelo nginx (auth_request) para proteger /s/<site>/
+if ($acao === 'check') { http_response_code($logado ? 204 : 401); exit; }
+// Tela remota (/tela/): só administradores
+if ($acao === 'check_admin') { http_response_code($logado && (usuarios()[(string)$_SESSION['user']]['papel'] ?? '') === 'admin' ? 204 : 401); exit; }
+// IP bloqueado manualmente (o nginx já recusa; isto é uma segunda barreira)
+if (ip_esta_bloqueado(ip_cliente())) erro('Acesso bloqueado para este endereço.', 403);
+// Webhook de deploy automático (GitHub/GitLab): não usa login, usa token.
+if ($acao === 'hook') { session_write_close(); rota_webhook(); }
+
+// ---------- login com bloqueio contra tentativas repetidas ----------
+function bloqueio_estado(): array { return ler_json(DATA . '/bloqueio.json', ['ips' => [], 'global' => []]); }
+function bloqueado(string $ip): int {
+    $b = bloqueio_estado(); $agora = time();
+    $ate = $b['ips'][$ip]['ate'] ?? 0;
+    if ($ate > $agora) return $ate - $agora;
+    if (!ip_local($ip)) {
+        $recentes = array_filter($b['global'], fn($t) => $t > $agora - 1800);
+        if (count($recentes) >= 30) return 1800 - ($agora - min($recentes));
+    }
+    return 0;
+}
+function registrar_falha(string $ip): void {
+    $b = bloqueio_estado(); $agora = time();
+    $f = ($b['ips'][$ip]['falhas'] ?? 0) + 1;
+    $b['ips'][$ip] = ['falhas' => $f, 'ate' => $f >= 5 ? $agora + 900 * (2 ** min($f - 5, 4)) : 0];
+    if (!ip_local($ip)) $b['global'][] = $agora;
+    $b['global'] = array_values(array_filter($b['global'], fn($t) => $t > $agora - 1800));
+    gravar_json(DATA . '/bloqueio.json', $b);
+}
+function limpar_falhas(string $ip): void { $b = bloqueio_estado(); unset($b['ips'][$ip]); gravar_json(DATA . '/bloqueio.json', $b); }
+
+if ($acao === 'login') {
+    if ($metodo !== 'POST') erro('método inválido', 405);
+    $ip = ip_cliente();
+    if ($s = bloqueado($ip)) erro('Muitas tentativas. Tente de novo em ' . ceil($s / 60) . ' min.', 429);
+    $in = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
+    $nomeIn = strtolower(trim((string)($in['user'] ?? '')));
+    $us = usuarios(); $u = $us[$nomeIn] ?? null;
+    $ok = $u && password_verify((string)($in['pass'] ?? ''), $u['hash']);
+    if (!$ok) { registrar_falha($ip); registrar_acesso($nomeIn, false, 'senha incorreta'); usleep(800000); erro('Usuário ou senha incorretos.', 401); }
+    if (empty($u['ativo'])) { registrar_acesso($nomeIn, false, 'usuário desativado'); erro('Este usuário está desativado. Fale com o administrador.', 403); }
+    limpar_falhas($ip);
+    session_regenerate_id(true);
+    $_SESSION['user'] = $nomeIn;
+    $_SESSION['exp'] = time() + 43200;
+    $_SESSION['csrf'] = bin2hex(random_bytes(24));
+    registrar_sessao(session_id(), $nomeIn);
+    $us[$nomeIn]['ultimo_login'] = date('c'); salvar_usuarios($us);
+    registrar_acesso($nomeIn, true);
+    resposta(['ok' => true, 'user' => $nomeIn, 'papel' => $u['papel'], 'csrf' => $_SESSION['csrf'], 'senha_fraca' => senha_inicial_em_uso($u['hash'] ?? '')]);
+}
+if ($acao === 'me') {
+    if (!$logado) resposta(['ok' => false, 'logado' => false]);
+    $u = usuarios()[$_SESSION['user']] ?? [];
+    resposta(['ok' => true, 'logado' => true, 'user' => $_SESSION['user'], 'papel' => $u['papel'] ?? 'leitura', 'csrf' => $_SESSION['csrf'],
+              'senha_fraca' => senha_inicial_em_uso($u['hash'] ?? '')]);
+}
+
+// A partir daqui, só logado. Ações de escrita exigem o token CSRF.
+if (!$logado) erro('não autenticado', 401);
+if ($metodo === 'POST' && !hash_equals($_SESSION['csrf'] ?? '', $_SERVER['HTTP_X_CSRF'] ?? '')) erro('token inválido', 403);
+$EU = (string)$_SESSION['user']; $SID = session_id();
+$PAPEL = usuarios()[$EU]['papel'] ?? 'leitura';
+session_write_close(); // libera a sessão para requisições paralelas
+if (!pode($PAPEL, $acao, $metodo)) erro('Seu usuário (' . (PAPEIS[$PAPEL] ?? $PAPEL) . ') não tem permissão para isso.', 403);
+
+$entrada = $metodo === 'POST' && str_contains($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')
+    ? (json_decode(file_get_contents('php://input') ?: '{}', true) ?: []) : $_POST;
+
+// ---------- sites ----------
+function listar_confs(): array {
+    $r = [];
+    foreach (glob(SITES_CONF . '/*.conf') ?: [] as $f) {
+        $nome = basename($f, '.conf');
+        if ($nome === 'painel') continue;
+        $c = file_get_contents($f);
+        preg_match('/listen\s+(\d+)/', $c, $p); preg_match('/root\s+([^;]+);/', $c, $rt);
+        $r[$nome] = ['porta' => (int)($p[1] ?? 0), 'root' => trim($rt[1] ?? (HOME_DIR . "/sites/$nome"))];
+    }
+    ksort($r);
+    return $r;
+}
+function escrever_conf_painel(): void {
+    $map = '';
+    foreach (listar_confs() as $n => $s) if ($s['porta']) $map .= "    $n {$s['porta']};\n";
+    // Apps Java (Spring etc.) já montam os links com o prefixo /s/NOME (X-Forwarded-Prefix): rota própria, sem sub_filter
+    // (com sub_filter os links saíam /s/NOME/s/NOME/...).
+    $javaLocs = '';
+    foreach (listar_confs() as $n => $s) if ($s['porta'] && is_file(HOME_DIR . "/sites/$n/java.env")) $javaLocs .= <<<JL
+    location ^~ /s/$n/ {
+        auth_request /_auth;
+        error_page 401 = @login;
+        proxy_pass http://127.0.0.1:{$s['porta']}/;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Prefix /s/$n;
+        proxy_set_header X-Forwarded-Proto \$http_x_forwarded_proto;
+        proxy_redirect / /s/$n/;
+        proxy_hide_header X-Frame-Options;
+        add_header X-Frame-Options SAMEORIGIN always;
+    }
+
+JL;
+    $compLocs = comp_locations();
+    $h = HOME_DIR; $sock = PHP_SOCK; $pp = PAINEL_PORTA; $inc = IPS_INC;
+    if (!is_file($inc)) file_put_contents($inc, "# IPs bloqueados pelo painel\n");
+    $conf = <<<NGX
+# Gerado pelo painel. Não edite à mão: é reescrito ao criar/excluir sites.
+map \$painel_site \$painel_porta {
+    default "";
+$map}
+
+server {
+    listen $pp;
+    include {$GLOBALS['INC_SRV']};
+    root $h/painel/public;
+    index index.html;
+    absolute_redirect off;
+    client_max_body_size 64m;
+    set_real_ip_from 127.0.0.1;
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+    include $inc;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy same-origin always;
+
+    location = / {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy same-origin always;
+        try_files /index.html =404;
+    }
+    location = /api {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $h/painel/api/index.php;
+        fastcgi_read_timeout 180;
+        fastcgi_pass unix:$sock;
+    }
+    location = /_auth {
+        internal;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $h/painel/api/index.php;
+        fastcgi_param QUERY_STRING a=check;
+        fastcgi_param REQUEST_METHOD GET;
+        fastcgi_param CONTENT_LENGTH "";
+        fastcgi_pass_request_body off;
+        fastcgi_pass unix:$sock;
+    }
+    location = /_auth_admin {
+        internal;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $h/painel/api/index.php;
+        fastcgi_param QUERY_STRING a=check_admin;
+        fastcgi_param REQUEST_METHOD GET;
+        fastcgi_param CONTENT_LENGTH "";
+        fastcgi_pass_request_body off;
+        fastcgi_pass unix:$sock;
+    }
+    # Tela remota pelo painel (funciona de qualquer rede). Os arquivos do noVNC ficam copiados em ~/painel/tela
+    # (o servidorzinho web do droidVNC falha com muitos pedidos ao mesmo tempo); o que faltar vem dele.
+    location /tela/ {
+        auth_request /_auth_admin;
+        error_page 401 = @login;
+        root $h/painel;
+        index vnc.html;
+        try_files \$uri @tela;
+    }
+    location @tela {
+        rewrite ^/tela/(.*)\$ /\$1 break;
+        proxy_pass http://127.0.0.1:5800;
+    }
+    location = /tela-ws {
+        auth_request /_auth_admin;
+        proxy_pass http://127.0.0.1:5900/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
+    location = /_auth_comp {
+        internal;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $h/painel/api/index.php;
+        fastcgi_param QUERY_STRING a=comp_check;
+        fastcgi_param REQUEST_METHOD GET;
+        fastcgi_param CONTENT_LENGTH "";
+        fastcgi_pass_request_body off;
+        fastcgi_pass unix:$sock;
+    }
+    location @comp_negado {
+        if (\$request_uri ~ "^/c/([A-Za-z0-9_-]{22})") { return 302 /compartilhado.html?t=\$1; }
+        return 404;
+    }
+{$compLocs}$javaLocs    location ~ ^/s/(?<painel_site>[a-z0-9-]+)\$ { return 301 /s/\$painel_site/; }
+    location ~ ^/s/(?<painel_site>[a-z0-9-]+)/(?<painel_resto>.*)\$ {
+        auth_request /_auth;
+        error_page 401 = @login;
+        if (\$painel_porta = "") { return 404; }
+        proxy_pass http://127.0.0.1:\$painel_porta/\$painel_resto\$is_args\$args;
+        proxy_set_header Host \$host;
+        proxy_set_header Accept-Encoding "";
+        proxy_set_header X-Forwarded-Prefix /s/\$painel_site;
+        proxy_redirect / /s/\$painel_site/;
+        proxy_hide_header X-Frame-Options;
+        add_header X-Frame-Options SAMEORIGIN always;
+        sub_filter_types text/css;
+        sub_filter_once off;
+        sub_filter 'href="/' 'href="/s/\$painel_site/';
+        sub_filter 'src="/' 'src="/s/\$painel_site/';
+        sub_filter 'action="/' 'action="/s/\$painel_site/';
+        sub_filter 'url(/' 'url(/s/\$painel_site/';
+    }
+    location @login { return 302 /?voltar=\$request_uri; }
+    location ~ /\. { deny all; }
+}
+
+NGX;
+    file_put_contents(SITES_CONF . '/painel.conf', $conf);
+}
+// Site Java: o nginx escuta a porta do site e repassa ao app (127.0.0.1:porta+1000).
+function escrever_conf_java(string $n, int $porta, int $portaApp): void {
+    $root = HOME_DIR . "/sites/$n";
+    $conf = <<<NGX
+# Site Java ($n) — gerado pelo painel
+server {
+    listen $porta;
+    include {$GLOBALS['INC_SRV']};
+    root $root;
+    client_max_body_size 64m;
+    location / {
+        proxy_pass http://127.0.0.1:$portaApp;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$http_x_forwarded_proto;
+        proxy_set_header X-Forwarded-Prefix \$http_x_forwarded_prefix;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$http_connection;
+        proxy_read_timeout 180s;
+        error_page 502 503 504 = @java_fora;
+    }
+    location @java_fora {
+        default_type text/html;
+        add_header Retry-After 15 always;
+        return 503 '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="10"><title>$n</title><body style="font-family:system-ui;background:#0b0f14;color:#e6edf3;display:grid;place-items:center;min-height:100vh;margin:0"><div><h2>☕ $n está iniciando ou parado</h2><p>Apps Java levam 1 a 2 minutos para subir neste servidor. A página recarrega sozinha.</p></div>';
+    }
+}
+
+NGX;
+    file_put_contents(SITES_CONF . "/$n.conf", $conf);
+}
+function java_info(string $n): ?array {
+    $d = HOME_DIR . "/sites/$n";
+    if (!is_file("$d/java.env")) return null;
+    $env = @parse_ini_file("$d/java.env") ?: [];
+    $pid = (int)@file_get_contents("$d/app.pid");
+    $vivo = $pid > 0 && is_dir("/proc/$pid");
+    $mb = 0; if ($vivo && preg_match('/VmRSS:\s+(\d+)/', (string)@file_get_contents("/proc/$pid/status"), $m)) $mb = (int)round($m[1] / 1024);
+    $portaApp = (int)($env['PORTA_APP'] ?? 0);
+    return ['jar' => is_file("$d/app.jar"), 'rodando' => $vivo, 'pronto' => $vivo && porta_aberta($portaApp), 'mb' => $mb,
+            'xmx' => $env['XMX'] ?? '200m', 'porta_app' => $portaApp,
+            'jar_kb' => is_file("$d/app.jar") ? (int)ceil(filesize("$d/app.jar") / 1024) : 0,
+            'jar_data' => is_file("$d/app.jar") ? date('c', filemtime("$d/app.jar")) : null];
+}
+function recarregar_nginx(): array { [$c, $o, $e] = rodar('nginx -t 2>&1 && nginx -s reload 2>&1'); return [$c === 0, $o . $e]; }
+function proxima_porta(): int {
+    $usadas = array_column(listar_confs(), 'porta'); $usadas[] = PAINEL_PORTA;
+    for ($p = 8081; $p < 8190; $p++) if (!in_array($p, $usadas, true) && !porta_aberta($p)) return $p;
+    erro('sem portas livres');
+}
+function meta_sites(): array { return ler_json(DATA . '/sites.json'); }
+
+// ---------- rotas ----------
+if (str_starts_with($acao, 'arq_')) rota_arquivos($acao, $entrada, $metodo);
+if (in_array($acao, ['deploy_info', 'git_importar', 'git_atualizar', 'webhook_gerar', 'url_importar'], true)) rota_deploy($acao, $entrada);
+if (in_array($acao, ['servidor', 'reiniciar_celular', 'limpar'], true)) rota_servidor($acao, $entrada, $EU);
+if (str_starts_with($acao, 'db_')) rota_bancos($acao, $entrada, $metodo, $EU);
+if (in_array($acao, ['comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar'], true)) rota_comp($acao, $entrada, $EU);
+if (str_starts_with($acao, 'mestre_')) rota_mestre($acao, $entrada, $EU, $PAPEL);
+if (str_starts_with($acao, 'rede_')) rota_rede($acao, $entrada, $EU, $PAPEL);
+if (in_array($acao, ['alertas', 'alertas_lidos', 'alertas_vigiar', 'alertas_seguranca'], true)) rota_alertas($acao, $entrada, $EU);
+
+switch ($acao) {
+
+case 'logout':
+    encerrar_sessao($SID);
+    session_start(); $_SESSION = []; session_destroy();
+    resposta(['ok' => true]);
+
+case 'status': {
+    // CPU: diferença entre duas leituras de /proc/stat (a anterior fica guardada)
+    $l = explode(' ', preg_replace('/\s+/', ' ', trim(strtok(file_get_contents('/proc/stat'), "\n"))));
+    $vals = array_map('intval', array_slice($l, 1, 8)); $total = array_sum($vals); $ocioso = $vals[3] + $vals[4];
+    $ant = ler_json(DATA . '/cpu.json', ['t' => $total, 'o' => $ocioso]);
+    $dt = max(1, $total - $ant['t']); $cpu = max(0, min(100, round(100 * (1 - ($ocioso - $ant['o']) / $dt), 1)));
+    gravar_json(DATA . '/cpu.json', ['t' => $total, 'o' => $ocioso]);
+
+    $mi = []; foreach (file('/proc/meminfo') as $ln) if (preg_match('/^(\w+):\s+(\d+)/', $ln, $m)) $mi[$m[1]] = (int)$m[2];
+    $memTotal = $mi['MemTotal'] ?? 1; $memLivre = ($mi['MemAvailable'] ?? (($mi['MemFree'] ?? 0) + ($mi['Buffers'] ?? 0) + ($mi['Cached'] ?? 0)));
+    $bat = '/sys/class/power_supply/battery/';
+    $rede = rede_atual(); $tunel = tunel_estado();
+    $vnc = porta_aberta(5800); // porta web do droidVNC: não incomoda o servidor VNC (5900) a cada 3 s
+    resposta(['ok' => true,
+        'cpu' => $cpu, 'nucleos' => max(1, substr_count((string)@file_get_contents('/proc/cpuinfo'), "\nprocessor") + (str_starts_with((string)@file_get_contents('/proc/cpuinfo'), 'processor') ? 1 : 0)),
+        'load' => array_map('floatval', array_slice(explode(' ', file_get_contents('/proc/loadavg')), 0, 3)),
+        'mem' => ['total' => $memTotal, 'livre' => $memLivre],
+        'disco' => ['total' => (float)disk_total_space(HOME_DIR), 'livre' => (float)disk_free_space(HOME_DIR)],
+        'bateria' => ['nivel' => (int)@file_get_contents($bat . 'capacity'), 'temp' => ((int)@file_get_contents($bat . 'temp')) / 10, 'estado' => trim((string)@file_get_contents($bat . 'status'))],
+        'uptime' => (int)floatval(file_get_contents('/proc/uptime')),
+        'ip' => $rede['ip'],
+        'rede' => $rede, 'tunel' => $tunel, 'energia' => energia_estado(), 'alertas' => alertas_nao_lidos($EU), 'dominio' => DOMINIO, 'dominio' => DOMINIO,
+        'servicos' => [
+            ['id' => 'nginx',   'nome' => 'Nginx',     'desc' => 'servidor web',        'on' => rodando('nginx: master')],
+            ['id' => 'php',     'nome' => 'PHP-FPM',   'desc' => 'PHP ' . PHP_VERSION,  'on' => rodando('php-fpm: master')],
+            ['id' => 'mariadb', 'nome' => 'MariaDB',   'desc' => 'banco de dados',      'on' => rodando('bin/mariadbd( |$)')],
+            ['id' => 'tunel',   'nome' => 'Túnel VPS', 'desc' => ['direto' => 'acesso externo · rota principal (2222)', 'reserva' => 'acesso externo · rota reserva (HTTPS 443)'][$tunel['modo']] ?? 'acesso externo · sem conexão', 'on' => $tunel['on']],
+            ['id' => 'ssh',     'nome' => 'SSH',       'desc' => 'porta 8022',          'on' => rodando('^sshd')],
+            ['id' => 'vnc',     'nome' => 'Tela (VNC)','desc' => 'droidVNC-NG :5900',   'on' => $vnc],
+        ],
+        'hora' => date('c'),
+    ]);
+}
+
+case 'servico': {
+    $id = $entrada['id'] ?? ''; $op = $entrada['op'] ?? '';
+    $cmds = [
+        'nginx'   => ['restart' => 'nginx -t && nginx -s reload'],
+        'php'     => ['restart' => "pkill -f 'php-fpm: master'; sleep 1; php-fpm"],
+        'mariadb' => ['start' => 'nohup mariadbd-safe >/dev/null 2>&1 &', 'stop' => "pkill -f mariadbd-safe; pkill -f 'bin/mariadbd'", 'restart' => "pkill -f mariadbd-safe; pkill -f 'bin/mariadbd'; sleep 3; nohup mariadbd-safe >/dev/null 2>&1 &"],
+        'tunel'   => ['start' => 'tunel-vps start', 'stop' => 'tunel-vps stop', 'restart' => 'tunel-vps stop; sleep 2; tunel-vps start'],
+        'tudo'    => ['restart' => 'servidor restart; tunel-vps stop; sleep 2; tunel-vps start'],
+    ];
+    if (!isset($cmds[$id][$op])) erro('ação não permitida');
+    if ($id !== 'tudo') marcar_parado($id, $op === 'stop');
+    rodar_solto($cmds[$id][$op]); // solto: algumas ações derrubam a própria conexão
+    resposta(['ok' => true, 'msg' => "$id: $op enviado"]);
+}
+
+case 'sites': {
+    $meta = meta_sites(); $lista = []; $deps = deploys();
+    $duCache = ler_json(DATA . '/du.json'); $mudou = false;
+    foreach (listar_confs() as $n => $s) {
+        if (($duCache[$n]['t'] ?? 0) < time() - 300 || isset($_GET['recalcular'])) { // tamanho da pasta: recalcula no máximo a cada 5 min
+            [, $kb] = rodar('du -sk ' . escapeshellarg($s['root']) . ' 2>/dev/null | cut -f1', 10);
+            $duCache[$n] = ['t' => time(), 'kb' => (int)$kb]; $mudou = true;
+        }
+        $du = $duCache[$n]['kb'];
+        [, $git] = rodar('git --git-dir=' . escapeshellarg(HOME_DIR . "/repos/$n.git") . " log -1 --format='%h|%s|%cr' 2>/dev/null", 10);
+        $g = $git ? explode('|', $git, 3) : null;
+        $arqs = 0; foreach ((array)@scandir($s['root']) as $a) if ($a !== '.' && $a !== '..') $arqs++;
+        $java = java_info($n);
+        $tipo = $java ? 'java' : (is_file($s['root'] . '/index.php') ? 'php' : 'estatico');
+        $lista[] = ['nome' => $n, 'porta' => $s['porta'], 'online' => $java ? $java['pronto'] : porta_aberta($s['porta']), 'kb' => (int)$du, 'arquivos' => $arqs,
+            'tipo' => $tipo, 'php' => $tipo === 'php', 'java' => $java, 'git' => $g ? ['hash' => $g[0], 'msg' => $g[1] ?? '', 'quando' => $g[2] ?? ''] : null,
+            'desc' => $meta[$n]['desc'] ?? '', 'criado' => $meta[$n]['criado'] ?? null, 'cor' => $meta[$n]['cor'] ?? null,
+            'repo' => isset($deps[$n]['url']) ? ['url' => $deps[$n]['url'], 'branch' => $deps[$n]['branch'], 'auto' => !empty($deps[$n]['webhook']), 'ultimo' => $deps[$n]['ultimo'] ?? null] : null];
+    }
+    if ($mudou) gravar_json(DATA . '/du.json', $duCache);
+    resposta(['ok' => true, 'sites' => $lista]);
+}
+
+case 'site_criar': {
+    $n = strtolower(trim((string)($entrada['nome'] ?? ''))); $modelo = $entrada['modelo'] ?? 'html';
+    if (!nome_valido($n)) erro('Nome inválido: use 2 a 30 letras minúsculas, números ou hífen.');
+    if (isset(listar_confs()[$n])) erro('Já existe um site com esse nome.');
+    $porta = proxima_porta();
+    [$c, $o, $e] = rodar('novo-site ' . escapeshellarg($n) . ' ' . $porta, 60);
+    if ($c !== 0) erro('Falha ao criar: ' . ($e ?: $o));
+    $dir = HOME_DIR . "/sites/$n"; $titulo = htmlspecialchars(trim((string)($entrada['desc'] ?? '')) ?: $n, ENT_QUOTES);
+    @unlink("$dir/index.html");
+    if ($modelo === 'java') {
+        if (!is_file(PREFIX . '/bin/java')) erro('Java não está instalado no celular.');
+        $xmx = in_array($entrada['xmx'] ?? '', ['128m', '200m', '256m', '384m'], true) ? $entrada['xmx'] : '200m';
+        $portaApp = $porta + 1000;
+        file_put_contents("$dir/java.env", "PORTA_APP=$portaApp\nXMX=$xmx\nJAVA_OPTS_EXTRA=\"\"\n");
+        escrever_conf_java($n, $porta, $portaApp);
+    } elseif ($modelo === 'php') {
+        file_put_contents("$dir/index.php", "<?php\n\$agora = date('d/m/Y H:i:s');\n?>\n<!doctype html><html lang=\"pt-br\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>$titulo</title>\n<style>body{font-family:system-ui;background:#0b0f14;color:#e6edf3;display:grid;place-items:center;min-height:100vh;margin:0}code{color:#7ee787}</style>\n<main><h1>$titulo</h1><p>PHP <code><?= PHP_VERSION ?></code> rodando no celular — <?= \$agora ?></p></main></html>\n");
+    } else {
+        file_put_contents("$dir/index.html", "<!doctype html><html lang=\"pt-br\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>$titulo</title>\n<style>body{font-family:system-ui;background:#0b0f14;color:#e6edf3;display:grid;place-items:center;min-height:100vh;margin:0}</style>\n<main><h1>$titulo</h1><p>Site novo no servidor do celular. Envie seus arquivos pelo painel ou com git push.</p></main></html>\n");
+    }
+    $meta = meta_sites(); $meta[$n] = ['desc' => (string)($entrada['desc'] ?? ''), 'criado' => date('c'), 'cor' => $entrada['cor'] ?? null];
+    gravar_json(DATA . '/sites.json', $meta);
+    escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
+    // O nginx recarrega em segundo plano: espera a porta nova abrir (até 6 s) antes de responder.
+    for ($i = 0; $i < 30 && !porta_aberta($porta); $i++) usleep(200000);
+    usleep(400000);
+    resposta(['ok' => $ok, 'site' => $n, 'porta' => $porta, 'log' => $log]);
+}
+
+case 'site_excluir': {
+    $n = (string)($entrada['nome'] ?? '');
+    if (!isset(listar_confs()[$n]) || ($entrada['confirmar'] ?? '') !== $n) erro('Confirmação inválida.');
+    $root = listar_confs()[$n]['root'];
+    if (!str_starts_with($root, HOME_DIR . '/sites/')) erro('Pasta fora do local esperado; exclusão recusada.');
+    if (is_file("$root/java.env")) rodar('java-app stop ' . escapeshellarg($n), 30);
+    @unlink(SITES_CONF . "/$n.conf");
+    rodar('rm -rf ' . escapeshellarg($root) . ' ' . escapeshellarg(HOME_DIR . "/repos/$n.git") . ' ' . escapeshellarg(DEPLOYS . "/$n"));
+    $meta = meta_sites(); unset($meta[$n]); gravar_json(DATA . '/sites.json', $meta);
+    $d = deploys(); if (isset($d[$n])) { unset($d[$n]); salvar_deploys($d); }
+    $cs = comps(); foreach ($cs as $t => $c) if ($c['site'] === $n) unset($cs[$t]); salvar_comps($cs);
+    escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
+    resposta(['ok' => $ok, 'log' => $log]);
+}
+
+case 'site_upload': {
+    $f = $_FILES['arquivo'] ?? null;
+    if (!$f || $f['error'] !== UPLOAD_ERR_OK) erro('Falha no envio (limite: 64 MB).');
+    resposta(['ok' => true, 'msg' => publicar_arquivo((string)($_POST['nome'] ?? ''), $f['tmp_name'], $f['name'], true)]);
+}
+
+case 'senha': {
+    $atual = (string)($entrada['atual'] ?? ''); $nova = (string)($entrada['nova'] ?? '');
+    $us = usuarios();
+    if (!password_verify($atual, $us[$EU]['hash'])) { registrar_acesso($EU, false, 'troca de senha: senha atual errada'); usleep(600000); erro('Senha atual incorreta.'); }
+    if ($m = senha_ok($nova)) erro($m);
+    if ($nova === $atual) erro('A nova senha é igual à atual.');
+    $us[$EU]['hash'] = password_hash($nova, PASSWORD_DEFAULT); salvar_usuarios($us);
+    $n = encerrar_sessoes_de($EU, $SID);
+    registrar_acesso($EU, true, 'senha alterada');
+    resposta(['ok' => true, 'msg' => 'Senha alterada.' . ($n ? " $n outra(s) sessão(ões) desse usuário foram encerradas." : '')]);
+}
+
+case 'usuarios': {
+    $l = []; foreach (usuarios() as $nome => $u) $l[] = ['user' => $nome, 'papel' => $u['papel'], 'ativo' => !empty($u['ativo']),
+        'criado' => $u['criado'] ?? null, 'ultimo_login' => $u['ultimo_login'] ?? null, 'eu' => $nome === $EU];
+    resposta(['ok' => true, 'usuarios' => $l, 'papeis' => PAPEIS]);
+}
+case 'usuario_salvar': {
+    $nome = strtolower(trim((string)($entrada['user'] ?? ''))); $papel = (string)($entrada['papel'] ?? 'dev');
+    $senha = (string)($entrada['senha'] ?? ''); $ativo = (bool)($entrada['ativo'] ?? true);
+    if (!usuario_valido($nome)) erro('Usuário inválido: 2 a 24 letras minúsculas, números, ponto, hífen ou _ (começando com letra).');
+    if (!isset(PAPEIS[$papel])) erro('Papel inválido.');
+    $us = usuarios(); $novo = !isset($us[$nome]);
+    if ($novo && $senha === '') erro('Defina uma senha para o novo usuário.');
+    if ($senha !== '' && ($m = senha_ok($senha))) erro($m);
+    $admins = count(array_filter($us, fn($u, $k) => $u['papel'] === 'admin' && !empty($u['ativo']) && $k !== $nome, ARRAY_FILTER_USE_BOTH));
+    if (($papel !== 'admin' || !$ativo) && $admins === 0) erro('É preciso manter pelo menos um administrador ativo.');
+    $us[$nome] = ['hash' => $senha !== '' ? password_hash($senha, PASSWORD_DEFAULT) : $us[$nome]['hash'], 'papel' => $papel, 'ativo' => $ativo,
+                  'criado' => $us[$nome]['criado'] ?? date('c'), 'ultimo_login' => $us[$nome]['ultimo_login'] ?? null];
+    salvar_usuarios($us);
+    if (!$ativo || ($senha !== '' && !$novo)) encerrar_sessoes_de($nome, $nome === $EU ? $SID : null);
+    registrar_acesso($EU, true, ($novo ? 'criou' : 'alterou') . " usuário $nome ($papel" . ($ativo ? '' : ', desativado') . ')');
+    resposta(['ok' => true, 'msg' => $novo ? "Usuário $nome criado." : "Usuário $nome atualizado."]);
+}
+case 'usuario_excluir': {
+    $nome = (string)($entrada['user'] ?? ''); $us = usuarios();
+    if (!isset($us[$nome])) erro('Usuário não encontrado.');
+    if ($nome === $EU) erro('Você não pode excluir o próprio usuário.');
+    if ($us[$nome]['papel'] === 'admin' && count(array_filter($us, fn($u) => $u['papel'] === 'admin' && !empty($u['ativo']))) <= 1) erro('É o último administrador.');
+    unset($us[$nome]); salvar_usuarios($us); encerrar_sessoes_de($nome);
+    registrar_acesso($EU, true, "excluiu usuário $nome");
+    resposta(['ok' => true, 'msg' => "Usuário $nome excluído."]);
+}
+case 'sessoes': {
+    $l = [];
+    foreach (sessoes() as $sid => $s) {
+        if ($PAPEL !== 'admin' && $s['user'] !== $EU) continue;
+        $l[] = ['id' => id_curto((string)$sid), 'user' => $s['user'], 'ip' => $s['ip'], 'navegador' => navegador($s['ua'] ?? ''),
+                'inicio' => date('c', $s['inicio']), 'visto' => date('c', $s['visto']), 'atual' => $sid === $SID];
+    }
+    usort($l, fn($a, $b) => strcmp($b['visto'], $a['visto']));
+    resposta(['ok' => true, 'sessoes' => $l]);
+}
+case 'sessao_encerrar': {
+    $id = (string)($entrada['id'] ?? '');
+    foreach (sessoes() as $sid => $s) if (hash_equals(id_curto((string)$sid), $id)) {
+        if ($PAPEL !== 'admin' && $s['user'] !== $EU) erro('Sem permissão.', 403);
+        encerrar_sessao((string)$sid); registrar_acesso($EU, true, "encerrou sessão de {$s['user']} ({$s['ip']})");
+        resposta(['ok' => true, 'msg' => 'Sessão encerrada.']);
+    }
+    erro('Sessão não encontrada.');
+}
+case 'acessos':
+    resposta(['ok' => true, 'acessos' => array_map(fn($a) => $a + ['navegador' => navegador($a['ua'] ?? '')], ler_acessos(200))]);
+case 'bloqueios': {
+    $b = bloqueio_estado(); $l = [];
+    foreach ($b['ips'] as $ip => $v) $l[] = ['ip' => $ip, 'falhas' => $v['falhas'], 'ate' => $v['ate'] > time() ? date('c', $v['ate']) : null];
+    resposta(['ok' => true, 'ips' => $l, 'global_recentes' => count(array_filter($b['global'], fn($t) => $t > time() - 1800))]);
+}
+case 'ips':
+    resposta(['ok' => true, 'ips' => array_map(fn($k, $v) => ['ip' => $k] + $v, array_keys(ips_bloqueados()), ips_bloqueados()), 'meu_ip' => ip_cliente()]);
+case 'ip_bloquear': {
+    $ip = trim((string)($entrada['ip'] ?? '')); $motivo = mb_substr(trim((string)($entrada['motivo'] ?? '')), 0, 120);
+    if (!ip_ou_faixa_valida($ip)) erro('Informe um IP (ex.: 45.12.3.4) ou faixa (ex.: 45.12.3.0/24).');
+    if (ip_na_faixa(ip_cliente(), $ip)) erro('Esse bloqueio incluiria o seu próprio IP (' . ip_cliente() . ') e você perderia o acesso.');
+    if (ip_na_faixa('127.0.0.1', $ip)) erro('Esse endereço é usado internamente pelo servidor; não pode ser bloqueado.');
+    $l = ips_bloqueados(); $l[$ip] = ['motivo' => $motivo, 'criado' => date('c'), 'por' => $EU];
+    gravar_json(DATA . '/ips_bloqueados.json', $l); aplicar_bloqueios_nginx($l);
+    registrar_acesso($EU, true, "bloqueou o IP $ip" . ($motivo ? " ($motivo)" : ''));
+    resposta(['ok' => true, 'msg' => "IP $ip bloqueado."]);
+}
+case 'ip_desbloquear': {
+    $ip = (string)($entrada['ip'] ?? ''); $l = ips_bloqueados();
+    if (!isset($l[$ip])) erro('Esse IP não está na lista.');
+    unset($l[$ip]); gravar_json(DATA . '/ips_bloqueados.json', $l); aplicar_bloqueios_nginx($l);
+    registrar_acesso($EU, true, "desbloqueou o IP $ip");
+    resposta(['ok' => true, 'msg' => "IP $ip liberado."]);
+}
+case 'politica': {
+    if ($metodo === 'POST') {
+        $min = max(4, min(64, (int)($entrada['min'] ?? 4)));
+        $proib = array_values(array_unique(array_filter(array_map(fn($s) => mb_substr(trim((string)$s), 0, 64), (array)($entrada['proibidas'] ?? [])), 'strlen')));
+        gravar_json(DATA . '/politica.json', ['min' => $min, 'proibidas' => array_slice($proib, 0, 200)]);
+        registrar_acesso($EU, true, "alterou a política de senhas (mínimo $min, " . count($proib) . ' proibidas)');
+    }
+    $p = politica();
+    $fracos = []; foreach (usuarios() as $n => $u) foreach ($p['proibidas'] as $x) if (password_verify((string)$x, $u['hash'])) $fracos[] = $n;
+    resposta(['ok' => true, 'min' => $p['min'], 'proibidas' => $p['proibidas'], 'usuarios_com_senha_proibida' => array_values(array_unique($fracos))]);
+}
+case 'sessoes_encerrar_todas': {
+    $n = 0; foreach (sessoes() as $sid => $s) if ($sid !== $SID) { encerrar_sessao((string)$sid); $n++; }
+    registrar_acesso($EU, true, "encerrou todas as outras sessões ($n)");
+    resposta(['ok' => true, 'msg' => "$n sessão(ões) encerrada(s)."]);
+}
+case 'bloqueio_limpar': {
+    $ip = (string)($entrada['ip'] ?? ''); $b = bloqueio_estado();
+    if ($ip === '*') { $b = ['ips' => [], 'global' => []]; } else { unset($b['ips'][$ip]); }
+    gravar_json(DATA . '/bloqueio.json', $b); registrar_acesso($EU, true, "desbloqueou $ip");
+    resposta(['ok' => true, 'msg' => 'Desbloqueado.']);
+}
+}
+rotas_restantes($acao, $entrada, $metodo);
+
+// Publica um arquivo recebido (upload, URL…) no site: .zip (substitui o conteúdo), .html/.php (vira a página inicial) ou .jar (app Java).
+function publicar_arquivo(string $n, string $tmpFile, string $nomeOriginal, bool $upload): string {
+    $confs = listar_confs();
+    if (!isset($confs[$n])) erro('Site não encontrado.');
+    $mover = fn(string $de, string $para) => $upload ? move_uploaded_file($de, $para) : copy($de, $para);
+    $dest = $confs[$n]['root'];
+    $nomeArq = strtolower($nomeOriginal);
+    if (str_ends_with($nomeArq, '.jar') || str_ends_with($nomeArq, '.war')) {
+        if (!is_file("$dest/java.env")) erro('Este site não é Java. Crie um site do tipo "Spring Boot / Java" para enviar um .jar.');
+        $z = new ZipArchive();
+        if ($z->open($tmpFile) !== true) erro('Arquivo .jar inválido.');
+        $manifest = (string)$z->getFromName('META-INF/MANIFEST.MF'); $z->close();
+        if (!preg_match('/^Main-Class:/mi', $manifest)) erro('Esse .jar não é executável (sem Main-Class). Gere com "mvn package" ou "gradle bootJar".');
+        $mover($tmpFile, "$dest/app.jar.novo");
+        rodar_solto('java-app stop ' . escapeshellarg($n) . ' && mv ' . escapeshellarg("$dest/app.jar.novo") . ' ' . escapeshellarg("$dest/app.jar") . ' && java-app start ' . escapeshellarg($n));
+        return 'Jar recebido. O app está reiniciando (1 a 2 min para ficar no ar).';
+    }
+    if (is_file("$dest/java.env")) erro('Site Java: envie o arquivo .jar do seu projeto.');
+    if (str_ends_with($nomeArq, '.html') || str_ends_with($nomeArq, '.htm') || str_ends_with($nomeArq, '.php')) {
+        $alvo = $dest . '/' . (str_ends_with($nomeArq, '.php') ? 'index.php' : 'index.html');
+        $mover($tmpFile, $alvo);
+        return 'Arquivo publicado como ' . basename($alvo);
+    }
+    $zip = new ZipArchive();
+    if ($zip->open($tmpFile) !== true) erro('Envie um .zip, .html, .php ou .jar.');
+    // Extrai entrada por entrada: aceita zips do Windows (com "\") e recusa caminhos que saiam da pasta.
+    $tmp = DATA . '/tmp/up-' . bin2hex(random_bytes(4)); mkdir($tmp, 0700);
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $e = str_replace('\\', '/', (string)$zip->getNameIndex($i));
+        $partes = array_filter(explode('/', $e), fn($p) => $p !== '' && $p !== '.');
+        if (str_starts_with($e, '/') || preg_match('/^[a-z]:/i', $e) || in_array('..', $partes, true)) { rodar('rm -rf ' . escapeshellarg($tmp)); erro('ZIP com caminho inseguro: ' . $e); }
+        if (!$partes) continue;
+        $alvo = $tmp . '/' . implode('/', $partes);
+        if (str_ends_with($e, '/')) { @mkdir($alvo, 0755, true); continue; }
+        @mkdir(dirname($alvo), 0755, true);
+        $in = $zip->getStream($zip->getNameIndex($i));
+        if ($in) { $out = fopen($alvo, 'w'); stream_copy_to_stream($in, $out); fclose($out); fclose($in); }
+    }
+    $zip->close();
+    // Se tudo veio dentro de uma pasta só, usa o conteúdo dela.
+    $itens = array_values(array_diff(scandir($tmp), ['.', '..', '__MACOSX']));
+    $base = (count($itens) === 1 && is_dir("$tmp/{$itens[0]}")) ? "$tmp/{$itens[0]}" : $tmp;
+    [$c, , $e] = rodar('find ' . escapeshellarg($dest) . ' -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} + && cp -a ' . escapeshellarg($base) . '/. ' . escapeshellarg($dest) . '/ && rm -rf ' . escapeshellarg($tmp), 120);
+    if ($c !== 0) erro('Falha ao publicar: ' . $e);
+    return 'Site publicado a partir do ZIP.';
+}
+
+function rotas_restantes(string $acao, array $entrada, string $metodo): never {
+switch ($acao) {
+case 'site_arquivos': {
+    $n = (string)($_GET['nome'] ?? ''); $confs = listar_confs();
+    if (!isset($confs[$n])) erro('Site não encontrado.');
+    $r = []; $root = $confs[$n]['root'];
+    foreach (array_slice(array_diff((array)scandir($root), ['.', '..']), 0, 200) as $a) {
+        $p = "$root/$a"; $r[] = ['nome' => $a, 'dir' => is_dir($p), 'kb' => is_file($p) ? (int)ceil(filesize($p) / 1024) : null];
+    }
+    resposta(['ok' => true, 'arquivos' => $r]);
+}
+
+case 'java': {
+    $n = (string)($entrada['nome'] ?? ''); $op = (string)($entrada['op'] ?? '');
+    if (!nome_valido($n) || !java_info($n)) erro('App Java não encontrado.');
+    if ($op === 'xmx') {
+        $x = (string)($entrada['xmx'] ?? '');
+        if (!in_array($x, ['128m', '200m', '256m', '384m'], true)) erro('Memória inválida.');
+        $f = HOME_DIR . "/sites/$n/java.env";
+        file_put_contents($f, preg_replace('/^XMX=.*$/m', "XMX=$x", (string)file_get_contents($f)));
+        $op = 'restart';
+    }
+    if (!in_array($op, ['start', 'stop', 'restart'], true)) erro('Ação inválida.');
+    rodar_solto('java-app ' . $op . ' ' . escapeshellarg($n));
+    resposta(['ok' => true, 'msg' => "$n: $op enviado"]);
+}
+
+case 'logs': {
+    $q0 = (string)($_GET['q'] ?? '');
+    if (str_starts_with($q0, 'java:')) {
+        $n = substr($q0, 5);
+        if (!nome_valido($n) || !java_info($n)) erro('App Java não encontrado.');
+        $_GET['q'] = '__java'; $javaLog = HOME_DIR . "/sites/$n/logs/app.log";
+    }
+    $mapa = [
+        '__java'  => $javaLog ?? '/dev/null',
+        'nginx'   => PREFIX . '/var/log/nginx/error.log',
+        'acessos' => PREFIX . '/var/log/nginx/access.log',
+        'mariadb' => PREFIX . '/var/lib/mysql/localhost.err',
+        'php'     => PREFIX . '/var/log/php-fpm.log',
+        'tunel'   => HOME_DIR . '/tunel-vps.log',
+    ];
+    $q = $_GET['q'] ?? 'nginx'; if (!isset($mapa[$q])) erro('log desconhecido');
+    $f = $mapa[$q]; $txt = '';
+    if (is_file($f)) { $h = fopen($f, 'r'); $tam = filesize($f); fseek($h, max(0, $tam - 48000)); $txt = stream_get_contents($h); fclose($h); if ($tam > 48000) $txt = substr($txt, strpos($txt, "\n") + 1); }
+    resposta(['ok' => true, 'texto' => $txt ?: '(vazio)', 'arquivo' => $f]);
+}
+
+case 'bancos': {
+    $c = ler_db();
+    $db = @new mysqli($c['DB_HOST'], $c['DB_USER'], $c['DB_PASS'], '', (int)$c['DB_PORT']);
+    if ($db->connect_errno) erro('MariaDB indisponível.');
+    if ($metodo === 'POST') {
+        $n = (string)($entrada['nome'] ?? '');
+        if (!preg_match('/^[a-z][a-z0-9_]{1,40}$/', $n)) erro('Nome inválido: letras minúsculas, números e _.');
+        $db->query("CREATE DATABASE IF NOT EXISTS `$n` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    }
+    $res = $db->query("SELECT s.schema_name n, COALESCE(SUM(t.data_length+t.index_length),0) b, COUNT(t.table_name) tabs FROM information_schema.schemata s LEFT JOIN information_schema.tables t ON t.table_schema=s.schema_name WHERE s.schema_name NOT IN ('mysql','information_schema','performance_schema','sys') GROUP BY s.schema_name ORDER BY s.schema_name");
+    $l = []; while ($r = $res->fetch_assoc()) $l[] = ['nome' => $r['n'], 'kb' => (int)ceil($r['b'] / 1024), 'tabelas' => (int)$r['tabs']];
+    resposta(['ok' => true, 'bancos' => $l, 'acesso' => ['host' => '127.0.0.1', 'porta' => 3306, 'usuario' => $c['DB_USER']], 'versao' => $db->server_info]);
+}
+
+case 'info': {
+    $cache = ler_json(DATA . '/versoes.json');
+    if (($cache['t'] ?? 0) < time() - 3600) { // versões mudam raramente: guarda por 1 h
+        [, $ng] = rodar('nginx -v 2>&1 | cut -d/ -f2', 5); [, $nd] = rodar('node -v 2>/dev/null', 5);
+        [, $jv] = rodar("java -version 2>&1 | head -1 | cut -d'\"' -f2", 15); [, $db] = rodar("mariadb --version | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -1", 5);
+        $cache = ['t' => time(), 'v' => ['php' => PHP_VERSION, 'nginx' => $ng, 'node' => $nd, 'java' => $jv, 'mariadb' => $db]];
+        gravar_json(DATA . '/versoes.json', $cache);
+    }
+    resposta(['ok' => true, 'versoes' => $cache['v'], 'aparelho' => 'Galaxy A5 2016 (SM-A510M) · Android 7.0']);
+}
+
+default:
+    erro('ação desconhecida', 404);
+}
+}
+
+function ler_db(): array { $c = @parse_ini_file(HOME_DIR . '/db.env') ?: []; return $c + ['DB_HOST' => '127.0.0.1', 'DB_PORT' => 3306, 'DB_USER' => 'dev', 'DB_PASS' => '']; }

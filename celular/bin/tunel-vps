@@ -1,0 +1,42 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# tunel-vps: liga o celular à VPS (o domínio do painel) de qualquer rede. Uso: tunel-vps [start|stop|status]
+# Configuração (fora do Git): ~/.config/servidor-celular.env  → VPS_HOST, VPS_PORTA, TUNEL_USUARIO, TUNEL_WS_URL
+# Rota principal: SSH direto na porta 2222. Reserva: SSH dentro de HTTPS (porta 443, websocket),
+# para redes que bloqueiam portas. Troca de rota sozinha após 2 falhas seguidas.
+# Também leva o SSH do celular (8022) até a VPS, para "ssh a5-fora" funcionar de qualquer lugar.
+CONF=$HOME/.config/servidor-celular.env; [ -f "$CONF" ] && . "$CONF"
+VPS=${VPS_HOST:?configure VPS_HOST em $CONF}; PORTA=${VPS_PORTA:-2222}; USUARIO=${TUNEL_USUARIO:-tunel}; CHAVE=$HOME/.ssh/tunel_vps
+WS=${TUNEL_WS_URL:-}   # rota reserva (SSH dentro de HTTPS). Vazio = sem reserva
+EST=$HOME/.tunel-estado; LOG=$HOME/tunel-vps.log; PIDF=$PREFIX/var/run/tunel-vps.pid
+vivo() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+case "${1:-start}" in
+  stop)   vivo && kill "$(cat "$PIDF")"; rm -f "$PIDF"; pkill -f "$USUARIO@$VPS"; pkill -f "autossh.*$VPS"
+          echo "modo=desligado" > "$EST"; echo "tunel parado"; exit 0 ;;
+  status) if vivo; then echo "tunel: ligado"; cat "$EST" 2>/dev/null; else echo "tunel: desligado"; fi; exit 0 ;;
+  start)  vivo && { echo "tunel ja esta ligado"; exit 0; }
+          pkill -f "autossh.*$VPS"; mkdir -p "$(dirname "$PIDF")"
+          nohup "$0" laco >> "$LOG" 2>&1 < /dev/null & echo $! > "$PIDF"; echo "tunel ligado"; exit 0 ;;
+  laco)   ;;
+  *)      echo "uso: tunel-vps [start|stop|status]"; exit 1 ;;
+esac
+trap 'pkill -P $$; exit 0' TERM INT
+modo=${TUNEL_MODO:-direto}; falhas=0   # TUNEL_MODO=reserva tunel-vps start  -> força a rota pela 443
+while :; do
+  ARGS=(-R 127.0.0.1:8022:127.0.0.1:8022)
+  for f in $PREFIX/etc/nginx/sites/*.conf; do
+    p=$(grep -m1 -oE 'listen [0-9]+' "$f" | awk '{print $2}'); [ -n "$p" ] && ARGS+=(-R "0.0.0.0:$p:127.0.0.1:$p")
+  done
+  OPTS=(-N -i "$CHAVE" -p $PORTA -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3
+        -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts_vps
+        -o "HostKeyAlias=[$VPS]:$PORTA" -o PermitLocalCommand=yes -o "LocalCommand=echo modo=$modo desde=\$(date +%%s) > $EST")
+  [ $modo = reserva ] && [ -n "$WS" ] && OPTS+=(-o "ProxyCommand=websocat -E --binary - $WS")
+  ini=$(date +%s)
+  ssh "${OPTS[@]}" "${ARGS[@]}" $USUARIO@$VPS &
+  wait $!; rc=$?
+  dur=$(( $(date +%s) - ini ))
+  echo "$(date '+%F %T') tunel ($modo) caiu: codigo $rc apos ${dur}s"
+  echo "modo=desligado ultimo=$modo caiu=$(date +%s)" > "$EST"
+  if [ $dur -lt 60 ]; then falhas=$((falhas+1)); else falhas=0; fi
+  if [ $falhas -ge 2 ] && [ -n "$WS" ]; then [ $modo = direto ] && modo=reserva || modo=direto; falhas=0; echo "trocando para rota $modo"; fi
+  [ $dur -lt 60 ] && sleep 10 || sleep 3
+done

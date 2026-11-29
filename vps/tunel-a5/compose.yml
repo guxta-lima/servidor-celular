@@ -1,0 +1,27 @@
+# Container que recebe o túnel do celular (SSH reverso) — só encaminha portas, sem terminal.
+# Subir:  docker compose up -d     (na mesma rede Docker do Caddy; aqui chamada "edge")
+services:
+  tunel-a5:
+    image: lscr.io/linuxserver/openssh-server:latest
+    container_name: tunel-a5
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Sao_Paulo
+      - USER_NAME=tunel
+      - PASSWORD_ACCESS=false
+      - SUDO_ACCESS=false
+      - DOCKER_MODS=linuxserver/mods:openssh-server-ssh-tunnel   # libera encaminhamento de portas
+      # chave pública do celular (~/.ssh/tunel_vps.pub). Depois, restrinja no authorized_keys (ver docs/VPS.md)
+      - PUBLIC_KEY=ssh-ed25519 AAAA...COLE-A-CHAVE-DO-CELULAR... tunel-celular
+    ports:
+      - "2222:2222"
+    volumes:
+      - tunel-a5-config:/config
+    networks: [edge]
+volumes:
+  tunel-a5-config:
+networks:
+  edge:
+    external: true

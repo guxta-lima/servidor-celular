@@ -1,0 +1,166 @@
+package br.servidorcelular.painel;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.view.KeyEvent;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import java.net.InetSocketAddress;
+import java.net.Socket;
+
+/**
+ * App do painel do servidor A5: abre o mesmo painel web em tela cheia.
+ * No próprio celular-servidor usa http://127.0.0.1:8090 (funciona até sem internet);
+ * em qualquer outro aparelho usa o domínio configurado na compilação (res/values/config.xml, gerado pelo compilar.sh).
+ */
+public class MainActivity extends Activity {
+    static final String LOCAL = "http://127.0.0.1:8090/";
+    /** Endereço público do painel (vem do compilar.sh: URL_EXTERNA). */
+    static String externo(android.content.Context c) { String u = c.getString(R.string.url_externa); return u.endsWith("/") ? u : u + "/"; }
+    static final int ESCOLHER_ARQUIVO = 1;
+
+    private WebView web;
+    private ValueCallback<Uri[]> arquivos;
+    private String base = "";
+
+    @Override
+    protected void onCreate(Bundle estado) {
+        super.onCreate(estado);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#0a0e14"));
+        setContentView(web);
+
+        WebSettings ws = web.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setSupportMultipleWindows(false); // links "abrir em nova aba" abrem aqui mesmo
+        ws.setMediaPlaybackRequiresUserGesture(false);
+        ws.setUserAgentString(ws.getUserAgentString() + " A5PainelApp/1.0");
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                String h = u.getHost() == null ? "" : u.getHost();
+                if (h.equals("127.0.0.1") || h.equals("localhost") || h.equals(Uri.parse(externo(MainActivity.this)).getHost())
+                        || h.startsWith("192.168.") || h.startsWith("10.")) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* sem navegador */ }
+                return true;
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (!r.isForMainFrame()) return;
+                v.loadDataWithBaseURL(null, paginaErro(String.valueOf(e.getDescription())), "text/html", "utf-8", null);
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (arquivos != null) arquivos.onReceiveValue(null);
+                arquivos = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { startActivityForResult(Intent.createChooser(i, "Escolher arquivo"), ESCOLHER_ARQUIVO); }
+                catch (ActivityNotFoundException e) { arquivos = null; return false; }
+                return true;
+            }
+        });
+
+        // Exportar banco (.sql) e outros downloads: vão para a pasta Downloads, com o login do painel.
+        web.setDownloadListener((url, agente, disposicao, tipo, tamanho) -> {
+            if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 2);
+                Toast.makeText(this, "Permita o acesso aos arquivos e toque de novo em exportar.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            try {
+                String nome = URLUtil.guessFileName(url, disposicao, tipo);
+                DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                req.addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url));
+                req.addRequestHeader("User-Agent", agente);
+                req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nome);
+                ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
+                Toast.makeText(this, "Baixando " + nome + " para Downloads", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Não deu para baixar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
+        Vigia.agendar(this);
+
+        if (estado != null && web.restoreState(estado) != null) return;
+        abrir();
+    }
+
+    /** Decide o endereço: se o painel responde neste aparelho, usa o local; senão, o externo. */
+    private void abrir() {
+        new Thread(() -> {
+            boolean local;
+            try (Socket s = new Socket()) { s.connect(new InetSocketAddress("127.0.0.1", 8090), 500); local = true; }
+            catch (Exception e) { local = false; }
+            base = local ? LOCAL : externo(this);
+            runOnUiThread(() -> web.loadUrl(base));
+        }).start();
+    }
+
+    private String paginaErro(String motivo) {
+        return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
+            + "<body style='margin:0;background:#0a0e14;color:#e6edf3;font:15px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center'>"
+            + "<div style='padding:24px'><div style='font:700 40px monospace;color:#3fb950'>&gt;_</div>"
+            + "<h2 style='margin:12px 0 6px'>Servidor fora do alcance</h2>"
+            + "<p style='color:#8b949e;max-width:320px'>Sem resposta do painel (" + motivo.replace("<", "") + ").<br>"
+            + "Confira a internet. Se o Wi-Fi tiver página de login, faça o login no navegador.</p>"
+            + "<a href='" + base + "' style='display:inline-block;margin-top:14px;padding:10px 22px;border-radius:8px;background:#3fb950;color:#0a0e14;font-weight:700;text-decoration:none'>tentar de novo</a>"
+            + "</div></body></html>";
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent dados) {
+        if (req != ESCOLHER_ARQUIVO || arquivos == null) { super.onActivityResult(req, res, dados); return; }
+        Uri[] r = null;
+        if (res == RESULT_OK && dados != null) {
+            if (dados.getClipData() != null) {
+                r = new Uri[dados.getClipData().getItemCount()];
+                for (int i = 0; i < r.length; i++) r[i] = dados.getClipData().getItemAt(i).getUri();
+            } else if (dados.getData() != null) r = new Uri[]{dados.getData()};
+        }
+        arquivos.onReceiveValue(r);
+        arquivos = null;
+    }
+
+    @Override
+    public boolean onKeyDown(int tecla, KeyEvent ev) {
+        if (tecla == KeyEvent.KEYCODE_BACK && web.canGoBack()) { web.goBack(); return true; }
+        return super.onKeyDown(tecla, ev);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
+    @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
+}

@@ -1,0 +1,28 @@
+# ---- nunca versionar credenciais e configurações locais ----
+config.env
+*.env
+!*.exemplo.env
+!.env.exemplo
+testes/.env
+*.jks
+*.keystore
+*-senha.txt
+id_*
+known_hosts*
+authorized_keys
+
+# ---- dados do painel no celular ----
+painel/data/
+painel/tela/
+
+# ---- builds ----
+app-android/obj/
+app-android/saida/
+app-android/res/values/config.xml
+*.apk
+node_modules/
+
+# ---- editores ----
+.vscode/
+.idea/
+*.log

@@ -1,0 +1,4 @@
+# /config/.ssh/authorized_keys dentro do container tunel-a5 — UMA linha.
+# restrict + port-forwarding: a chave só pode publicar portas (sem terminal, sem agente, sem X11);
+# permitopen="127.0.0.1:9": impede abrir conexões (-L) para outros containers da VPS (Portainer, APIs, bancos).
+restrict,port-forwarding,permitopen="127.0.0.1:9",command="/bin/false" ssh-ed25519 AAAA...COLE-A-CHAVE-DO-CELULAR... tunel-celular

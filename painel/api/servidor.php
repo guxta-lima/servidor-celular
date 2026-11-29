@@ -1,0 +1,104 @@
+<?php
+// Aba "Servidor": status detalhado do aparelho + ações (reiniciar celular, reiniciar serviços, limpeza).
+declare(strict_types=1);
+
+function ler(string $f): string { return trim((string)@file_get_contents($f)); }
+function df_kb(string $p): array {
+    [, $o] = rodar('df -k ' . escapeshellarg($p) . " | awk 'NR==2{print \$2, \$3, \$4}'", 5);
+    $v = array_map('intval', explode(' ', $o ?: '0 0 0'));
+    return ['total' => $v[0] ?? 0, 'usado' => $v[1] ?? 0, 'livre' => $v[2] ?? 0];
+}
+
+function rota_servidor(string $acao, array $entrada, string $EU): never {
+    switch ($acao) {
+    case 'servidor': {
+        // CPU: uso por núcleo (diferença desde a última leitura) + frequência + temperatura
+        $agora = []; foreach (file('/proc/stat') as $l) if (preg_match('/^(cpu\d*)\s+(.*)$/', $l, $m)) {
+            $v = array_map('intval', preg_split('/\s+/', trim($m[2]))); $agora[$m[1]] = [array_sum(array_slice($v, 0, 8)), $v[3] + ($v[4] ?? 0)];
+        }
+        $ant = ler_json(DATA . '/cpu_nucleos.json'); gravar_json(DATA . '/cpu_nucleos.json', $agora);
+        $nucleos = [];
+        for ($i = 0; $i < 16; $i++) {
+            if (!is_dir("/sys/devices/system/cpu/cpu$i")) break;
+            $id = "cpu$i"; $on = isset($agora[$id]); $uso = null;
+            if ($on && isset($ant[$id])) { $dt = max(1, $agora[$id][0] - $ant[$id][0]); $uso = max(0, min(100, round(100 * (1 - ($agora[$id][1] - $ant[$id][1]) / $dt)))); }
+            $nucleos[] = ['id' => $i, 'online' => $on, 'uso' => $uso, 'mhz' => $on ? (int)(((int)ler("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")) / 1000) : null,
+                          'max_mhz' => (int)(((int)ler("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq")) / 1000) ?: null];
+        }
+        $temps = [];
+        foreach (glob('/sys/class/thermal/thermal_zone*') ?: [] as $z) { $t = ler("$z/temp"); if ($t !== '' && is_numeric($t)) $temps[] = ['nome' => ler("$z/type"), 'c' => round(((int)$t) / ($t > 1000 ? 1000 : 1), 1)]; }
+
+        $mi = []; foreach (file('/proc/meminfo') as $l) if (preg_match('/^(\w+):\s+(\d+)/', $l, $m)) $mi[$m[1]] = (int)$m[2];
+        $b = '/sys/class/power_supply/battery/';
+        $rede = ['rx' => 0, 'tx' => 0];
+        foreach (file('/proc/net/dev') as $l) if (preg_match('/^\s*wlan0:\s*(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+(\d+)/', $l, $m)) $rede = ['rx' => (float)$m[1], 'tx' => (float)$m[2]];
+        $redeAnt = ler_json(DATA . '/rede.json'); gravar_json(DATA . '/rede.json', $rede + ['t' => microtime(true)]);
+        $dtR = max(0.5, microtime(true) - ($redeAnt['t'] ?? microtime(true) - 1));
+        $taxa = isset($redeAnt['rx']) && $rede['rx'] >= $redeAnt['rx'] ? ['rx' => ($rede['rx'] - $redeAnt['rx']) / $dtR, 'tx' => ($rede['tx'] - $redeAnt['tx']) / $dtR] : ['rx' => 0, 'tx' => 0];
+
+        // processos do servidor (o Android só mostra os do próprio Termux)
+        $procs = [];
+        foreach (glob('/proc/[0-9]*/status') ?: [] as $f) {
+            $st = @file_get_contents($f); if (!$st || !preg_match('/VmRSS:\s+(\d+)/', $st, $r)) continue;
+            preg_match('/^Name:\s+(.*)$/m', $st, $nm); $pid = (int)basename(dirname($f));
+            $cmd = trim(str_replace("\0", ' ', (string)@file_get_contents("/proc/$pid/cmdline")));
+            $procs[] = ['pid' => $pid, 'nome' => $nm[1] ?? '?', 'mb' => round($r[1] / 1024, 1), 'cmd' => mb_substr($cmd, 0, 90)];
+        }
+        usort($procs, fn($a, $c) => $c['mb'] <=> $a['mb']);
+
+        [, $portas] = rodar("netstat -ltn 2>/dev/null | awk 'NR>2{print \$4}' | sed 's/.*://' | sort -un | tr '\\n' ' '", 5);
+        $desc = [22 => 'ssh', 3306 => 'MariaDB (só local)', 5800 => 'tela no navegador', 5900 => 'tela VNC', 8022 => 'SSH', 8090 => 'painel'];
+        foreach (listar_confs() as $n => $s) $desc[$s['porta']] = "site $n";
+        foreach (glob(HOME_DIR . '/sites/*/java.env') ?: [] as $e) { $c = @parse_ini_file($e) ?: []; if (!empty($c['PORTA_APP'])) $desc[(int)$c['PORTA_APP']] = 'app java ' . basename(dirname($e)); }
+
+        // armazenamento detalhado (pastas: recalcula no máximo a cada 10 min)
+        $cache = ler_json(DATA . '/disco.json');
+        if (($cache['t'] ?? 0) < time() - 600 || isset($_GET['recalcular'])) {
+            $pastas = ['Programas (Termux)' => PREFIX, 'Sites' => HOME_DIR . '/sites', 'Bancos de dados' => PREFIX . '/var/lib/mysql',
+                       'Logs' => PREFIX . '/var/log', 'Repositórios git' => HOME_DIR . '/repos', 'Deploys (GitHub)' => HOME_DIR . '/deploys', 'Painel' => HOME_DIR . '/painel'];
+            $cache = ['t' => time(), 'pastas' => []];
+            foreach ($pastas as $nome => $p) { [, $kb] = rodar('du -sk ' . escapeshellarg($p) . ' 2>/dev/null | cut -f1', 30); $cache['pastas'][] = ['nome' => $nome, 'kb' => (int)$kb]; }
+            gravar_json(DATA . '/disco.json', $cache);
+        }
+        [, $kernel] = rodar('uname -r', 3); [, $android] = rodar('getprop ro.build.version.release', 3);
+        $up = (int)floatval(ler('/proc/uptime'));
+        resposta(['ok' => true,
+            'aparelho' => ['modelo' => 'Galaxy A5 2016 (SM-A510M)', 'android' => $android, 'kernel' => $kernel, 'uptime' => $up, 'ligado_desde' => date('c', time() - $up),
+                           'load' => array_map('floatval', array_slice(explode(' ', ler('/proc/loadavg')), 0, 3))],
+            'cpu' => ['nucleos' => $nucleos, 'temps' => $temps],
+            'memoria' => ['total' => $mi['MemTotal'] ?? 0, 'livre' => $mi['MemFree'] ?? 0, 'cache' => ($mi['Cached'] ?? 0) + ($mi['Buffers'] ?? 0),
+                          'disponivel' => $mi['MemAvailable'] ?? (($mi['MemFree'] ?? 0) + ($mi['Cached'] ?? 0) + ($mi['Buffers'] ?? 0)),
+                          'swap_total' => $mi['SwapTotal'] ?? 0, 'swap_livre' => $mi['SwapFree'] ?? 0],
+            'disco' => ['dados' => df_kb(HOME_DIR), 'sistema' => df_kb('/system'), 'pastas' => $cache['pastas'], 'calculado' => date('c', $cache['t'])],
+            'bateria' => ['nivel' => (int)ler($b . 'capacity'), 'temp' => ((int)ler($b . 'temp')) / 10, 'estado' => ler($b . 'status'), 'saude' => ler($b . 'health'),
+                          'tensao' => round(((int)ler($b . 'voltage_now')) / 1000000, 2), 'corrente_ma' => (int)ler($b . 'current_now'), 'tipo' => ler($b . 'technology'),
+                          'carga' => ler($b . 'charge_type'), 'ciclos' => ler($b . 'battery_cycle') !== '' ? (int)ler($b . 'battery_cycle') : null],
+            'rede' => ['ip' => trim((string)rodar("ifconfig wlan0 2>/dev/null | awk '/inet /{print \$2; exit}'", 3)[1]), 'rx_total' => $rede['rx'], 'tx_total' => $rede['tx'],
+                       'rx_s' => round($taxa['rx']), 'tx_s' => round($taxa['tx'])],
+            'portas' => array_map(fn($p) => ['porta' => (int)$p, 'desc' => $desc[(int)$p] ?? ''], array_filter(explode(' ', trim($portas)))),
+            'processos' => array_slice($procs, 0, 20),
+        ]);
+    }
+    case 'reiniciar_celular': {
+        if (($entrada['confirmar'] ?? '') !== 'REINICIAR') erro('Confirmação inválida.');
+        require_once __DIR__ . '/celular.php';
+        // Confere ANTES se a tela remota responde (sem ela não há como "apertar" os botões).
+        try { [$s] = vnc_conectar(); fclose($s); }
+        catch (Throwable $e) { registrar_acesso($EU, false, 'reinício falhou: tela remota sem resposta'); erro('A tela remota (droidVNC-NG) não respondeu (' . $e->getMessage() . '). Sem ela o painel não consegue reiniciar o celular.'); }
+        registrar_acesso($EU, true, 'reiniciou o celular pelo painel');
+        rodar_solto('php ' . escapeshellarg(__DIR__ . '/index.php') . ' reiniciar-celular');
+        resposta(['ok' => true, 'msg' => 'Reiniciando o celular. Ele volta sozinho em cerca de 1 minuto.']);
+    }
+    case 'limpar': {
+        $antes = df_kb(HOME_DIR)['livre'];
+        rodar('apt-get clean >/dev/null 2>&1; rm -rf ' . escapeshellarg(HOME_DIR . '/.cache') . '/* ' . escapeshellarg(DATA . '/tmp') . '/* ' . escapeshellarg(PREFIX . '/tmp') . '/* 2>/dev/null;'
+            . ' for f in ' . PREFIX . '/var/log/nginx/*.log ' . PREFIX . '/var/log/php-fpm.log ' . HOME_DIR . '/tunel-vps.log; do [ -f "$f" ] && : > "$f"; done;'
+            . ' find ' . escapeshellarg(DATA . '/sess') . ' -type f -mmin +720 -delete 2>/dev/null; nginx -s reopen 2>/dev/null', 120);
+        registrar_acesso($EU, true, 'limpou caches e logs');
+        @unlink(DATA . '/disco.json');
+        $lib = max(0, df_kb(HOME_DIR)['livre'] - $antes);
+        resposta(['ok' => true, 'msg' => 'Limpeza feita: ' . ($lib > 1024 ? round($lib / 1024) . ' MB' : $lib . ' KB') . ' liberados.']);
+    }
+    }
+    erro('ação desconhecida', 404);
+}

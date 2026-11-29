@@ -1,0 +1,41 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# servidor start|stop|restart|status
+acao="${1:-status}"
+PAD_SSH='^sshd'; PAD_NGINX='nginx: master'; PAD_PHP='php-fpm: master'; PAD_DB='bin/mariadbd( |$)'
+rodando() { pgrep -f "$1" >/dev/null 2>&1; }
+espera_parar() { for _ in $(seq 1 20); do rodando "$1" || return 0; sleep 0.5; done; pkill -9 -f "$1" 2>/dev/null || true; }
+inicia() {
+  termux-wake-lock 2>/dev/null || true
+  rodando "$PAD_SSH"   || sshd
+  rodando "$PAD_PHP"   || php-fpm
+  rodando "$PAD_DB"    || { nohup mariadbd-safe >/dev/null 2>&1 & }
+  if rodando "$PAD_NGINX"; then nginx -s reload; else nginx; fi
+  for _ in $(seq 1 20); do rodando "$PAD_DB" && break; sleep 0.5; done
+  echo "Servidor ligado."
+}
+para() {
+  nginx -s quit 2>/dev/null || pkill -f "$PAD_NGINX" 2>/dev/null || true
+  pkill -f "$PAD_PHP" 2>/dev/null || true
+  pkill -f 'mariadbd-safe' 2>/dev/null || true
+  pkill -f "$PAD_DB" 2>/dev/null || true
+  espera_parar "$PAD_NGINX"; espera_parar "$PAD_PHP"; espera_parar "$PAD_DB"
+  echo "Servidor parado (o SSH continua ligado)."
+}
+status() {
+  for n in "sshd:$PAD_SSH" "nginx:$PAD_NGINX" "php-fpm:$PAD_PHP" "mariadb:$PAD_DB"; do
+    if rodando "${n#*:}"; then echo "  [ok]  ${n%%:*}"; else echo "  [--]  ${n%%:*}"; fi
+  done
+  echo "Sites:"
+  for f in "$PREFIX"/etc/nginx/sites/*.conf; do
+    [ -e "$f" ] || continue
+    porta="$(grep -m1 -oE 'listen [0-9]+' "$f" | awk '{print $2}')"
+    echo "  $(basename "$f" .conf)  ->  porta $porta"
+  done
+}
+case "$acao" in
+  start) inicia ;;
+  stop) para ;;
+  restart) para; inicia ;;
+  status) status ;;
+  *) echo "uso: servidor start|stop|restart|status"; exit 1 ;;
+esac

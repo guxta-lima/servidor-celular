@@ -1,0 +1,11 @@
+services:
+  tunel-ws:
+    build: .
+    image: tunel-ws:local
+    container_name: tunel-ws
+    restart: unless-stopped
+    mem_limit: 32m
+    networks: [edge]
+networks:
+  edge:
+    external: true

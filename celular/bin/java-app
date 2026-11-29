@@ -1,0 +1,80 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# java-app — roda apps Java (Spring Boot, Javalin, Quarkus, qualquer .jar com servidor HTTP) como sites.
+# Uso: java-app start|stop|restart|status NOME   |   java-app lista   |   java-app iniciar-todos
+# Cada app mora em ~/sites/NOME com: app.jar, java.env (PORTA_APP, XMX, JAVA_OPTS_EXTRA), logs/app.log, app.pid
+# O Nginx escuta a porta do site e repassa para 127.0.0.1:PORTA_APP.
+set -u
+SITES="$HOME/sites"
+acao="${1:-}"; nome="${2:-}"
+
+carregar() {
+  [[ "$nome" =~ ^[a-z0-9][a-z0-9-]{1,29}$ ]] || { echo "nome inválido"; exit 1; }
+  D="$SITES/$nome"
+  [ -f "$D/java.env" ] || { echo "$nome não é um app Java"; exit 1; }
+  PORTA_APP=""; XMX="200m"; JAVA_OPTS_EXTRA=""
+  # shellcheck disable=SC1091
+  . "$D/java.env"
+}
+pid_vivo() { [ -f "$D/app.pid" ] && kill -0 "$(cat "$D/app.pid")" 2>/dev/null && cat "$D/app.pid"; }
+
+iniciar() {
+  carregar
+  [ -f "$D/app.jar" ] || { echo "$nome: falta o app.jar (envie pelo painel)"; return 1; }
+  if p=$(pid_vivo); then echo "$nome já está rodando (pid $p)"; return 0; fi
+  mkdir -p "$D/logs"
+  # Log não cresce para sempre: acima de 5 MB guarda só o final.
+  if [ -f "$D/logs/app.log" ] && [ "$(stat -c %s "$D/logs/app.log")" -gt 5242880 ]; then
+    tail -c 1048576 "$D/logs/app.log" > "$D/logs/app.log.tmp" && mv "$D/logs/app.log.tmp" "$D/logs/app.log"
+  fi
+  echo "=== $(date '+%d/%m/%Y %H:%M:%S') iniciando $nome (heap $XMX, porta interna $PORTA_APP) ===" >> "$D/logs/app.log"
+  cd "$D" || return 1
+  # Opções pensadas para pouca memória (celular com ~2 GB): heap limitado, GC simples, JIT leve.
+  SERVER_PORT="$PORTA_APP" SERVER_ADDRESS=127.0.0.1 PORT="$PORTA_APP" \
+  nohup java -Xmx"$XMX" -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 \
+    -XX:ReservedCodeCacheSize=32m -XX:MaxMetaspaceSize=160m -Djava.awt.headless=true \
+    -Dserver.port="$PORTA_APP" -Dserver.address=127.0.0.1 -Dquarkus.http.port="$PORTA_APP" \
+    -Dserver.forward-headers-strategy=framework $JAVA_OPTS_EXTRA \
+    -jar app.jar >> "$D/logs/app.log" 2>&1 < /dev/null &
+  echo $! > "$D/app.pid"
+  echo "$nome iniciado (pid $!) — o Spring Boot leva de 30 s a 2 min para subir neste celular"
+}
+
+parar() {
+  carregar
+  if p=$(pid_vivo); then
+    kill "$p"
+    for _ in $(seq 1 30); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+    kill -0 "$p" 2>/dev/null && kill -9 "$p"
+    echo "=== $(date '+%d/%m/%Y %H:%M:%S') parado ===" >> "$D/logs/app.log"
+    echo "$nome parado"
+  else
+    echo "$nome já estava parado"
+  fi
+  rm -f "$D/app.pid"
+}
+
+status() {
+  carregar
+  if p=$(pid_vivo); then
+    rss=$(awk '/VmRSS/{print int($2/1024)}' "/proc/$p/status" 2>/dev/null)
+    pronto=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:$PORTA_APP/" || true)
+    [ "$pronto" = "000" ] && est="iniciando" || est="no ar"
+    echo "$nome: $est · pid $p · ${rss:-?} MB · porta interna $PORTA_APP · heap $XMX"
+  else
+    echo "$nome: parado"
+  fi
+}
+
+case "$acao" in
+  start) iniciar ;;
+  stop) parar ;;
+  restart) parar; iniciar ;;
+  status) status ;;
+  lista) for e in "$SITES"/*/java.env; do [ -f "$e" ] || continue; nome=$(basename "$(dirname "$e")"); ( status ); done ;;
+  iniciar-todos)
+    for e in "$SITES"/*/java.env; do
+      [ -f "$e" ] || continue; nome=$(basename "$(dirname "$e")")
+      ( iniciar ); sleep 20   # um de cada vez: o celular sofre se todos sobem juntos
+    done ;;
+  *) echo "uso: java-app start|stop|restart|status NOME | lista | iniciar-todos"; exit 1 ;;
+esac

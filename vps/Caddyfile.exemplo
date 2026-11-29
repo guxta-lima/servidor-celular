@@ -1,0 +1,33 @@
+# Trecho para o Caddyfile da VPS (Caddy em Docker, na rede "edge").
+# Troque painel.seudominio.com.br e o caminho _tunel-XXXXXXXXXXXXXXXX (aleatório: openssl rand -hex 8).
+
+(seguranca) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# Painel do celular (tem login próprio com bloqueio de tentativas)
+painel.seudominio.com.br {
+	import seguranca
+	header X-Robots-Tag "noindex, nofollow"
+	request_body {
+		max_size 66MB
+	}
+	# rota reserva do túnel (SSH via websocket) — container tunel-ws
+	handle /_tunel-XXXXXXXXXXXXXXXX {
+		reverse_proxy tunel-ws:8080
+	}
+	handle {
+		reverse_proxy tunel-a5:8090
+	}
+}
+
+# (opcional) um site do celular num subdomínio próprio, porta do site no celular:
+# loja.seudominio.com.br {
+# 	import seguranca
+# 	reverse_proxy tunel-a5:8081
+# }
