@@ -15,15 +15,17 @@ public partial class MainWindow
         Nav.SetPageProviderService(new Provedor());
         Loaded += (_, _) =>
         {
-            Nav.Navigate(typeof(PaginaInicio));
-            Mostrar(MonitorCelular.Atual.Estado);
+            // decide a tela de abertura uma vez só (duas navegações seguidas disputam a transição)
+            Type alvo = typeof(PaginaInicio);
             // faltou algo essencial no PC? vai direto para Dependências
-            if (Ferramentas.Adb == null || Ferramentas.WebView2Versao() == null) Nav.Navigate(typeof(PaginaDependencias));
+            if (Ferramentas.Adb == null || Ferramentas.WebView2Versao() == null) alvo = typeof(PaginaDependencias);
             // atalho: ServidorCelular.exe --pagina celular|instalar|painel|tela|ferramentas|dependencias|sobre
             var args = Environment.GetCommandLineArgs();
-            var i = Array.IndexOf(args, "--pagina");
-            if (i >= 0 && i + 1 < args.Length && Type.GetType($"ServidorCelular.Paginas.Pagina{char.ToUpper(args[i + 1][0])}{args[i + 1][1..].ToLower()}") is { } t)
-                Nav.Navigate(t);
+            var n = Array.IndexOf(args, "--pagina");
+            if (n >= 0 && n + 1 < args.Length && Type.GetType($"ServidorCelular.Paginas.Pagina{char.ToUpper(args[n + 1][0])}{args[n + 1][1..].ToLower()}") is { } t)
+                alvo = t;
+            Nav.Navigate(alvo);
+            Mostrar(MonitorCelular.Atual.Estado);
         };
         MonitorCelular.Atual.Mudou += e => Dispatcher.Invoke(() => Mostrar(e));
         MonitorCelular.Atual.Plugou += a => Dispatcher.Invoke(() => Plugou(a));
