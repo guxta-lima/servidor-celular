@@ -15,6 +15,8 @@ public partial class MainWindow
         Nav.SetPageProviderService(new Provedor());
         Loaded += (_, _) =>
         {
+            // Cada tela NÃO tem rolagem própria: quem rola é a área de rolagem do menu lateral (WPF-UI), que envolve a
+            // página. Uma rolagem dentro da outra travava a rodinha do mouse (a de dentro crescia e nunca rolava).
             // decide a tela de abertura uma vez só (duas navegações seguidas disputam a transição)
             Type alvo = typeof(PaginaInicio);
             // faltou algo essencial no PC? vai direto para Dependências

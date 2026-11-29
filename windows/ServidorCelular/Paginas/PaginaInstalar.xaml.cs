@@ -212,7 +212,7 @@ public partial class PaginaInstalar : Page
 
     void Resultado(ResultadoInstalacao r, InfoCelular i)
     {
-        Rolagem.ScrollToTop();
+        B.ParaOTopo(this);
         if (!r.Ok)
         {
             Sub.Text = "A instalação parou. Nada se perdeu: dá para tentar de novo.";

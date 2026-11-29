@@ -162,6 +162,14 @@ public static class B
         return s;
     }
 
+    /// <summary>Volta ao topo da tela. Quem rola é a área do menu lateral (WPF-UI) que envolve cada página.</summary>
+    public static void ParaOTopo(DependencyObject pagina)
+    {
+        var d = pagina;
+        while (d != null && d is not ScrollViewer) d = VisualTreeHelper.GetParent(d);
+        (d as ScrollViewer)?.ScrollToTop();
+    }
+
     public static InfoBar Info(string titulo, string texto, InfoBarSeverity tipo, bool fechavel = false) => new()
     {
         Title = titulo, Message = texto, Severity = tipo, IsOpen = true, IsClosable = fechavel, Margin = new Thickness(0, 0, 0, 12),

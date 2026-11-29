@@ -3,7 +3,6 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Celular">
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Style="{StaticResource Pagina}">
       <TextBlock Text="Celular" Style="{StaticResource Titulo}" />
       <TextBlock Style="{StaticResource Subtitulo}"
@@ -12,5 +11,4 @@
                   Message="Funciona em celulares e tablets Android 7 ou mais novos. iPhone e iPad (iOS) ainda não funcionam: a Apple não deixa rodar um servidor como o Termux." />
       <StackPanel x:Name="Corpo" />
     </StackPanel>
-  </ScrollViewer>
 </Page>

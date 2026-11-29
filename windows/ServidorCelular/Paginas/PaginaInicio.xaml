@@ -18,7 +18,6 @@
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
   </Page.Resources>
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Style="{StaticResource Pagina}">
 
       <!-- versão nova do app (aparece só quando há) -->
@@ -182,5 +181,4 @@
       <TextBlock Text="Como funciona" Style="{StaticResource Secao}" />
       <UniformGrid Columns="3" x:Name="ComoFunciona" />
     </StackPanel>
-  </ScrollViewer>
 </Page>

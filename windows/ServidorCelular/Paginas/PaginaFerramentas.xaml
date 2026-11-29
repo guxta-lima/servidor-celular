@@ -2,11 +2,9 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Ferramentas">
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Style="{StaticResource Pagina}">
       <TextBlock Text="Ferramentas" Style="{StaticResource Titulo}" />
       <TextBlock Style="{StaticResource Subtitulo}" Text="Atalhos para quando precisar ir além do painel." />
       <UniformGrid x:Name="Grade" Columns="2" />
     </StackPanel>
-  </ScrollViewer>
 </Page>

@@ -3,7 +3,6 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Tela do celular">
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Style="{StaticResource Pagina}">
       <TextBlock Text="Tela do celular" Style="{StaticResource Titulo}" />
       <TextBlock Style="{StaticResource Subtitulo}"
@@ -31,5 +30,4 @@
       <TextBlock Style="{StaticResource Texto}"
                  Text="Longe do PC? O painel tem a tela remota (menu Aparelho), que funciona pela internet, sem cabo. É mais lenta, mas serve para emergências — como reiniciar o celular." />
     </StackPanel>
-  </ScrollViewer>
 </Page>

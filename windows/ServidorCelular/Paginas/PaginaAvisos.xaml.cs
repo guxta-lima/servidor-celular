@@ -186,7 +186,7 @@ public partial class PaginaAvisos : Page
         _cancelar = new CancellationTokenSource();
         var ct = _cancelar.Token;
         MontarProgresso(sv, celular);
-        Rolagem.ScrollToTop();
+        B.ParaOTopo(this);
         int etapa = 0;
         try
         {
@@ -344,7 +344,7 @@ public partial class PaginaAvisos : Page
                          B.Botao("Voltar", SymbolRegular.ArrowLeft24, Montar))),
                 (Brush)FindResource("AmareloFundo")));
         RemoverCancelar();
-        Rolagem.ScrollToTop();
+        B.ParaOTopo(this);
     }
 
     void Falhou(int etapa, string titulo, string texto, Servidor sv)
@@ -357,7 +357,7 @@ public partial class PaginaAvisos : Page
                      B.Botao("Voltar", SymbolRegular.ArrowLeft24, Montar))),
             (Brush)FindResource("VermelhoFundo")));
         RemoverCancelar();
-        Rolagem.ScrollToTop();
+        B.ParaOTopo(this);
     }
 
     /// <summary>Tira o botão Cancelar (o último bloco de botões do progresso).</summary>

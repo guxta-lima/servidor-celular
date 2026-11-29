@@ -2,12 +2,10 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Avisos no celular">
-  <ScrollViewer x:Name="Rolagem" VerticalScrollBarVisibility="Auto">
     <StackPanel Style="{StaticResource Pagina}">
       <TextBlock Text="Avisos no seu celular" Style="{StaticResource Titulo}" />
       <TextBlock x:Name="Sub" Style="{StaticResource Subtitulo}"
                  Text="O servidor avisa quando um site cai, o disco enche ou o backup falha. Aqui você recebe esses avisos no celular do dia a dia (não no servidor), pelo app ntfy: grátis e sem cadastro." />
       <StackPanel x:Name="Corpo" />
     </StackPanel>
-  </ScrollViewer>
 </Page>
