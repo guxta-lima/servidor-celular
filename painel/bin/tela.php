@@ -4,6 +4,7 @@
 //   php tela.php toque X Y            toca no ponto (coordenadas da tela)
 //   php tela.php tecla home|voltar|power|recentes
 //   php tela.php arrastar X1 Y1 X2 Y2
+require_once __DIR__ . "/../api/config.php";
 require_once __DIR__ . "/../api/celular.php";
 [$s, $w, $h] = vnc_conectar();
 $cmd = $argv[1] ?? "";

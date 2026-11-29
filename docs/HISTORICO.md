@@ -752,6 +752,26 @@ O usuário também pediu, às 01:06, que o painel publique "qualquer tipo de sit
 
 ---
 
+## Fase final — droidVNC só por dentro, código sem segredos e publicação
+
+- **Pedido:** terminar de deixar a tela remota só por dentro do celular e documentar tudo num repositório sem credenciais.
+- **O que foi feito:**
+  - Com o ADB de volta (depois de religar a Depuração USB duas vezes, porque o `adbd` do A5 travava em "stopping"),
+    a escolha de **Interface de rede = `lo`** foi confirmada e o servidor foi ligado tocando em **COMEÇAR**. O botão foi
+    achado pelo texto da tela (`uiautomator dump`), sem chutar coordenadas.
+  - Resultado: o droidVNC escuta só em `127.0.0.1`/`::1`. Pela rede de casa, a porta 5900 não responde mais; pelo
+    painel, a tela remota e o reinício continuam funcionando.
+  - O código foi refatorado para ler domínio, senhas e o caminho do túnel de arquivos locais (`config.env`,
+    `~/.config/servidor-celular.env`), aplicado no celular e publicado num repositório privado.
+- ❌ **Durante a refatoração:**
+  - uma função foi inserida duas vezes (`Cannot redeclare`) e o `require` do arquivo de configuração foi duplicado.
+    O painel ficou fora por alguns minutos e foi corrigido na hora.
+  - o `config.env` usava `#` como comentário, mas o `parse_ini_file` só aceita `;`.
+  - a ferramenta `bin/tela.php` não carregava a configuração nova.
+- ✅ **Testes:** 60/60 passando, incluindo "tela VNC fechada para a rede" e "tela remota conecta no celular".
+- **Lição:** botões com acento (`COMEÇAR`) não casam por texto vindo do Windows; use `.` no lugar da letra acentuada
+  na busca (`COME.{1,2}AR`).
+
 ## Lições aprendidas
 
 1. **`pkill -f` e `stop` no mesmo comando derrubam a própria sessão SSH.** O padrão casa com a linha de comando do shell remoto que está rodando o próprio comando. Isso aconteceu com o `cloudflared`, o `tunel-vps stop` e o `mariadbd`. Coloque o comando num arquivo de script, ou use `pkill -f "bin/mariadb[d]"`.
