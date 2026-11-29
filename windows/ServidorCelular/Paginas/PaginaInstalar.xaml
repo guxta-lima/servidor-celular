@@ -1,0 +1,14 @@
+<Page x:Class="ServidorCelular.Paginas.PaginaInstalar"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Instalar servidor">
+  <ScrollViewer x:Name="Rolagem" VerticalScrollBarVisibility="Auto">
+    <StackPanel Style="{StaticResource Pagina}">
+      <TextBlock Text="Instalar o servidor" Style="{StaticResource Titulo}" />
+      <TextBlock x:Name="Sub" Style="{StaticResource Subtitulo}"
+                 Text="Escolha as opções e clique em começar. Daí em diante é só esperar: o assistente faz tudo e mostra cada etapa." />
+      <StackPanel x:Name="Corpo" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

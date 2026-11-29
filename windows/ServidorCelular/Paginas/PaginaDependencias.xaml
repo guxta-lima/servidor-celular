@@ -1,0 +1,15 @@
+<Page x:Class="ServidorCelular.Paginas.PaginaDependencias"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Dependências">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Style="{StaticResource Pagina}">
+      <TextBlock Text="Dependências do PC" Style="{StaticResource Titulo}" />
+      <TextBlock Style="{StaticResource Subtitulo}"
+                 Text="O que este computador precisa para conversar com o celular. O app confere sozinho e instala o que faltar — tudo gratuito e oficial." />
+      <StackPanel x:Name="Topo" />
+      <StackPanel x:Name="Lista" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

@@ -1,0 +1,96 @@
+<Page x:Class="ServidorCelular.Paginas.PaginaInicio"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Início">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Style="{StaticResource Pagina}">
+
+      <!-- boas-vindas -->
+      <Border CornerRadius="12" Padding="28,26" Margin="0,0,0,24" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2A3FB950" Offset="0" />
+            <GradientStop Color="#0A39C5CF" Offset="1" />
+          </LinearGradientBrush>
+        </Border.Background>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="SERVIDOR NO CELULAR · ANDROID" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Verde}" />
+            <TextBlock Text="Aquele celular parado vira um servidor de sites." FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,8" />
+            <TextBlock Style="{StaticResource Texto}" FontSize="14" MaxWidth="620" HorizontalAlignment="Left"
+                       Text="Plugue um Android 7+ no cabo, siga o assistente e em meia hora ele está no ar: PHP, Java e banco de dados, com painel e acesso de qualquer lugar." />
+            <WrapPanel Margin="0,16,0,0">
+              <ui:Button Content="Instalar num celular" Icon="{ui:SymbolIcon Rocket24}" Appearance="Primary" Padding="16,8" Margin="0,0,8,0" Click="Instalar_Click" />
+              <ui:Button Content="Já tenho um servidor" Icon="{ui:SymbolIcon Add24}" Padding="16,8" Click="Adicionar_Click" />
+            </WrapPanel>
+          </StackPanel>
+          <Image Grid.Column="1" Source="pack://application:,,,/Recursos/icone.png" Width="120" Height="120" Margin="20,0,0,0" Opacity="0.95" />
+        </Grid>
+      </Border>
+
+      <Grid>
+        <TextBlock Text="Meus servidores" Style="{StaticResource Secao}" Margin="0,0,0,10" />
+        <ui:Button HorizontalAlignment="Right" Content="Conferir agora" Icon="{ui:SymbolIcon ArrowClockwise24}" Appearance="Transparent" Click="Conferir_Click" />
+      </Grid>
+
+      <TextBlock x:Name="Vazio" Style="{StaticResource Texto}" Margin="0,4,0,0"
+                 Text="Nenhum servidor ainda. Instale num celular ou adicione um que você já tem (pelo endereço do painel)." />
+
+      <ItemsControl x:Name="Lista">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Margin="0,0,12,12" Padding="18,16" CornerRadius="8" BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+              <StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Border Width="42" Height="42" CornerRadius="10" Background="#1A3FB950" Margin="0,0,14,0">
+                    <ui:SymbolIcon Symbol="Server24" FontSize="22" Foreground="{StaticResource Verde}" />
+                  </Border>
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Nome}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Host}" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,12">
+                  <Ellipse Width="8" Height="8" Margin="0,0,8,0">
+                    <Ellipse.Style>
+                      <Style TargetType="Ellipse">
+                        <Setter Property="Fill" Value="{StaticResource Apagado}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Online}" Value="True"><Setter Property="Fill" Value="{StaticResource Verde}" /></DataTrigger>
+                          <DataTrigger Binding="{Binding Online}" Value="False"><Setter Property="Fill" Value="{StaticResource Vermelho}" /></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Ellipse.Style>
+                  </Ellipse>
+                  <TextBlock Text="{Binding StatusTexto}" FontSize="13" />
+                  <TextBlock Text="{Binding Aparelho, StringFormat='  ·  {0}'}" FontSize="13" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                </StackPanel>
+                <WrapPanel>
+                  <ui:Button Content="Abrir painel" Icon="{ui:SymbolIcon Globe24}" Appearance="Primary" Margin="0,0,6,0" Tag="{Binding}" Click="AbrirPainel_Click" />
+                  <ui:Button Content="Navegador" Icon="{ui:SymbolIcon Open24}" Margin="0,0,6,0" Tag="{Binding}" Click="Navegador_Click" />
+                  <ui:Button Icon="{ui:SymbolIcon Delete24}" ToolTip="Tirar da lista" Appearance="Transparent" Tag="{Binding}" Click="Remover_Click" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock Text="Como funciona" Style="{StaticResource Secao}" />
+      <UniformGrid Columns="3" x:Name="ComoFunciona" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

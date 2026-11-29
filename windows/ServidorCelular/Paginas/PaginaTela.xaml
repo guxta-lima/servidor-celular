@@ -1,0 +1,35 @@
+<Page x:Class="ServidorCelular.Paginas.PaginaTela"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Tela do celular">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Style="{StaticResource Pagina}">
+      <TextBlock Text="Tela do celular" Style="{StaticResource Titulo}" />
+      <TextBlock Style="{StaticResource Subtitulo}"
+                 Text="Veja e controle a tela do celular no PC, com o mouse e o teclado. Rápido (até 60 quadros por segundo) e sem instalar nada no celular." />
+      <StackPanel x:Name="Corpo" />
+
+      <TextBlock Text="Opções" Style="{StaticResource Secao}" />
+      <Border Padding="20,14" CornerRadius="8" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+        <StackPanel>
+          <CheckBox x:Name="TelaApagada" Content="Apagar a tela do celular enquanto espelha (economiza bateria)" IsChecked="True" Margin="0,4" />
+          <CheckBox x:Name="Acordado" Content="Não deixar o celular dormir enquanto espelha" IsChecked="True" Margin="0,4" />
+          <CheckBox x:Name="SemSom" Content="Sem som (mais leve)" IsChecked="True" Margin="0,4" />
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <TextBlock Text="Qualidade" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <ComboBox x:Name="Qualidade" Width="260" SelectedIndex="1">
+              <ComboBoxItem Content="Leve (720p — bom no Wi-Fi)" Tag="720" />
+              <ComboBoxItem Content="Equilibrada (1024p)" Tag="1024" />
+              <ComboBoxItem Content="Máxima (tamanho real)" Tag="0" />
+            </ComboBox>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="Pelo painel (de qualquer lugar)" Style="{StaticResource Secao}" />
+      <TextBlock Style="{StaticResource Texto}"
+                 Text="Longe do PC? O painel tem a tela remota (menu Aparelho), que funciona pela internet, sem cabo. É mais lenta, mas serve para emergências — como reiniciar o celular." />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

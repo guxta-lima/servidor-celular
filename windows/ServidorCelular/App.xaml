@@ -1,0 +1,64 @@
+<Application x:Class="ServidorCelular.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             ShutdownMode="OnExplicitShutdown">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ui:ThemesDictionary Theme="Dark" />
+        <ui:ControlsDictionary />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!-- cores do painel web -->
+      <SolidColorBrush x:Key="Verde" Color="#3FB950" />
+      <SolidColorBrush x:Key="VerdeFundo" Color="#1A3FB950" />
+      <SolidColorBrush x:Key="Amarelo" Color="#D29922" />
+      <SolidColorBrush x:Key="AmareloFundo" Color="#1AD29922" />
+      <SolidColorBrush x:Key="Vermelho" Color="#F85149" />
+      <SolidColorBrush x:Key="VermelhoFundo" Color="#1AF85149" />
+      <SolidColorBrush x:Key="Ciano" Color="#39C5CF" />
+      <SolidColorBrush x:Key="Apagado" Color="#8B949E" />
+
+      <!-- título de página -->
+      <Style x:Key="Titulo" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+      </Style>
+      <Style x:Key="Subtitulo" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,0,0,20" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+      </Style>
+      <Style x:Key="Secao" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,18,0,8" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+      </Style>
+      <Style x:Key="Texto" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+      </Style>
+      <Style x:Key="Rotulo" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+      </Style>
+      <Style x:Key="Valor" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+      </Style>
+      <!-- área de rolagem padrão das páginas -->
+      <Style x:Key="Pagina" TargetType="StackPanel">
+        <Setter Property="Margin" Value="36,24,36,36" />
+        <Setter Property="MaxWidth" Value="1100" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+      </Style>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

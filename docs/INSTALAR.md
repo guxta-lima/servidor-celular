@@ -1,23 +1,57 @@
 # Instalar o servidor num celular
 
-Dois caminhos. Os dois terminam com o painel no ar em `http://IP-DO-CELULAR:8090`. Depois, o acesso de fora é
+Três caminhos. Todos terminam com o painel no ar em `http://IP-DO-CELULAR:8090`. Depois, o acesso de fora é
 configurado pelo próprio painel, no menu **Acesso** (ver [ACESSO.md](ACESSO.md)).
 
-| | Pelo PC (recomendado) | Só pelo celular |
-|---|---|---|
-| Precisa de | PC Windows + cabo USB | só o celular |
-| Limpa os apps inúteis | ✔ lista segura por marca (com backup) | — |
-| Instala Termux, Termux:Boot e a tela remota | ✔ automático | você instala |
-| Ajusta tela, energia e permissões | ✔ automático | você ajusta |
-| Gera as senhas | ✔ automático | o painel gera no primeiro acesso |
-| Tempo | ~20–40 min (quase tudo sozinho) | ~40–60 min |
+| | App para Windows (recomendado) | Script no PC | Só pelo celular |
+|---|---|---|---|
+| Precisa de | PC Windows 10/11 + cabo USB | PC Windows + cabo USB | só o celular |
+| Interface | janelas, botões, progresso | terminal com perguntas | Termux |
+| Instala o que falta no PC | ✔ (ADB, espelhador e WebView2 vêm junto) | baixa o ADB | — |
+| Reconhece o celular, avisa espaço cheio e iPhone | ✔ | — | — |
+| Limpa os apps inúteis | ✔ lista segura por marca (com backup) | ✔ | — |
+| Instala Termux, Termux:Boot e a tela remota | ✔ automático | ✔ automático | você instala |
+| Ajusta tela, energia e permissões | ✔ automático | ✔ automático | você ajusta |
+| Depois de instalado | painel, espelhar a tela, avisos na bandeja | — | — |
+| Tempo | ~20–40 min (quase tudo sozinho) | ~20–40 min | ~40–60 min |
 
 **Requisitos do celular:** Android 7 ou mais novo, de preferência com 2 GB de RAM ou mais e 4 GB livres. Não precisa
 de root. Ideal é usar um aparelho dedicado a ser servidor.
 
+**Só Android.** iPhone e iPad (iOS) ainda não funcionam: o servidor roda dentro do Termux, que só existe no Android.
+
 ---
 
-## Caminho 1 — pelo PC (Windows)
+## Caminho 1 — app para Windows
+
+<img src="img/app-celular.jpg" alt="App reconhecendo o celular" width="760">
+
+1. Baixe o **`ServidorCelular-Setup-2.1.0.exe`** em [Releases](https://github.com/guxta-lima/servidor-celular/releases/latest)
+   e abra. Não precisa de administrador. Se o Windows mostrar "O Windows protegeu o computador", clique em
+   **Mais informações → Executar assim mesmo** (o instalador não é assinado digitalmente).
+2. Abra o app. Ele confere o PC e instala sozinho o que faltar (menu **Dependências**).
+3. No celular, ligue a **Depuração USB** (o app mostra o passo a passo) e plugue o cabo. Toque em **Permitir**.
+4. A tela **Celular** mostra o aparelho: espaço, memória, bateria e se já tem servidor.
+   - **Armazenamento quase cheio** (menos de 2 GB livres ou mais de 85% usado): o app recomenda **formatar** o celular
+     e explica como. Ele nunca formata sozinho.
+   - **iPhone** plugado: o app avisa que ainda não é suportado.
+   - **Samsung** que não aparece: falta o driver USB da Samsung (botão para baixar).
+5. **Instalar servidor** → escolha a limpeza (com a lista para conferir) → **Começar instalação**. Cada etapa aparece
+   com progresso; pode usar outras telas enquanto isso.
+6. No fim aparecem o endereço do painel, a **senha inicial** e a senha da tela remota. Ficam guardados também em
+   `%LOCALAPPDATA%\ServidorCelular\credenciais-MODELO.txt`. O servidor entra na sua lista (tela **Início**).
+7. **Abrir o painel** (dentro do próprio app), troque a senha e vá em **Acesso**.
+
+Depois de instalado, o app continua útil: abre o painel de cada servidor, **espelha a tela** do celular (scrcpy, pelo
+cabo ou Wi-Fi), abre o SSH, reinicia o celular, restaura os apps removidos e fica na bandeja avisando quando um
+servidor cai e volta. Detalhes em [APP-WINDOWS.md](APP-WINDOWS.md).
+
+**Gerar o instalador a partir do código:** `powershell -ExecutionPolicy Bypass -File windows\empacotar.ps1`
+(precisa do .NET SDK 10, git e Inno Setup 6). Sai em `windows\saida\`.
+
+---
+
+## Caminho 2 — script no PC (Windows)
 
 1. No celular, faça o seguinte:
    - Configurações → **Sobre o telefone** → Informações do software → toque 7 vezes em **Número de compilação**;
@@ -51,7 +85,7 @@ de root. Ideal é usar um aparelho dedicado a ser servidor.
 
 ---
 
-## Caminho 2 — só pelo celular
+## Caminho 3 — só pelo celular
 
 1. Instale o **Termux** e o **Termux:Boot**, os dois do mesmo lugar: GitHub ou F-Droid. **Não use o Termux da Play
    Store**, que está abandonado.

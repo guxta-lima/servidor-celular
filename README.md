@@ -11,7 +11,9 @@ sozinho** e não precisa de root.
 [![versão](https://img.shields.io/badge/versão-2.0-a371f7)](docs/HISTORICO.md)
 [![testes](https://img.shields.io/badge/testes-passando-3fb950)](testes/testar-servidor.sh)
 [![instalação](https://img.shields.io/badge/instalação-10%20etapas-d29922)](#-instalação-em-10-etapas)
+[![app Windows](https://img.shields.io/badge/app-Windows%2010%2F11-0078d4?logo=windows&logoColor=white)](#-app-para-windows)
 
+**[⬇ Baixar o app para Windows](https://github.com/guxta-lima/servidor-celular/releases/latest)** ·
 **[▶ Ver a demonstração do painel](https://guxta-lima.github.io/servidor-celular/demo/)** ·
 **[🎞 Slides](https://guxta-lima.github.io/servidor-celular/slides/)** ·
 **[📖 Como instalar](docs/INSTALAR.md)**
@@ -37,6 +39,7 @@ sozinho** e não precisa de root.
 | 🔔 **Se cuida sozinho** | vigia a cada minuto: religa o que cai e avisa no sininho |
 | 🛡️ **Seguro** | firewall da rede local, bloqueio de força bruta, HTTPS, túnel com chave restrita, nenhum segredo no Git |
 | 🔋 **Feito para celular** | modo bateria, tela preta ligada, reinício remoto, consumo de ~1 GB/mês parado |
+| 🖥️ **App para Windows** | instala tudo pelo cabo, reconhece o celular, espelha a tela e avisa quando algo cai |
 | 📲 **App Android** | o mesmo painel em tela cheia, com notificação quando o servidor cai |
 
 <table>
@@ -54,22 +57,45 @@ sozinho** e não precisa de root.
 
 ## ⚡ Instalação em 10 etapas
 
-> Caminho pelo PC (Windows), o mais fácil. Há também o caminho [só pelo celular](docs/INSTALAR.md#caminho-2--só-pelo-celular).
+> Pelo app para Windows, o caminho mais fácil. Também dá pelo [script no PC](docs/INSTALAR.md#caminho-2--script-no-pc-windows)
+> ou [só pelo celular](docs/INSTALAR.md#caminho-3--só-pelo-celular). **Só Android** — iPhone (iOS) ainda não funciona.
 
 | # | O que fazer | Tempo |
 |:-:|---|:-:|
 | 1 | Separe um **Android 7+**, ligue no carregador e no Wi-Fi | 1 min |
 | 2 | Ligue a **Depuração USB**: Sobre o telefone → toque 7× em *Número de compilação* → Opções do desenvolvedor | 1 min |
-| 3 | Baixe este projeto no PC (**Code → Download ZIP**) e descompacte | 1 min |
-| 4 | Conecte o cabo e abra **`instalador\INSTALAR.bat`** — toque em **Permitir** no celular | 1 min |
-| 5 | Escolha a **limpeza** (`seguro` é o recomendado) e confirme a lista | 2 min |
-| 6 | **Espere** — ele instala Termux, tela remota e todo o servidor sozinho | 20–40 min |
+| 3 | Baixe e instale o **[app para Windows](https://github.com/guxta-lima/servidor-celular/releases/latest)** (`ServidorCelular-Setup.exe`) | 2 min |
+| 4 | Plugue o celular no cabo e toque em **Permitir** — o app reconhece e mostra espaço, memória e bateria | 1 min |
+| 5 | **Instalar servidor** → escolha a **limpeza** (*segura* é a recomendada) e confira a lista | 2 min |
+| 6 | **Espere** — o assistente instala Termux, tela remota e todo o servidor, mostrando cada etapa | 20–40 min |
 | 7 | Abra o painel no endereço mostrado e **troque a senha** | 1 min |
 | 8 | Menu **Acesso** → escolha *só rede local*, *Cloudflare Tunnel* ou *VPS* e siga o assistente | 5–30 min |
 | 9 | **Acoplar** → crie seu primeiro site → em *compartilhar*, crie o **endereço público** | 2 min |
 | 10 | (opcional) No celular do dia a dia, instale o app: `seu-endereço/app.apk` | 1 min |
 
 Pronto: mande `https://seudominio/seu-site` para quem quiser. 🎉
+
+---
+
+## 🖥️ App para Windows
+
+Um programa só faz tudo pelo cabo: confere o PC e instala o que falta, **reconhece o celular ao plugar**, avisa se o
+armazenamento está cheio (e recomenda formatar), avisa que **iPhone ainda não é suportado**, instala o servidor com um
+assistente, abre o painel numa janela, **espelha a tela** do celular e fica perto do relógio avisando quando um servidor
+cai. Interface moderna no estilo do Windows 11, tema escuro.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/app-celular.jpg" alt="Celular reconhecido"><br><sub><b>Celular</b> — plugou, reconheceu: espaço, memória, bateria e se já tem servidor</sub></td>
+<td width="50%"><img src="docs/img/app-instalar.jpg" alt="Assistente de instalação"><br><sub><b>Instalar</b> — limpeza com a lista para conferir, ajustes e progresso de cada etapa</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/app-inicio.jpg" alt="Início"><br><sub><b>Início</b> — seus servidores com status ao vivo e atalhos</sub></td>
+<td width="50%"><img src="docs/img/app-dependencias.jpg" alt="Dependências"><br><sub><b>Dependências</b> — o que o PC precisa; já vem tudo no instalador</sub></td>
+</tr>
+</table>
+
+Detalhes em [docs/APP-WINDOWS.md](docs/APP-WINDOWS.md). Código em [`windows/`](windows/) (C# / .NET 10 / WPF).
 
 ---
 
@@ -104,19 +130,21 @@ Wi-Fi ou no 4G. Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
 | | |
 |---|---|
-| [INSTALAR.md](docs/INSTALAR.md) | instalar pelo PC (automático) ou só pelo celular |
+| [INSTALAR.md](docs/INSTALAR.md) | instalar pelo app do Windows, pelo script ou só pelo celular |
+| [APP-WINDOWS.md](docs/APP-WINDOWS.md) | o app para Windows: telas, reconhecimento do celular, instalador |
 | [ACESSO.md](docs/ACESSO.md) | só rede local, Cloudflare Tunnel ou VPS — e domínio/DNS explicados do zero |
 | [PAINEL.md](docs/PAINEL.md) | cada tela, papéis de usuário e a API |
 | [SEGURANCA.md](docs/SEGURANCA.md) | o que protege o servidor e a auditoria feita |
 | [VPS.md](docs/VPS.md) | túnel, Caddy, rota reserva e armadilhas |
 | [PROBLEMAS.md](docs/PROBLEMAS.md) | erros conhecidos e soluções |
-| [HISTORICO.md](docs/HISTORICO.md) | o diário do projeto, com **acertos, erros e 28 lições** |
+| [HISTORICO.md](docs/HISTORICO.md) | o diário do projeto, com **acertos, erros e 30 lições** |
 | [Slides](https://guxta-lima.github.io/servidor-celular/slides/) | a apresentação do passo a passo |
 
 ## 🗂️ Estrutura
 
 ```
-instalador/     INSTALAR.bat (Windows) + listas de limpeza por marca
+windows/        app para Windows (C#/WPF) e o gerador do instalador (empacotar.ps1)
+instalador/     INSTALAR.bat (script antigo) + listas de limpeza por marca
 celular/        instalar.sh, scripts do servidor (servidor, acesso, tunel-vps, tunel-cf, vigia…), boot e configs
 painel/         painel web: api/ (PHP), public/ (HTML/JS/CSS), bin/ (ferramentas)
 app-android/    app do painel (Java puro, compila sem Gradle)

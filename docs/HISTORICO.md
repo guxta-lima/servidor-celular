@@ -867,6 +867,30 @@ O usuário também pediu, às 01:06, que o painel publique "qualquer tipo de sit
   - o app novo instalado num aparelho.
 - **Testes:** 60/60.
 
+## Fase — login mestre fácil e app para Windows (29/11)
+
+**Pedido:** configurar o login mestre digitando login e senha; depois, um app de Windows completo (C#) com instalador
+que traga as dependências, reconheça o celular no cabo, recomende formatar se estiver cheio e deixe claro que é só
+Android.
+
+**O que foi feito**
+- Login mestre no topo da aba **Usuários**: salva e cadastra em todos os sistemas, com ✔ ou o motivo por sistema.
+  Trocar o login renomeia o usuário antigo; um banco com erro não derruba os outros.
+- App `windows/ServidorCelular` (.NET 10, WPF + WPF-UI, tema escuro com Mica): Início, Celular, Instalar servidor,
+  Painel (WebView2), Tela do celular (scrcpy), Ferramentas, Dependências, Sobre; ícone na bandeja com avisos.
+- Reconhecimento: eventos USB do Windows (WMI) + `adb devices`. Distingue nada plugado, depuração desligada (ou
+  driver faltando), aguardando "Permitir", iPhone (VID 05AC) e pronto. Lê espaço, RAM, bateria, apps, Wi-Fi e se o
+  painel escuta na 8090 (`/proc/net/tcp`).
+- O instalador do PowerShell foi portado para C# (mesmas 6 etapas, sem perguntas no meio).
+- `Setup.exe` (Inno Setup, sem administrador, 78 MB) com ADB, scrcpy, os arquivos do servidor e o WebView2.
+
+**Erros e acertos**
+- *Erro:* a tela de instalação se redesenhava a cada leitura do celular e reaproveitava as mesmas caixas de seleção;
+  o WPF recusa (o controle já tem "pai") e o erro sumia num `catch` vazio do monitor. *Acerto:* redesenhar só
+  quando o celular muda e registrar os erros do monitor.
+- *Erro:* textos pretos em fundo escuro: `Page` não herda a cor do tema. *Acerto:* `Foreground` no topo de cada página.
+- *Acerto:* testar o Setup como usuário (instalação silenciosa, abrir o app instalado, conferir "veio com o app").
+
 ## Lições aprendidas
 
 1. **`pkill -f` e `stop` no mesmo comando derrubam a própria sessão SSH.** O padrão casa com a linha de comando do shell remoto que está rodando o próprio comando. Isso aconteceu com o `cloudflared`, o `tunel-vps stop` e o `mariadbd`. Coloque o comando num arquivo de script, ou use `pkill -f "bin/mariadb[d]"`.
@@ -914,3 +938,5 @@ O usuário também pediu, às 01:06, que o painel publique "qualquer tipo de sit
 26. **Meça por etapa antes de otimizar.** O celular respondia em 2 ms; o lag era distância, cache e o próprio painel.
 27. **Android 7 + Brasil = fuso errado** (tabela velha com horário de verão). Use `TZ=America/Sao_Paulo` nos serviços do Termux e data/hora automática.
 28. **Dois "religadores" (vigia + comando manual) podem duplicar um serviço.** Scripts de laço devem recusar uma segunda cópia pela lista de processos, não só pelo arquivo de PID.
+29. **`catch {}` em laço de fundo esconde erro de tela.** Registre sempre em arquivo, mesmo que não mostre para a pessoa.
+30. **Script com perguntas não vira interface.** Para um app, porte a lógica e receba as escolhas prontas antes de começar.
