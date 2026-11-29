@@ -66,12 +66,26 @@ public static class InventarioApps
         ("br.savix.a5painel", "app do servidor"),
     ];
 
+    /// <summary>
+    /// Peças internas do Android que não aparecem como app: drivers, sobreposições de tema, módulos do sistema,
+    /// rede móvel e chamadas. Tirar alguma pode deixar o celular preso na inicialização (aí só formatando).
+    /// </summary>
+    static readonly Regex Internos = new(
+        @"overlay|auto_generated_rro|\.rro\b|gpudriver|^com\.google\.mainline\.|modulemetadata|" +
+        @"^com\.(google\.)?android\.(bluetooth|nfc|ons|ims|mms\.service|cellbroadcast|emergency|tethering|connectivity|captiveportal|" +
+        @"resolv|wifi|uwb|ondevicepersonalization|adservices|sdkext|media\.module|mediaprovider|permission|os\.statsd|neuralnetworks|" +
+        @"appsearch|virtualization|rkpd|healthconnect|devicelock|configinfrastructure|scheduling|federatedcompute|networkstack|ext\.)|" +
+        @"^com\.sec\.(imsservice|ims|epdg)|^com\.samsung\.(ims|android\.ims|android\.knox\.containercore|android\.telephony)|" +
+        @"^com\.(qti|qualcomm)\..*(ril|telephony|ims|uim|qms|qcril)|^vendor\.|^android\.",
+        RegexOptions.IgnoreCase);
+
     static string? MotivoProtegido(string p, string? inicio, string? teclado)
     {
         if (p == inicio) return "tela inicial (launcher) em uso";
         if (p == teclado) return "teclado em uso";
         foreach (var (pac, motivo) in Protegidos)
             if (pac.EndsWith('.') ? p.StartsWith(pac) || p == pac.TrimEnd('.') : p == pac) return motivo;
+        if (Internos.IsMatch(p)) return "peça interna do Android (driver, tema, módulo, rede ou chamadas)";
         return null;
     }
 
@@ -97,6 +111,23 @@ public static class InventarioApps
         ["com.sec.android.app.myfiles"] = "Meus Arquivos", ["com.sec.android.app.clockpackage"] = "Relógio", ["com.samsung.android.calendar"] = "Calendário",
         ["com.sec.android.app.popupcalculator"] = "Calculadora", ["com.samsung.android.app.notes"] = "Samsung Notes",
         ["com.sec.android.app.samsungapps"] = "Galaxy Store", ["com.samsung.android.bixby.agent"] = "Bixby",
+        // protegidos, para não aparecerem como "Gms", "Vending"…
+        ["android"] = "Sistema Android", ["com.android.systemui"] = "Interface do sistema", ["com.android.settings"] = "Configurações",
+        ["com.android.providers.settings"] = "Armazenamento das configurações", ["com.android.phone"] = "Serviço de telefone",
+        ["com.android.server.telecom"] = "Chamadas", ["com.android.shell"] = "Shell (usado pelo cabo)", ["com.android.vending"] = "Play Store",
+        ["com.google.android.gms"] = "Serviços do Google Play", ["com.google.android.gsf"] = "Google Services Framework",
+        ["com.google.android.webview"] = "Android System WebView", ["com.android.webview"] = "Android System WebView",
+        ["com.sec.android.app.launcher"] = "Tela inicial (One UI)", ["com.samsung.android.honeyboard"] = "Teclado Samsung",
+        ["com.sec.android.inputmethod"] = "Teclado Samsung", ["com.samsung.android.spayfw"] = "Samsung Pay (base)",
+        ["com.android.providers.media"] = "Armazenamento de mídia", ["com.android.providers.downloads"] = "Gerenciador de downloads",
+        ["com.android.providers.contacts"] = "Armazenamento de contatos", ["com.android.providers.telephony"] = "Armazenamento de SMS e rede",
+        ["com.android.externalstorage"] = "Armazenamento externo", ["com.google.android.packageinstaller"] = "Instalador de apps",
+        ["com.android.packageinstaller"] = "Instalador de apps", ["com.google.android.permissioncontroller"] = "Controle de permissões",
+        ["com.android.permissioncontroller"] = "Controle de permissões", ["com.termux"] = "Termux", ["com.termux.boot"] = "Termux:Boot",
+        ["com.termux.api"] = "Termux:API", ["net.christianbeier.droidvnc_ng"] = "droidVNC-NG (tela remota)", ["io.heckel.ntfy"] = "ntfy",
+        ["br.servidorcelular.painel"] = "Painel do servidor", ["br.savix.a5painel"] = "Painel do servidor (antigo)",
+        ["com.discord"] = "Discord", ["com.disney.disneyplus"] = "Disney+", ["com.sec.android.easyMover"] = "Smart Switch",
+        ["com.google.android.apps.bard"] = "Gemini", ["br.com.timbrasil.meutim"] = "Meu TIM", ["com.valvesoftware.android.steam.community"] = "Steam",
     };
 
     /// <summary>Apps que quase só existem num celular pessoal: se aparecem, a tela avisa antes de qualquer limpeza.</summary>
@@ -110,6 +141,7 @@ public static class InventarioApps
     static string NomeDe(string pacote, string? descricao)
     {
         if (Nomes.TryGetValue(pacote, out var n)) return n;
+        if (pacote.StartsWith("org.chromium.webapk.")) return "Site salvo como app (Chrome)";
         if (!string.IsNullOrEmpty(descricao)) return descricao;
         // "com.samsung.android.app.spage" → "spage"; ignora pedaços genéricos
         var partes = pacote.Split('.').Where(x => x is not ("com" or "android" or "app" or "apps" or "google" or "samsung" or "sec" or "br" or "org" or "net")).ToList();

@@ -40,6 +40,10 @@ que qualquer pessoa consiga: baixar um `Setup.exe`, clicar em avançar, plugar o
 - *Recomendado* e *só para servidor* vêm das listas `instalador/limpeza/*.txt` (genérica e por marca).
 - *Protegidos* não dá para marcar: tela inicial e teclado em uso, Configurações, SystemUI, telefone, provedores do
   sistema, Play Store, serviços do Google, WebView, Termux, tela remota, ntfy e o app do servidor.
+- Também ficam protegidas as **peças internas do Android** (drivers de vídeo, sobreposições de tema, módulos do
+  sistema, rede móvel e chamadas): tirar alguma pode prender o celular na inicialização, e aí só formatando.
+- **Marcar tudo que dá para tirar** marca recomendados + só para servidor + instalados por você. Os "outros do sistema"
+  ficam de fora; dá para marcar pelo botão do grupo, que pede uma confirmação a mais.
 - App do sistema sai com `pm uninstall -k --user 0`: fica guardado no aparelho e volta pela seção **Apps removidos
   antes** (`cmd package install-existing`). App **instalado por você** sai de verdade; a tela avisa em vermelho e pede
   "Entendi, pode remover".

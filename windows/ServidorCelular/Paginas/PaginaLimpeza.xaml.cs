@@ -224,7 +224,14 @@ public partial class PaginaLimpeza : Page
                 var todosMarcados = grupo.All(a => _marcados.Contains(a.Pacote));
                 var g = grupo.Key;
                 acoes.Children.Add(B.Botao(todosMarcados ? "Desmarcar o grupo" : "Marcar o grupo", todosMarcados ? SymbolRegular.SelectAllOff24 : SymbolRegular.SelectAllOn24,
-                    () => Marcar(a => a.Grupo == g && Visivel(a), !todosMarcados)));
+                    async () =>
+                    {
+                        if (!todosMarcados && g == GrupoApp.Sistema && !await Ui.Confirmar("Marcar todos os outros do sistema?",
+                            "Nenhum deles tem recomendação. Muitos são serviços que outros apps usam por baixo (contas, backup, conexão com o PC, sensores). " +
+                            "Tirar todos de uma vez pode deixar funções sem funcionar. Eles voltam depois, mas prefira marcar só os que você conhece.",
+                            "Marcar mesmo assim", true)) return;
+                        Marcar(a => a.Grupo == g && Visivel(a), !todosMarcados);
+                    }));
                 DockPanel.SetDock(acoes, Dock.Right); cab.Children.Add(acoes);
             }
             cab.Children.Add(B.Pilha(B.T($"{titulo} ({grupo.Count()})", "Secao"), B.T(texto, "Rotulo")));
@@ -278,12 +285,15 @@ public partial class PaginaLimpeza : Page
     async Task MarcarTudo()
     {
         if (_inv == null) return;
-        var podem = _inv.Apps.Where(a => a.PodeRemover).ToList();
-        int seus = podem.Count(a => a.Grupo == GrupoApp.Usuario), sis = podem.Count(a => a.Grupo == GrupoApp.Sistema);
+        // "tudo" = recomendados + só para servidor + os seus. "Outros do sistema" fica de fora: marca-se pelo grupo, com aviso próprio.
+        static bool Entra(AppInfo a) => a.Grupo is GrupoApp.Recomendado or GrupoApp.Dedicado or GrupoApp.Usuario;
+        var podem = _inv.Apps.Where(a => a.PodeRemover && Entra(a)).ToList();
+        int seus = podem.Count(a => a.Grupo == GrupoApp.Usuario), sis = _inv.Apps.Count(a => a.Grupo == GrupoApp.Sistema);
         if (!await Ui.Confirmar("Marcar tudo que dá para tirar?",
-            $"Marca {N(podem.Count, "app", "apps")}: todos menos os protegidos. Isso inclui {N(seus, "instalado por você", "instalados por você")} (saem de verdade) e {N(sis, "do sistema", "do sistema")} sem recomendação. " +
+            $"Marca {N(podem.Count, "app", "apps")}: os recomendados, os de servidor dedicado e {N(seus, "instalado por você", "instalados por você")} (estes saem de verdade). " +
+            $"Os {sis} de \"outros do sistema\" ficam de fora por segurança; se quiser, marque pelo grupo deles. " +
             "Serve para um celular que vai ser só servidor. Você ainda revisa antes de remover.", "Marcar tudo")) return;
-        Marcar(_ => true, true);
+        Marcar(Entra, true);
     }
 
     void Atualizar()
