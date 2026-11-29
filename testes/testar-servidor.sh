@@ -160,7 +160,7 @@ if [ $COMPLETO = 1 ]; then
 
   echo "== 15. Manutenção: backup, atualizar, avisos e duas etapas"
   totp() { python -c "import hmac,hashlib,struct,time,base64,sys; k=base64.b32decode(sys.argv[1]); h=hmac.new(k,struct.pack('>Q',int(time.time())//30),hashlib.sha1).digest(); o=h[19]&15; print('%06d'%((struct.unpack('>I',h[o:o+4])[0]&0x7fffffff)%1000000))" "$1"; }
-  t "TOTP do servidor bate com o padrão (RFC 6238)" "ssh -o BatchMode=yes $CEL 'cd ~/painel/api && php -r \"const HOME_DIR=\\\"/tmp\\\"; const DATA=\\\"/tmp\\\"; function ler_json(\\\$f,\\\$p=[]){return \\\$p;} require \\\"manutencao.php\\\"; echo totp_codigo(base32_codificar(\\\"12345678901234567890\\\"), 1);\"' | grep -qx 287082"
+  t "TOTP do servidor bate com o padrão (RFC 6238)" "ssh -o BatchMode=yes $CEL 'cd ~/painel/api && php -r \"const HOME_DIR=\\\"/tmp\\\"; const DATA=\\\"/tmp\\\"; function ler_json(\\\$f,\\\$p=[]){return \\\$p;} function cfg(\\\$a,\\\$b=\\\"\\\"){return \\\$b;} require \\\"manutencao.php\\\"; echo totp_codigo(base32_codificar(\\\"12345678901234567890\\\"), 1);\"' | grep -qx 287082"
   t "backups: lista e agenda" "api $L/api?a=backup_info | grep -q '\"config\"'"
   N0=$(api $L/api?a=backup_info | grep -o '"nome":"backup-[^"]*"' | wc -l)
   t "fazer backup agora" "api -H 'Content-Type: application/json' -d '{}' $L/api?a=backup_agora | grep -q começou"

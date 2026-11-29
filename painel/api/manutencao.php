@@ -6,7 +6,9 @@ declare(strict_types=1);
 const BACKUP_DIR = HOME_DIR . '/backups';
 const BACKUP_CFG = DATA . '/backup.json';
 const AVISOS_CFG = DATA . '/avisos.json';
-const REPO_GITHUB = 'guxta-lima/servidor-celular';
+// De onde vêm as versões do servidor ("dono/repositório" no GitHub). Quem usar uma cópia do projeto (fork) troca no
+// config.env (REPO_GITHUB=...). Padrão: o projeto original.
+define('REPO_GITHUB', preg_match('~^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$~', cfg('REPO_GITHUB', '')) ? cfg('REPO_GITHUB') : 'guxta-lima/servidor-celular');
 // Versão deste código. Sobe junto com cada versão publicada (tag vX.Y.Z no GitHub).
 const VERSAO_SERVIDOR = '2.3.0';
 
@@ -205,7 +207,7 @@ function rota_manutencao(string $acao, array $entrada, string $EU, string $PAPEL
         if (!preg_match('/^v?\d+\.\d+(\.\d+)?$/', $tag)) erro('Versão inválida.');
         if (!versao_maior($tag, 'v' . VERSAO_SERVIDOR)) erro("A $tag não é mais nova que a instalada (v" . VERSAO_SERVIDOR . ').');
         @unlink(DATA . '/atualizacao.json');
-        rodar_solto('atualizar-servidor ' . escapeshellarg($tag));
+        rodar_solto('REPO_GITHUB=' . escapeshellarg(REPO_GITHUB) . ' atualizar-servidor ' . escapeshellarg($tag));
         registrar_acesso($EU, true, "atualizou o servidor para $tag");
         resposta(['ok' => true, 'msg' => "Atualizando para $tag…"]);
     }

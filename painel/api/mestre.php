@@ -111,7 +111,7 @@ function aplicar_mestre_(string $n, ?string $antigo): array {
             elseif ($nome === $u['papel'] && $papelValor !== null) $v = $papelValor;
             elseif ($nome === $u['ativo']) { $cols[] = idt($nome); $vals[] = '1'; continue; } // BIT/TINYINT: número, sem aspas
             elseif (preg_match('/^(nome|name|first_?name|primeiro_nome)$/i', $nome)) $v = 'Mestre';
-            elseif (preg_match('/^(sobrenome|last_?name|ultimo_nome)$/i', $nome)) $v = 'A5';
+            elseif (preg_match('/^(sobrenome|last_?name|ultimo_nome)$/i', $nome)) $v = 'Servidor';
             elseif (isset($unicas[$nome])) $v = valor_parecido($modelo[$nome] ?? null, (int)$c['l']);
             elseif (preg_match('/(criado|created|cadastro|data_)/i', $nome) && in_array($c['d'], ['datetime', 'timestamp', 'date'], true)) $v = date('Y-m-d H:i:s');
             elseif ($modelo && array_key_exists($nome, $modelo)) $v = $modelo[$nome];

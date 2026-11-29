@@ -108,7 +108,7 @@ ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp &
 docker network create edge
 # 1) hub de túneis: UM container para todos os seus celulares
 mkdir -p /srv/tunel-hub && cd /srv/tunel-hub
-B=https://raw.githubusercontent.com/guxta-lima/servidor-celular/main/vps/tunel-hub
+B=https://raw.githubusercontent.com/${a.vps.repo || 'guxta-lima/servidor-celular'}/main/vps/tunel-hub
 curl -fsSLO $B/compose.yml && curl -fsSLO $B/tunel-hub && chmod +x tunel-hub && ln -sf $PWD/tunel-hub /usr/local/bin/tunel-hub
 printf 'WS_CAMINHO=${cam}\\nCADDYFILE=/srv/proxy/Caddyfile\\nCADDY_CONTAINER=caddy\\n' > hub.env
 docker compose up -d && sleep 20     # o container termina de instalar o módulo de túnel

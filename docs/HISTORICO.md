@@ -958,6 +958,18 @@ plugado vira o escolhido. Novo atalho `ServidorCelular.exe --pagina celular`.
 - O assistente **Acesso → VPS própria** passou a ensinar o hub (e tem o campo "faixa no hub").
 - Testes: dois novos ("celular conectado na faixa dele", "NÃO publica porta fora da faixa").
 
+## Fase — a ferramenta pública usa a configuração de quem instala (29/11)
+
+**Lembrete do dono:** "configuramos para a minha VPS da empresa, mas no GitHub a ferramenta tem que enviar as coisas
+pelas configurações que o usuário colocar".
+
+- Busca no código atual, no histórico do Git e no pacote do Setup por domínio, IP, caminho secreto, tópico, e-mail e
+  nomes da VPS da empresa: **nada** no código; no histórico, só o IP interno da rede de casa como padrão de um script de
+  teste do primeiro dia (removido no commit seguinte; não dá acesso de fora — não vale reescrever o histórico público).
+- Corrigido: o login mestre gravava o sobrenome "A5" (nome do aparelho do dono) — agora "Servidor".
+- De onde vêm as atualizações virou configuração (`REPO_GITHUB`), para quem usar uma cópia própria do projeto.
+- O assistente Acesso, o hub, o ntfy e as senhas já saíam da configuração de quem instala.
+
 ## Lições aprendidas
 
 1. **`pkill -f` e `stop` no mesmo comando derrubam a própria sessão SSH.** O padrão casa com a linha de comando do shell remoto que está rodando o próprio comando. Isso aconteceu com o `cloudflared`, o `tunel-vps stop` e o `mariadbd`. Coloque o comando num arquivo de script, ou use `pkill -f "bin/mariadb[d]"`.
@@ -1006,5 +1018,6 @@ plugado vira o escolhido. Novo atalho `ServidorCelular.exe --pagina celular`.
 27. **Android 7 + Brasil = fuso errado** (tabela velha com horário de verão). Use `TZ=America/Sao_Paulo` nos serviços do Termux e data/hora automática.
 28. **Dois "religadores" (vigia + comando manual) podem duplicar um serviço.** Scripts de laço devem recusar uma segunda cópia pela lista de processos, não só pelo arquivo de PID.
 29. **`catch {}` em laço de fundo esconde erro de tela.** Registre sempre em arquivo, mesmo que não mostre para a pessoa.
+32. **Ferramenta pública não pode carregar a sua instalação.** Teste com `git grep` (e no histórico) por domínio, IP, caminhos secretos e nomes seus antes de publicar.
 31. **"Funciona com o meu aparelho" não é teste de "funciona com aparelhos".** Teste com dois plugados ao mesmo tempo.
 30. **Script com perguntas não vira interface.** Para um app, porte a lógica e receba as escolhas prontas antes de começar.

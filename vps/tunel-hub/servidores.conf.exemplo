@@ -3,4 +3,4 @@
 # base = início da faixa de portas do celular no hub (10000, 11000, 12000…; o "tunel-hub adicionar" escolhe sozinho).
 #   painel  8090 → base+90      sites 8081..8190 → base+81..base+190      SSH 8022 → base+22 (só por dentro da VPS)
 # Não edite à mão sem rodar "tunel-hub aplicar" depois.
-a5   10000   celular.seudominio.com.br   ssh-ed25519 AAAA...COLE-A-CHAVE-DO-CELULAR... a5-tunel
+meu-celular   10000   celular.seudominio.com.br   ssh-ed25519 AAAA...COLE-A-CHAVE-DO-CELULAR... meu-celular

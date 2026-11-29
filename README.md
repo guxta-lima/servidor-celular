@@ -172,6 +172,11 @@ docs/           guias, histórico, slides e a demonstração (GitHub Pages)
 
 ## 🔒 Sem segredos no repositório
 
+**O projeto não aponta para o servidor de ninguém.** Domínio, VPS, chaves do túnel, caminho da rota reserva, tópico do
+ntfy e senhas vêm da configuração de quem instala (assistente **Acesso**, `hub.env`, `servidores.conf`) ou são gerados
+na instalação. Só as **atualizações** vêm do GitHub do projeto — quem usa uma cópia própria troca em `REPO_GITHUB`
+(`~/painel/config.env`).
+
 Senhas, domínio, chaves e tokens vivem só em arquivos locais ignorados pelo Git: `~/painel/config.env`,
 `~/.config/servidor-celular.env`, `~/db.env` e `testes/.env`. Os modelos comentados estão no repositório. O instalador
 gera as senhas e as entrega só para você.

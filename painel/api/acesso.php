@@ -53,7 +53,7 @@ function rota_acesso(string $acao, array $entrada, string $EU, string $PAPEL): n
         resposta(['ok' => true, 'modo' => acesso_modo(), 'estado' => acesso_estado(), 'dominio' => DOMINIO === 'localhost' ? '' : DOMINIO,
             'local' => ['ip' => $rede['ip'], 'porta' => PAINEL_PORTA],
             'vps' => ['host' => $e['VPS_HOST'] ?? '', 'porta' => $e['VPS_PORTA'] ?? '2222', 'usuario' => $e['TUNEL_USUARIO'] ?? 'tunel', 'base' => $e['TUNEL_BASE'] ?? '',
-                      'caminho_ws' => $caminho, 'chave_publica' => $pub],
+                      'caminho_ws' => $caminho, 'chave_publica' => $pub, 'repo' => REPO_GITHUB],
             'cf' => ['tem_token' => !empty($e['CF_TOKEN']), 'versao' => trim((string)rodar('cloudflared --version 2>/dev/null | head -1', 10)[1])],
         ]);
     }
