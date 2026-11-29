@@ -140,6 +140,8 @@ async function abaCompartilhar() {
   }
 }
 document.addEventListener("click", async (e) => {
+  const ab = e.target.closest("[data-abrir-aba]");
+  if (ab) mostrarAba(ab.dataset.abrirAba);
   const cp = e.target.closest("[data-ccopy]"), en = e.target.closest("[data-cenviar]"), rv = e.target.closest("[data-crevogar]"), pr = e.target.closest("[data-pubrem]");
   if (pr && confirm("Fechar este endere\xE7o p\xFAblico? Quem tiver o link n\xE3o abre mais o site.")) {
     try {

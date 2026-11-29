@@ -64,14 +64,16 @@ function mostrarAba(aba) {
   $$('#abas-site button').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
   const c = $('#aba-corpo'), s = sAtual;
   if (aba === 'visao') {
-    const externo = `${urlExterna()}/s/${s.nome}/`, local = `http://${st.status?.ip || location.hostname}:${s.porta}/`;
+    const privado = `${urlExterna()}/s/${s.nome}/`, local = `http://${st.status?.ip || location.hostname}:${s.porta}/`;
     c.innerHTML = `
       <div class="grid two-sm">
-        <a class="link-card" href="${urlSite(s.nome)}" target="_blank" rel="noopener"><b>abrir site ↗</b><small>pelo painel (casa e fora)</small></a>
+        <a class="link-card" href="${esc(s.publico || urlSite(s.nome))}" target="_blank" rel="noopener"><b>abrir site ↗</b><small>${s.publico ? 'endereço público' : 'pelo painel (com login)'}</small></a>
         <button class="link-card" data-ver="${s.nome}"><b>visualizar aqui</b><small>desktop · tablet · celular</small></button>
       </div>
       <ul class="kv">
-        <li><span>endereço externo</span><b class="mono sel">${esc(externo)}</b></li>
+        <li><span>para enviar às pessoas</span><b class="mono">${s.publico ? `<span class="sel">${esc(s.publico)}</span> <button class="btn btn-sm" data-ccopy="${esc(s.publico)}">copiar</button>`
+          : `<button class="btn btn-sm btn-primary" data-abrir-aba="compartilhar">criar endereço público</button>`}</b></li>
+        <li><span>pelo painel (só com login)</span><b class="mono sel">${esc(privado)}</b></li>
         <li><span>rede de casa</span><b class="mono sel">${esc(local)}</b></li>
         <li><span>tamanho</span><b>${fmtB(s.kb)} · ${s.arquivos} itens</b></li>
         ${s.criado ? `<li><span>criado</span><b>${tempo(s.criado)}</b></li>` : ''}

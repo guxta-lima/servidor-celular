@@ -89,6 +89,7 @@ async function carregarStatus() {
   const memUso = 100 * (1 - s.mem.livre / s.mem.total), discoUso = 100 * (1 - s.disco.livre / s.disco.total);
   empurra(st.hist.cpu, s.cpu); empurra(st.hist.mem, memUso); empurra(st.hist.temp, s.bateria.temp);
   $('#pill').classList.add('on'); $('#pill-txt').textContent = 'online · ' + fmtUp(s.uptime);
+  if (s.nome && $('#side-nome').textContent !== s.nome) { $('#side-nome').textContent = s.nome; document.title = `painel · ${s.nome}`; }
   $('#side-ip').textContent = s.rede ? `${s.rede.tipo}${s.rede.sinal ? ` (${s.rede.sinal}, ${s.rede.sinal_dbm} dBm)` : ''} · ${s.ip || 'sem IP'}` : s.ip;
   avisoTunel(s);
   if (st.view !== 'visao') return;

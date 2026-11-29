@@ -97,14 +97,15 @@ function mostrarAba(aba) {
   $$("#abas-site button").forEach((b) => b.classList.toggle("on", b.dataset.aba === aba));
   const c = $("#aba-corpo"), s = sAtual;
   if (aba === "visao") {
-    const externo = `${urlExterna()}/s/${s.nome}/`, local = `http://${((_a = st.status) == null ? void 0 : _a.ip) || location.hostname}:${s.porta}/`;
+    const privado = `${urlExterna()}/s/${s.nome}/`, local = `http://${((_a = st.status) == null ? void 0 : _a.ip) || location.hostname}:${s.porta}/`;
     c.innerHTML = `
       <div class="grid two-sm">
-        <a class="link-card" href="${urlSite(s.nome)}" target="_blank" rel="noopener"><b>abrir site \u2197</b><small>pelo painel (casa e fora)</small></a>
+        <a class="link-card" href="${esc(s.publico || urlSite(s.nome))}" target="_blank" rel="noopener"><b>abrir site \u2197</b><small>${s.publico ? "endere\xE7o p\xFAblico" : "pelo painel (com login)"}</small></a>
         <button class="link-card" data-ver="${s.nome}"><b>visualizar aqui</b><small>desktop \xB7 tablet \xB7 celular</small></button>
       </div>
       <ul class="kv">
-        <li><span>endere\xE7o externo</span><b class="mono sel">${esc(externo)}</b></li>
+        <li><span>para enviar \xE0s pessoas</span><b class="mono">${s.publico ? `<span class="sel">${esc(s.publico)}</span> <button class="btn btn-sm" data-ccopy="${esc(s.publico)}">copiar</button>` : `<button class="btn btn-sm btn-primary" data-abrir-aba="compartilhar">criar endere\xE7o p\xFAblico</button>`}</b></li>
+        <li><span>pelo painel (s\xF3 com login)</span><b class="mono sel">${esc(privado)}</b></li>
         <li><span>rede de casa</span><b class="mono sel">${esc(local)}</b></li>
         <li><span>tamanho</span><b>${fmtB(s.kb)} \xB7 ${s.arquivos} itens</b></li>
         ${s.criado ? `<li><span>criado</span><b>${tempo(s.criado)}</b></li>` : ""}

@@ -139,6 +139,15 @@ function ip_local(string $ip): bool { return str_starts_with($ip, '192.168.') ||
 function nome_valido(string $n): bool { return (bool)preg_match('/^[a-z0-9][a-z0-9-]{1,29}$/', $n) && !in_array($n, RESERVADOS, true); }
 
 // ---------- links compartilhados (públicos, sem login e sem sessão) ----------
+// Quem abre um link privado /s/SITE/... sem estar logado no painel: se o site tem endereço público, vai direto para ele
+// (links antigos enviados por engano continuam funcionando); senão, vai para a tela de login do painel.
+if (($_GET['a'] ?? '') === 'sem_login') {
+    $uri = (string)($_SERVER['REQUEST_URI'] ?? '/');
+    if (preg_match('~^/s/([a-z0-9-]+)(/.*)?$~', $uri, $m)) {
+        foreach (publicos() as $slug => $p) if ($p['site'] === $m[1]) { header('Location: /' . $slug . ($m[2] ?? '/'), true, 302); exit; }
+    }
+    header('Location: /?voltar=' . rawurlencode($uri), true, 302); exit;
+}
 if (in_array($_GET['a'] ?? '', ['comp_check', 'comp_info', 'comp_entrar', 'comp_baixar'], true)) {
     if (ip_esta_bloqueado(ip_cliente())) erro('Acesso bloqueado para este endereço.', 403);
     rota_comp_publica($_GET['a'], $_SERVER['REQUEST_METHOD'] ?? 'GET');
@@ -376,7 +385,15 @@ server {
         sub_filter 'action="/' 'action="/s/\$painel_site/';
         sub_filter 'url(/' 'url(/s/\$painel_site/';
     }
-    location @login { return 302 /?voltar=\$request_uri; }
+    location @login {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $h/painel/api/index.php;
+        fastcgi_param QUERY_STRING a=sem_login;
+        fastcgi_param REQUEST_METHOD GET;
+        fastcgi_param CONTENT_LENGTH "";
+        fastcgi_pass_request_body off;
+        fastcgi_pass unix:$sock;
+    }
     location ~ /\. { deny all; }
 }
 
@@ -495,7 +512,7 @@ case 'status': {
         'bateria' => ['nivel' => (int)@file_get_contents($bat . 'capacity'), 'temp' => ((int)@file_get_contents($bat . 'temp')) / 10, 'estado' => trim((string)@file_get_contents($bat . 'status'))],
         'uptime' => (int)floatval(file_get_contents('/proc/uptime')),
         'ip' => $rede['ip'],
-        'rede' => $rede, 'tunel' => $tunel, 'acesso' => $acesso, 'energia' => energia_estado(), 'alertas' => alertas_nao_lidos($EU), 'dominio' => DOMINIO,
+        'rede' => $rede, 'tunel' => $tunel, 'acesso' => $acesso, 'energia' => energia_estado(), 'alertas' => alertas_nao_lidos($EU), 'dominio' => DOMINIO, 'nome' => NOME_APARELHO,
         'servicos' => [
             ['id' => 'nginx',   'nome' => 'Nginx',     'desc' => 'servidor web',        'on' => rodando('nginx: master')],
             ['id' => 'php',     'nome' => 'PHP-FPM',   'desc' => 'PHP ' . PHP_VERSION,  'on' => rodando('php-fpm: master')],
@@ -537,7 +554,8 @@ case 'sites': {
         $arqs = 0; foreach ((array)@scandir($s['root']) as $a) if ($a !== '.' && $a !== '..') $arqs++;
         $java = java_info($n);
         $tipo = $java ? 'java' : (is_file($s['root'] . '/index.php') ? 'php' : 'estatico');
-        $lista[] = ['nome' => $n, 'porta' => $s['porta'], 'online' => $java ? $java['pronto'] : porta_aberta($s['porta']), 'kb' => (int)$du, 'arquivos' => $arqs,
+        $pub = null; foreach (publicos() as $sl => $pp) if ($pp['site'] === $n) { $pub = URL_EXTERNA . "/$sl/"; break; }
+        $lista[] = ['nome' => $n, 'publico' => $pub, 'porta' => $s['porta'], 'online' => $java ? $java['pronto'] : porta_aberta($s['porta']), 'kb' => (int)$du, 'arquivos' => $arqs,
             'tipo' => $tipo, 'php' => $tipo === 'php', 'java' => $java, 'git' => $g ? ['hash' => $g[0], 'msg' => $g[1] ?? '', 'quando' => $g[2] ?? ''] : null,
             'desc' => $meta[$n]['desc'] ?? '', 'criado' => $meta[$n]['criado'] ?? null, 'cor' => $meta[$n]['cor'] ?? null,
             'repo' => isset($deps[$n]['url']) ? ['url' => $deps[$n]['url'], 'branch' => $deps[$n]['branch'], 'auto' => !empty($deps[$n]['webhook']), 'ultimo' => $deps[$n]['ultimo'] ?? null] : null];
