@@ -122,6 +122,7 @@
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding BackupTexto}" Style="{StaticResource LinhaBackup}" ToolTip="{Binding BackupTexto}" />
                     <TextBlock Text="{Binding BackupErro}" Style="{StaticResource ErroBackup}" />
+                    <TextBlock Text="{Binding AvisosTexto}" Style="{StaticResource LinhaBackup}" ToolTip="{Binding TopicoNtfy, StringFormat='tópico do ntfy: {0}'}" />
                     <TextBlock Text="copiando o backup…" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
                       <TextBlock.Style>
                         <Style TargetType="TextBlock">

@@ -21,6 +21,8 @@ public class ResultadoInstalacao
 {
     public bool Ok;
     public string Painel = "", Ip = "", UsuarioSsh = "", SenhaInicial = "", VncSenha = "", ArquivoCredenciais = "", Erro = "";
+    /// <summary>Tópico do ntfy criado na instalação ("servidor-&lt;nome&gt;-&lt;12 hex&gt;"); vazio em servidores antigos.</summary>
+    public string TopicoNtfy = "";
 }
 
 /// <summary>
@@ -218,9 +220,12 @@ public class Instalador(string serial, InfoCelular info)
             res.Painel = dados.GetValueOrDefault("painel", ""); res.Ip = dados.GetValueOrDefault("ip", "");
             res.UsuarioSsh = dados.GetValueOrDefault("usuario_ssh", "");
             res.SenhaInicial = dados.GetValueOrDefault("senha_inicial", res.SenhaInicial);
+            var topico = dados.GetValueOrDefault("ntfy_topico", "").Trim();
+            res.TopicoNtfy = Avisos.TopicoValido().IsMatch(topico) ? topico : "";
             res.ArquivoCredenciais = Path.Combine(Caminhos.Dados, $"credenciais-{Seguro(info.Modelo)}.txt");
             await File.WriteAllTextAsync(res.ArquivoCredenciais,
-                $"painel={res.Painel}\nusuario=root\nsenha_inicial={res.SenhaInicial}\nvnc_senha={res.VncSenha}\nvnc_chave_api={vncChave}\nssh=ssh -p 8022 {res.UsuarioSsh}@{res.Ip}\n", ct);
+                $"painel={res.Painel}\nusuario=root\nsenha_inicial={res.SenhaInicial}\nvnc_senha={res.VncSenha}\nvnc_chave_api={vncChave}\nssh=ssh -p 8022 {res.UsuarioSsh}@{res.Ip}\n" +
+                (res.TopicoNtfy != "" ? $"ntfy_topico={res.TopicoNtfy}\n" : ""), ct);
             P(5, 1, "Servidor instalado!");
         }
         catch (OperationCanceledException) { res.Erro = "Instalação cancelada."; L(res.Erro); }

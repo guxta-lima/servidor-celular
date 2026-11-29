@@ -932,6 +932,32 @@ plugado vira o escolhido. Novo atalho `ServidorCelular.exe --pagina celular`.
 - *Não feito:* instalação completa num aparelho limpo (precisa de um aparelho sem uso); a etapa "aplicar" da
   atualização só pode ser testada de verdade quando sair uma versão mais nova que a 2.2.0.
 
+## Fase — o ntfy vira parte do pacote (29/11)
+
+**Pedido:** "pra que é esse ntfy?" → configurar no celular pessoal (S20) → "faça ele ser parte do pacote".
+
+- No S20: abrir a Play Store no ntfy (a pessoa toca em Instalar), assinar o tópico pelo link `ntfy://ntfy.sh/<tópico>`
+  e testar. O primeiro aviso real chegou sozinho segundos depois: "Wi-Fi fraco (-76 dBm)". Nada mais foi mexido no
+  celular pessoal.
+- Todo servidor novo nasce com um tópico ntfy aleatório (`instalar.sh`); o fim da instalação e o `pronto.txt` mostram o
+  tópico; o painel ganhou **assinar com um toque**; o app do Windows ganhou **Receber os avisos neste celular**.
+- Requisitos, README, guias, segurança, slides e site falam do ntfy.
+- *Detalhe:* com o tópico aberto na tela, o ntfy não gera notificação (mostra só na lista) — o teste de notificação
+  tem de ser feito com o app fora da tela.
+
+## Fase — hub de túneis: uma VPS, vários celulares (29/11)
+
+**Pedido:** "um docker pequeno na VPS que seja túnel de mais de um servidor".
+
+- `tunel-a5` (um container por celular) virou **`tunel-hub`**: um container SSH para todos. Cada celular tem chave e
+  **faixa de portas** própria (A5 = 10000: painel 10090, sites 10081+, SSH 10022); `permitlisten` impede um celular de
+  publicar na faixa de outro. O comando `tunel-hub adicionar|remover|listar|aplicar` gera as chaves e os blocos do Caddy.
+- No celular: `TUNEL_BASE` no `servidor-celular.env` (o `tunel-vps` mapeia `porta → faixa + porta − 8000`).
+- Troca sem quebrar o A5: a pasta `/config` do container antigo foi copiada (chaves de identidade do SSH iguais);
+  o A5 ficou fora uns 30 s. Testado: porta fora da faixa recusada, sem terminal, sem acesso ao banco de outro sistema.
+- O assistente **Acesso → VPS própria** passou a ensinar o hub (e tem o campo "faixa no hub").
+- Testes: dois novos ("celular conectado na faixa dele", "NÃO publica porta fora da faixa").
+
 ## Lições aprendidas
 
 1. **`pkill -f` e `stop` no mesmo comando derrubam a própria sessão SSH.** O padrão casa com a linha de comando do shell remoto que está rodando o próprio comando. Isso aconteceu com o `cloudflared`, o `tunel-vps stop` e o `mariadbd`. Coloque o comando num arquivo de script, ou use `pkill -f "bin/mariadb[d]"`.

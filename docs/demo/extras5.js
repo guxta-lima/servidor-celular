@@ -84,58 +84,40 @@ function carregarAcessoPassos() {
   }
   if (m === 'vps') {
     const D = dom || 'painel.seudominio.com.br', cam = a.vps.caminho_ws, chave = a.vps.chave_publica || 'ssh-ed25519 …(a chave aparece aqui)…';
-    const compose = `# /srv/celular/compose.yml — túnel do celular + HTTPS (Caddy)
+    const nomeCel = String(st.status?.nome || 'celular').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'celular';
+    const compose = `# /srv/proxy/compose.yml — HTTPS (Caddy) + túnel reserva pela 443
 services:
   caddy:
     image: caddy:2.10-alpine
+    container_name: caddy
     restart: unless-stopped
     ports: ["80:80", "443:443", "443:443/udp"]
-    volumes: ["./caddy:/etc/caddy", "caddy_data:/data", "caddy_config:/config"]
-  tunel-a5:
-    image: lscr.io/linuxserver/openssh-server:latest
-    restart: unless-stopped
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Sao_Paulo
-      - USER_NAME=tunel
-      - PASSWORD_ACCESS=false
-      - DOCKER_MODS=linuxserver/mods:openssh-server-ssh-tunnel
-      - PUBLIC_KEY=${chave}
-    ports: ["2222:2222"]
-    volumes: ["tunel_config:/config"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile", "caddy_data:/data", "caddy_config:/config"]
+    networks: [edge]
   tunel-ws:
     image: alpine:3.20
+    container_name: tunel-ws
     restart: unless-stopped
-    command: sh -c "apk add --no-cache websocat && exec websocat --binary -E ws-l:0.0.0.0:8080 tcp:tunel-a5:2222"
-volumes: { caddy_data: {}, caddy_config: {}, tunel_config: {} }`;
-    const caddy = `# /srv/celular/caddy/Caddyfile
-${D} {
-\theader {
-\t\tStrict-Transport-Security "max-age=31536000"
-\t\tX-Content-Type-Options "nosniff"
-\t\t-Server
-\t}
-\trequest_body {
-\t\tmax_size 66MB
-\t}
-\thandle /${cam} {
-\t\treverse_proxy tunel-ws:8080
-\t}
-\thandle {
-\t\treverse_proxy tunel-a5:8090
-\t}
-}`;
+    command: sh -c "apk add --no-cache websocat && exec websocat --binary -E ws-l:0.0.0.0:8080 tcp:tunel-hub:2222"
+    networks: [edge]
+volumes: { caddy_data: {}, caddy_config: {} }
+networks: { edge: { external: true } }`;
     const cmds = `# na VPS (Ubuntu), como root:
 curl -fsSL https://get.docker.com | sh
 ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw allow 2222/tcp && ufw --force enable
-mkdir -p /srv/celular/caddy && cd /srv/celular
+docker network create edge
+# 1) hub de túneis: UM container para todos os seus celulares
+mkdir -p /srv/tunel-hub && cd /srv/tunel-hub
+B=https://raw.githubusercontent.com/guxta-lima/servidor-celular/main/vps/tunel-hub
+curl -fsSLO $B/compose.yml && curl -fsSLO $B/tunel-hub && chmod +x tunel-hub && ln -sf $PWD/tunel-hub /usr/local/bin/tunel-hub
+printf 'WS_CAMINHO=${cam}\\nCADDYFILE=/srv/proxy/Caddyfile\\nCADDY_CONTAINER=caddy\\n' > hub.env
+docker compose up -d && sleep 20     # o container termina de instalar o módulo de túnel
+# 2) HTTPS (Caddy) + rota reserva
+mkdir -p /srv/proxy && cd /srv/proxy && touch Caddyfile
 nano compose.yml            # cole o arquivo 1
-nano caddy/Caddyfile        # cole o arquivo 2
 docker compose up -d
-sleep 20   # o container do túnel termina de instalar o módulo
-# trava a chave do celular: só pode publicar portas (sem terminal, sem acessar a rede interna da VPS)
-docker compose exec -T tunel-a5 sh -c 'echo "restrict,port-forwarding,permitopen=\\"127.0.0.1:9\\",command=\\"/bin/false\\" ${chave}" > /config/.ssh/authorized_keys && chmod 600 /config/.ssh/authorized_keys && chown 1000:1000 /config/.ssh/authorized_keys'`;
+# 3) cadastra ESTE celular: chave travada na faixa dele + HTTPS do domínio (mostra a faixa no fim)
+tunel-hub adicionar ${nomeCel} ${D} "${chave}"`;
     el.innerHTML = `<header class="card-h"><h2>VPS própria — passo a passo</h2></header>
       ${TXT_DOMINIO}
       <ol class="passos">
@@ -144,12 +126,15 @@ docker compose exec -T tunel-a5 sh -c 'echo "restrict,port-forwarding,permitopen
         ${passo(2, 'Aponte o domínio para a VPS', `<p>No DNS do seu domínio (no registrador ou onde o DNS estiver), crie um <b>registro A</b>:</p>
           <ul class="kv"><li><span>nome</span><b class="mono">painel</b> <small class="c-muted">(vira painel.seudominio)</small></li><li><span>valor</span><b class="mono">IP da VPS</b></li></ul>`)}
         ${passo(3, 'Prepare a VPS (copie e cole)', `<p class="c-muted">Os arquivos já vêm com a chave deste celular e o seu domínio. Entre na VPS por SSH e:</p>
-          ${blocoCodigo('comandos', cmds)}${blocoCodigo('arquivo 1 — compose.yml', compose)}${blocoCodigo('arquivo 2 — Caddyfile', caddy)}
-          <p class="c-muted">Já tem um Caddy/Nginx na VPS? Use só os containers <code>tunel-a5</code> e <code>tunel-ws</code> e o bloco do Caddyfile (ver docs/VPS.md).</p>`)}
+          ${blocoCodigo('comandos', cmds)}${blocoCodigo('arquivo 1 — compose.yml', compose)}
+          <p class="c-muted"><b>Já tem o hub nessa VPS</b> (outro celular seu)? Pule para o fim: só <code>tunel-hub adicionar …</code>.
+            Ver quem está conectado: <code>tunel-hub listar</code>. Detalhes em docs/VPS.md.</p>`)}
         ${passo(4, 'Conecte o celular', `<form id="f-acesso" class="grid" style="gap:10px;margin-top:6px">
             <label class="field">endereço do painel<input name="dominio" value="${esc(dom)}" placeholder="painel.seudominio.com.br" required spellcheck="false"></label>
             <div class="form-inline"><label class="field" style="flex:1">IP da VPS<input name="host" value="${esc(a.vps.host)}" placeholder="203.0.113.10" required spellcheck="false"></label>
               <label class="field" style="width:110px">porta<input name="porta" type="number" value="${esc(a.vps.porta)}"></label></div>
+            <label class="field">faixa no hub <small class="c-muted">(o número que o <code>tunel-hub adicionar</code> mostrou: 10000, 11000…)</small>
+              <input name="base" type="number" min="0" step="1000" value="${esc(a.vps.base || '10000')}"></label>
             <label class="toggle"><input type="checkbox" name="reserva" checked><i></i>rota reserva pela 443 (para redes que bloqueiam a 2222)</label>
             <input type="hidden" name="caminho_ws" value="${esc(cam)}">
             <div class="acts-row"><button class="btn btn-primary">salvar e conectar</button><button type="button" class="btn" id="acesso-testar">testar</button></div>

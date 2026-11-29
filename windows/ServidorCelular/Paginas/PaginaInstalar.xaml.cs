@@ -241,15 +241,23 @@ public partial class PaginaInstalar : Page
         }
         Linha("Painel", r.Painel); Linha("Primeiro login", "root"); Linha("Senha inicial", r.SenhaInicial);
         Linha("Tela remota", "senha " + r.VncSenha); Linha("SSH", $"ssh -p 8022 {r.UsuarioSsh}@{r.Ip}");
+        if (r.TopicoNtfy != "") Linha("Avisos (ntfy)", r.TopicoNtfy);
         Corpo.Children.Add(B.Cartao(B.Pilha(
             B.Cabecalho(SymbolRegular.CheckmarkCircle24, B.Verde, "Servidor instalado!", $"{i.Nome} já está servindo na sua rede."),
             new Border { Height = 12 }, dados,
             B.T($"Esses dados foram guardados em {r.ArquivoCredenciais}. No primeiro acesso o painel pede para você criar a sua conta de administrador (seu nome e sua senha) e desativa o root.", "Rotulo")),
             (Brush)FindResource("VerdeFundo")));
-        Servidor? sv = r.Painel != "" ? Servidores.Adicionar(i.Nome, r.Painel, i.Nome, r.Ip, r.UsuarioSsh) : null;
+        Servidor? sv = r.Painel != "" ? Servidores.Adicionar(i.Nome, r.Painel, i.Nome, r.Ip, r.UsuarioSsh, r.TopicoNtfy) : null;
         Corpo.Children.Add(B.Botoes(
             B.Botao("Abrir o painel", SymbolRegular.Globe24, () => { if (sv != null) Provedor.Pagina<PaginaPainel>().Abrir(sv); }, ControlAppearance.Primary),
             B.Botao("Configurar acesso de fora", SymbolRegular.Earth24, () => { if (sv != null) Provedor.Pagina<PaginaPainel>().Abrir(sv, "#acesso"); }),
             B.Botao("Copiar senha", SymbolRegular.Copy24, () => { Clipboard.SetText(r.SenhaInicial); Ui.Aviso("Senha copiada"); })));
+
+        // avisos do vigia no celular do dia a dia
+        if (sv != null)
+            Corpo.Children.Add(B.Cartao(B.Pilha(
+                B.Cabecalho(SymbolRegular.Alert24, B.Verde, "Avisos no seu celular",
+                    "O servidor avisa quando um site cai, o disco enche ou o backup falha. Para receber no seu celular do dia a dia (não neste, que virou servidor), plugue ele no cabo e use o botão abaixo."),
+                B.Botoes(B.Botao("Receber avisos no meu celular", SymbolRegular.Alert24, () => PaginaAvisos.Abrir(sv))))));
     }
 }

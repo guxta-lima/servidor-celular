@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# tunel-hub: gerencia o hub de túneis (UM container SSH para vários celulares-servidor). Roda na VPS, como root.
+#
+#   tunel-hub listar                                    servidores, faixas de portas e quem está conectado agora
+#   tunel-hub adicionar NOME DOMINIO "CHAVE-PÚBLICA"   cadastra um celular (escolhe a faixa sozinho) e aplica
+#   tunel-hub remover NOME                              tira um celular (a chave para de funcionar na hora)
+#   tunel-hub aplicar                                   regera authorized_keys e o trecho do Caddy a partir do servidores.conf
+#
+# Segurança: cada chave só pode PUBLICAR portas da própria faixa (permitlisten) e não abre conexão para os outros
+# containers da VPS (permitopen 127.0.0.1:9). Sem terminal, sem agente, sem X11 (restrict).
+set -euo pipefail
+DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+CONF=$DIR/servidores.conf; ENVF=$DIR/hub.env
+[ -f "$ENVF" ] && . "$ENVF"
+CADDYFILE=${CADDYFILE:-/srv/proxy/Caddyfile}; CADDY=${CADDY_CONTAINER:-caddy}; IMPORT=${CADDY_IMPORT:-}
+WS=${WS_CAMINHO:?defina WS_CAMINHO em $ENVF}
+HUB=tunel-hub
+CHAVES=$DIR/config/.ssh/authorized_keys
+INI='# >>> tunel-hub (gerado por tunel-hub aplicar; não edite entre estas marcas)'
+FIM='# <<< tunel-hub'
+
+linhas() { [ -f "$CONF" ] && grep -vE '^[[:space:]]*(#|$)' "$CONF" || true; }
+erro() { echo "erro: $*" >&2; exit 1; }
+
+gerar_chaves() {
+  local tmp; tmp=$(mktemp)
+  echo "# gerado por tunel-hub aplicar — edite servidores.conf, não este arquivo" > "$tmp"
+  while read -r nome base dom chave; do
+    local perm="permitlisten=\"127.0.0.1:$((base + 22))\""
+    for p in $(seq 81 190); do perm="$perm,permitlisten=\"0.0.0.0:$((base + p))\""; done
+    echo "restrict,port-forwarding,permitopen=\"127.0.0.1:9\",command=\"/bin/false\",$perm $chave" >> "$tmp"
+  done < <(linhas)
+  mkdir -p "$(dirname "$CHAVES")"
+  install -m 600 -o 1000 -g 1000 "$tmp" "$CHAVES"; rm -f "$tmp"
+}
+
+gerar_caddy() {
+  local bloco="$INI"$'\n'
+  while read -r nome base dom chave; do
+    bloco+="$dom {"$'\n'
+    [ -n "$IMPORT" ] && bloco+=$'\t'"import $IMPORT"$'\n'
+    bloco+=$'\t''header X-Robots-Tag "noindex, nofollow"'$'\n'
+    bloco+=$'\t''request_body {'$'\n\t\t''max_size 66MB'$'\n\t''}'$'\n'
+    bloco+=$'\t'"handle /$WS {"$'\n\t\t'"reverse_proxy tunel-ws:8080"$'\n\t''}'$'\n'
+    bloco+=$'\t''handle {'$'\n\t\t'"reverse_proxy $HUB:$((base + 90))"$'\n\t''}'$'\n''}'$'\n'
+  done < <(linhas)
+  bloco+="$FIM"
+  local novo; novo=$(mktemp)
+  if grep -qF "$INI" "$CADDYFILE"; then
+    BLOCO="$bloco" INI="$INI" FIM="$FIM" awk '
+      $0==ENVIRON["INI"] {print ENVIRON["BLOCO"]; pular=1; next} $0==ENVIRON["FIM"] {pular=0; next} !pular {print}' "$CADDYFILE" > "$novo"
+  else
+    { cat "$CADDYFILE"; echo; echo "$bloco"; } > "$novo"
+  fi
+  docker cp "$novo" "$CADDY:/tmp/Caddyfile.tunel-hub" >/dev/null
+  docker exec "$CADDY" caddy validate --config /tmp/Caddyfile.tunel-hub --adapter caddyfile >/dev/null 2>&1 \
+    || { rm -f "$novo"; erro "o Caddy recusou a configuração nova (nada foi trocado)"; }
+  cp -p "$CADDYFILE" "$CADDYFILE.antes-tunel-hub"
+  cat "$novo" > "$CADDYFILE"; rm -f "$novo"      # cat > mantém o arquivo montado no container
+  docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || erro "o Caddy não recarregou"
+}
+
+case "${1:-listar}" in
+  aplicar)
+    gerar_chaves; gerar_caddy
+    echo "aplicado: $(linhas | wc -l) servidor(es)" ;;
+  adicionar)
+    nome=${2:-}; dom=${3:-}; chave=${4:-}
+    [[ $nome =~ ^[a-z0-9-]{2,30}$ ]] || erro "nome: letras minúsculas, números e - (ex.: a5, tablet-sala)"
+    [[ $dom =~ ^([a-z0-9-]+\.)+[a-z]{2,}$ ]] || erro "domínio inválido (ex.: tablet.seudominio.com.br)"
+    [[ $chave =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp[0-9]+)\ [A-Za-z0-9+/=]+ ]] || erro "cole a chave pública inteira (ssh-ed25519 AAAA…)"
+    linhas | awk -v n="$nome" '$1==n{f=1} END{exit !f}' && erro "já existe um servidor \"$nome\""
+    linhas | awk -v d="$dom" '$3==d{f=1} END{exit !f}' && erro "o domínio $dom já é de outro servidor"
+    ultima=$(linhas | awk '{print $2}' | sort -n | tail -1); base=$(( ${ultima:-9000} + 1000 ))
+    [ -f "$CONF" ] || echo "# nome   base   domínio   chave (ver servidores.conf.exemplo)" > "$CONF"
+    printf '%-14s %-6s %-36s %s\n' "$nome" "$base" "$dom" "$chave" >> "$CONF"
+    "$0" aplicar
+    ip=$(curl -s -m 5 https://api.ipify.org || hostname -I | awk '{print $1}')
+    cat <<EOF
+
+Servidor "$nome" cadastrado (faixa $base). No celular, em ~/.config/servidor-celular.env:
+  VPS_HOST=$ip
+  VPS_PORTA=2222
+  TUNEL_USUARIO=tunel
+  TUNEL_BASE=$base
+  TUNEL_WS_URL=wss://$dom/$WS
+Depois: tunel-vps stop && tunel-vps start      (ou painel → Acesso → salvar e conectar)
+DNS: registro A  ${dom%%.*}  →  $ip   (no registrador do domínio)
+EOF
+    ;;
+  remover)
+    nome=${2:-}; linhas | awk -v n="$nome" '$1==n{f=1} END{exit !f}' || erro "não existe servidor \"$nome\""
+    cp -p "$CONF" "$CONF.antes-remover"
+    awk -v n="$nome" '$1!=n' "$CONF.antes-remover" > "$CONF"
+    "$0" aplicar; echo "removido: $nome (a chave dele já não entra)" ;;
+  listar)
+    escutando=$(docker exec "$HUB" sh -c 'netstat -tln 2>/dev/null' | awk '/LISTEN/{print $4}' || true)
+    printf '%-14s %-6s %-36s %-8s %s\n' NOME BASE DOMÍNIO PAINEL SITUAÇÃO
+    while read -r nome base dom chave; do
+      if grep -qE ":$((base + 90))$" <<<"$escutando"; then sit="conectado"; else sit="desconectado"; fi
+      printf '%-14s %-6s %-36s %-8s %s\n' "$nome" "$base" "$dom" "$((base + 90))" "$sit"
+    done < <(linhas) ;;
+  *) sed -n '2,10p' "$0"; exit 1 ;;
+esac

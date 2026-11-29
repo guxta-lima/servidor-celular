@@ -52,7 +52,7 @@ function rota_acesso(string $acao, array $entrada, string $EU, string $PAPEL): n
         $rede = rede_atual();
         resposta(['ok' => true, 'modo' => acesso_modo(), 'estado' => acesso_estado(), 'dominio' => DOMINIO === 'localhost' ? '' : DOMINIO,
             'local' => ['ip' => $rede['ip'], 'porta' => PAINEL_PORTA],
-            'vps' => ['host' => $e['VPS_HOST'] ?? '', 'porta' => $e['VPS_PORTA'] ?? '2222', 'usuario' => $e['TUNEL_USUARIO'] ?? 'tunel',
+            'vps' => ['host' => $e['VPS_HOST'] ?? '', 'porta' => $e['VPS_PORTA'] ?? '2222', 'usuario' => $e['TUNEL_USUARIO'] ?? 'tunel', 'base' => $e['TUNEL_BASE'] ?? '',
                       'caminho_ws' => $caminho, 'chave_publica' => $pub],
             'cf' => ['tem_token' => !empty($e['CF_TOKEN']), 'versao' => trim((string)rodar('cloudflared --version 2>/dev/null | head -1', 10)[1])],
         ]);
@@ -64,7 +64,7 @@ function rota_acesso(string $acao, array $entrada, string $EU, string $PAPEL): n
         if ($dom && $dom !== 'localhost') { $ips = @gethostbynamel($dom) ?: []; $r['dns'] = $ips ? "$dom aponta para " . implode(', ', $ips) : "$dom ainda não aponta para lugar nenhum (DNS)"; }
         if (($entrada['modo'] ?? '') === 'vps' && ($h = trim((string)($entrada['host'] ?? '')))) {
             $p = (int)($entrada['porta'] ?? 2222); $s = @fsockopen($h, $p, $en, $em, 6);
-            $r['vps'] = $s ? "a VPS $h responde na porta $p ✔" : "não consegui falar com $h:$p ($em) — o container tunel-a5 está rodando e a porta liberada?";
+            $r['vps'] = $s ? "a VPS $h responde na porta $p ✔" : "não consegui falar com $h:$p ($em) — o container tunel-hub está rodando e a porta liberada?";
             if ($s) fclose($s);
         }
         $r['estado'] = acesso_estado();
@@ -83,7 +83,8 @@ function rota_acesso(string $acao, array $entrada, string $EU, string $PAPEL): n
             $porta = (int)($entrada['porta'] ?? 2222); if ($porta < 1 || $porta > 65535) erro('Porta inválida.');
             $cam = (string)($entrada['caminho_ws'] ?? ''); if (!preg_match('/^_tunel-[a-f0-9]{8,}$/', $cam)) $cam = '_tunel-' . bin2hex(random_bytes(8));
             $novo += ['VPS_HOST' => $host, 'VPS_PORTA' => $porta, 'TUNEL_USUARIO' => preg_replace('/[^a-z0-9_-]/', '', (string)($entrada['usuario'] ?? 'tunel')) ?: 'tunel',
-                      'TUNEL_WS_URL' => !empty($entrada['reserva']) ? "wss://$dom/$cam" : ''];
+                      'TUNEL_WS_URL' => !empty($entrada['reserva']) ? "wss://$dom/$cam" : '',
+                      'TUNEL_BASE' => (string)max(0, min(60000, (int)($entrada['base'] ?? 0)))];
         }
         if ($modo === 'cloudflare') {
             $tok = trim((string)($entrada['cf_token'] ?? ''));

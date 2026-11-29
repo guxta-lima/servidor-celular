@@ -95,9 +95,14 @@ async function cartaoAvisos() {
       <form id="f-avisos" class="grid" style="gap:10px">
         <details ${a.ntfy_topico ? 'open' : ''}><summary><b>ntfy</b> <span class="c-muted">— o mais fácil: sem cadastro, grátis</span></summary>
           <ol class="c-muted" style="margin:8px 0 8px 18px;padding:0">
-            <li>Instale o app <b>ntfy</b> no seu celular (Play Store ou F-Droid).</li>
-            <li>No app, toque em <b>+</b> e assine o tópico abaixo (é como uma senha: quem souber, recebe).</li>
-            <li>Salve aqui e toque em <b>testar</b>.</li></ol>
+            <li>Instale o app <b>ntfy</b> no seu celular do dia a dia: <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">Play Store</a>
+              · <a href="https://f-droid.org/packages/io.heckel.ntfy/" target="_blank" rel="noopener">F-Droid</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">iPhone</a></li>
+            <li>Assine o tópico abaixo: no app, <b>+</b> e digite o nome — ou, abrindo este painel no celular, toque em <b>assinar com um toque</b>.
+              O nome é como uma senha: quem souber, recebe.</li>
+            <li>Toque em <b>testar</b>. Pelo app do Windows dá para fazer tudo isso plugando o celular no cabo.</li></ol>
+          ${a.ntfy_topico ? `<p class="acts-row" style="margin:0 0 8px"><a class="btn btn-sm btn-primary" href="ntfy://${esc(a.ntfy_servidor.replace(/^https?:\/\//, ''))}/${esc(a.ntfy_topico)}">assinar com um toque (no celular)</a>
+            <button type="button" class="btn btn-sm" data-ccopy="${esc(a.ntfy_topico)}">copiar o tópico</button>
+            <a class="btn btn-sm" href="${esc(a.ntfy_servidor)}/${esc(a.ntfy_topico)}" target="_blank" rel="noopener">ver no navegador ↗</a></p>` : ''}
           <label class="field">tópico<div class="form-inline"><input name="ntfy_topico" value="${esc(a.ntfy_topico)}" placeholder="${esc(a.sugestao_topico)}" spellcheck="false">
             <button type="button" class="btn btn-sm" id="av-sugerir">gerar</button></div></label>
         </details>

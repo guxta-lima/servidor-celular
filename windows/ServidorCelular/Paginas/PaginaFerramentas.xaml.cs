@@ -15,6 +15,8 @@ public partial class PaginaFerramentas : Page
         Item(SymbolRegular.WindowConsole20, "Terminal SSH do servidor", "Entra no Linux do celular (Termux) pela rede, com a chave criada na instalação.", "Abrir SSH", Ssh);
         Item(SymbolRegular.Phone24, "Terminal do celular (ADB)", "Linha de comando do Android pelo cabo. Para quem sabe o que está fazendo.", "Abrir", AdbShell);
         Item(SymbolRegular.Power24, "Reiniciar o celular", "Reinicia o aparelho pelo cabo. O servidor volta sozinho em 1 a 2 minutos.", "Reiniciar", Reiniciar);
+        Item(SymbolRegular.Alert24, "Avisos no seu celular", "Recebe no celular do dia a dia (não no servidor) os avisos do servidor, pelo app ntfy. Plugue o celular e siga os passos.", "Configurar",
+            () => { PaginaAvisos.Abrir(); return Task.CompletedTask; });
         Item(SymbolRegular.ArrowReset24, "Restaurar apps removidos", "Devolve os apps tirados pela limpeza (a lista foi guardada na instalação).", "Restaurar", Restaurar);
         _backups = Item(SymbolRegular.Archive24, "Backups no PC", "", "Abrir pasta", () => { Processo.Abrir(Caminhos.Backups); return Task.CompletedTask; });
         Loaded += (_, _) => MostrarBackups();

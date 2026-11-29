@@ -78,6 +78,8 @@ sozinho** e não precisa de root.
 
 Pronto: mande `https://seudominio/seu-site` para quem quiser. 🎉
 
+> 📣 **Receba os avisos no seu celular do dia a dia:** instale o app **[ntfy](https://play.google.com/store/apps/details?id=io.heckel.ntfy)** (grátis, sem cadastro) e assine o tópico que a instalação mostra — ou plugue o celular no PC e use **Celular → Receber os avisos** no app do Windows, que faz tudo sozinho. Servidor caiu, disco enchendo, ataque de login: chega na hora, como uma mensagem.
+
 ---
 
 ## 🖥️ App para Windows
@@ -102,6 +104,17 @@ Detalhes em [docs/APP-WINDOWS.md](docs/APP-WINDOWS.md). Código em [`windows/`](
 
 ---
 
+## 📋 Requisitos
+
+| | Precisa | Observação |
+|---|---|---|
+| 📱 **Celular-servidor** | Android 7+, 2 GB de RAM, 3 GB livres, Wi-Fi | um aparelho dedicado; iPhone não serve como servidor |
+| 🖥️ **PC** (para instalar) | Windows 10 (1809+) ou 11, 64 bits, cabo USB de dados | o app instala sozinho o resto (ADB, espelhador, WebView2) |
+| 📣 **Seu celular do dia a dia** (opcional) | app **ntfy** — [Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy) · [iPhone](https://apps.apple.com/app/ntfy/id1625396347) | para receber os avisos do servidor; funciona no iPhone também |
+| 🌐 **Domínio** (opcional) | ~R$ 40/ano | para acessar de fora com endereço próprio (Cloudflare ou VPS) |
+
+---
+
 ## 🧭 Como funciona
 
 ```mermaid
@@ -122,6 +135,7 @@ flowchart LR
       J --> DB
       G[vigia 🔔] -.religa.-> N
     end
+    G -.avisos.-> NT[📣 ntfy<br/>seu celular]
 ```
 
 O celular **sempre abre a conexão de saída**: não precisa abrir porta no roteador nem ter IP fixo. Funciona em qualquer

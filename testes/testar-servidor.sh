@@ -174,12 +174,15 @@ if [ $COMPLETO = 1 ]; then
   t "nome de backup inválido é recusado" "api '$L/api?a=backup_baixar&nome=../../painel/config.env' | grep -q 'não encontrado'"
   t "atualizar: consulta a versão no GitHub" "api '$L/api?a=atualizar_info&forcar=1' | grep -q '\"tag\":\"v'"
   t "atualizar: versão inválida recusada" "api -H 'Content-Type: application/json' -d '{\"versao\":\"; rm -rf ~\"}' $L/api?a=atualizar_aplicar | grep -q inválida"
+  TOP_REAL=$(api $L/api?a=avisos_info | sed -nE 's/.*"ntfy_topico":"([^"]*)".*/\1/p')   # o tópico de verdade volta no fim
   TOP="zz-teste-$(date +%s)$RANDOM"
   t "avisos: salvar ntfy" "api -H 'Content-Type: application/json' -d '{\"ntfy_topico\":\"$TOP\"}' $L/api?a=avisos_salvar | grep -q ligados"
   t "avisos: teste chega no ntfy (200)" "api -H 'Content-Type: application/json' -d '{}' $L/api?a=avisos_testar | grep -q '\"ok\":true,\"cod\":\"200\"'"
   t "avisos: token inválido do Telegram recusado" "api -H 'Content-Type: application/json' -d '{\"telegram_token\":\"abc\"}' $L/api?a=avisos_salvar | grep -q formato"
   api -H 'Content-Type: application/json' -d '{"ntfy_topico":""}' $L/api?a=avisos_salvar >/dev/null
   t "avisos: desligar" "api $L/api?a=avisos_info | grep -q '\"ntfy_topico\":\"\"'"
+  api -H 'Content-Type: application/json' -d "{\"ntfy_topico\":\"$TOP_REAL\"}" $L/api?a=avisos_salvar >/dev/null
+  t "avisos: tópico de verdade restaurado" "api $L/api?a=avisos_info | grep -q '\"ntfy_topico\":\"$TOP_REAL\"'"
   # duas etapas com um usuário temporário
   J2=$(mktemp)
   api -H 'Content-Type: application/json' -d '{"user":"zz-2fa","papel":"leitura","senha":"zz2fa-senha1"}' $L/api?a=usuario_salvar >/dev/null
@@ -239,7 +242,9 @@ t "vigia ligado (monitor de falhas)" "ssh -o BatchMode=yes $CEL_FORA 'vigia stat
 t "notificações (sininho)" "curl -s --ssl-no-revoke -b $JT '$X/api?a=alertas' | grep -q '\"abertos\"'"
 t "checklist de segurança" "curl -s --ssl-no-revoke -b $JT '$X/api?a=alertas_seguranca' | grep -q '\"resumo\"'"
 t "firewall da rede local ativo" "curl -s --ssl-no-revoke -b $JT '$X/api?a=rede_info' | grep -q '\"modo\":\"confiaveis\"'"
-t "chave do túnel não alcança outros containers" "ssh -o BatchMode=yes $VPS 'docker exec tunel-a5 grep -c permitopen /config/.ssh/authorized_keys' | grep -q 1"
+t "chave do túnel não alcança outros containers" "ssh -o BatchMode=yes $VPS 'docker exec tunel-hub grep -c permitopen /config/.ssh/authorized_keys' | grep -qE '^[1-9]'"
+t "hub: celular conectado na faixa dele" "ssh -o BatchMode=yes $VPS 'tunel-hub listar' | grep -q conectado"
+t "hub: celular NÃO publica porta fora da faixa" "ssh -o BatchMode=yes $CEL_FORA '. ~/.config/servidor-celular.env; timeout 20 ssh -N -i ~/.ssh/tunel_vps -p \$VPS_PORTA -o BatchMode=yes -o ExitOnForwardFailure=yes -o UserKnownHostsFile=\$HOME/.ssh/known_hosts_vps -o HostKeyAlias=[\$VPS_HOST]:\$VPS_PORTA -R 0.0.0.0:59090:127.0.0.1:8090 tunel@\$VPS_HOST 2>&1' | grep -q 'forwarding failed'"
 t "banco sem usuário anônimo nem root por rede" "ssh -o BatchMode=yes $CEL_FORA \"mariadb -u root -N -e \\\"select count(*) from mysql.user where user='' or (user='root' and host<>'localhost')\\\"\" | grep -qx 0"
 rm -f "$JT"
 

@@ -88,6 +88,12 @@ if [ ! -f "$HOME/painel/config.env" ]; then
   aviso "Edite ~/painel/config.env (DOMINIO, VNC_SENHA, SENHA_INICIAL)."
 fi
 [ -f "$HOME/.config/servidor-celular.env" ] || { install -m 600 "$REPO/celular/config/servidor-celular.exemplo.env" "$HOME/.config/servidor-celular.env"; aviso "Edite ~/.config/servidor-celular.env (VPS_HOST e TUNEL_WS_URL)."; }
+# avisos no celular (ntfy): todo servidor nasce com um tópico aleatório próprio; é só assinar no app ntfy
+if [ ! -f "$HOME/painel/data/avisos.json" ]; then
+  TOPICO="servidor-$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  printf '{"ntfy_topico":"%s","ntfy_servidor":"https://ntfy.sh","nivel":"aviso","resolvidos":true}\n' "$TOPICO" > "$HOME/painel/data/avisos.json"
+  chmod 600 "$HOME/painel/data/avisos.json"
+fi
 php "$HOME/painel/api/index.php" aplicar-redes >/dev/null
 php "$HOME/painel/api/index.php" gerar-conf
 grep -q "rede-local.conf" "$ETC/nginx/nginx.conf" || aviso "nginx.conf sem o include do firewall da rede local (rede-local.conf)."
@@ -108,6 +114,8 @@ cat <<EOF
   Senha inicial:           a do SENHA_INICIAL em ~/painel/config.env
                            (ou, se vazio, gerada no primeiro acesso em ~/painel/data/senha-inicial.txt)
   SSH a partir do PC:      ssh -p 8022 $(whoami)@${IP:-IP-DO-CELULAR}
+  Avisos no seu celular:   instale o app ntfy (Play Store) e assine o tópico
+                           $(grep -o '"ntfy_topico":"[^"]*"' "$HOME/painel/data/avisos.json" 2>/dev/null | cut -d'"' -f4)
 
   Próximos passos (ver docs/INSTALAR.md):
    1. Abra o app Termux:Boot uma vez (é ele que liga tudo quando o celular reinicia).

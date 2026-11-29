@@ -15,7 +15,7 @@ HTML/CSS/JS puro sem framework, API em PHP puro e dados em JSON. Pensado para ro
 | **Servidor** | aparelho, CPU por núcleo + temperatura, memória/swap, disco por pasta, bateria, rede, portas, processos; limpar caches; **reiniciar o celular** |
 | **Aparelho** | dados do aparelho e tela remota (noVNC pelo próprio painel, só admin) |
 | **Segurança** | sessões ativas, histórico de acessos, bloqueios, IPs bloqueados, política de senhas, **proteções do servidor** (checklist), **firewall da rede local** |
-| **Sistema → manutenção** | **backups** (todo dia na hora escolhida, guarda N, baixar/apagar, fazer agora); **atualizar o servidor** (versão instalada × publicada, aplica com cópia de segurança e volta sozinho se falhar); **avisos no seu celular** (ntfy e/ou Telegram, nível, avisar quando resolver, testar) |
+| **Sistema → manutenção** | **backups** (todo dia na hora escolhida, guarda N, baixar/apagar, fazer agora); **atualizar o servidor** (versão instalada × publicada, aplica com cópia de segurança e volta sozinho se falhar); **avisos no seu celular** (ntfy e/ou Telegram, nível, avisar quando resolver, testar; todo servidor novo já vem com um tópico ntfy aleatório — botões **assinar com um toque**, copiar e ver no navegador) |
 | **Segurança → login em duas etapas** | cada usuário liga para a própria conta: chave para o Google Authenticator (ou Authy/Microsoft) e confirmação com o código |
 | **Primeiro acesso** | quem entra com a senha inicial do servidor cria a própria conta de administrador antes de qualquer coisa; o `root` é desativado |
 | **Usuários** | **login mestre dos sistemas** (no topo: escolha login + senha → cadastra no banco de cada site, com o resultado de cada um); criar/editar/desativar usuários e papéis |

@@ -41,5 +41,6 @@ IP=$(ifconfig wlan0 2>/dev/null | awk '/inet /{print $2; exit}')
   echo "painel=http://$IP:8090"
   echo "usuario_ssh=$(whoami)"
   echo "senha_inicial=$SENHA_INICIAL"
+  echo "ntfy_topico=$(grep -o '"ntfy_topico":"[^"]*"' "$HOME/painel/data/avisos.json" 2>/dev/null | cut -d'"' -f4)"
 } > "$SRC/pronto.txt"
 echo "== $(date '+%F %T') fim (código $R)"

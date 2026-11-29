@@ -74,12 +74,24 @@ public partial class PaginaInicio : Page
     async void AcessoSsh_Click(object s, RoutedEventArgs e)
     {
         var sv = (Servidor)((FrameworkElement)s).Tag;
+        if (!await EditarAcessoSsh(sv)) return;
+        Ui.Aviso("Acesso salvo", "Copiando o último backup…", ControlAppearance.Info);
+        var r = await Backups.Copiar(sv);
+        if (sv.BackupErro == "") Ui.Aviso("Backup", r, r.StartsWith("backup copiado") ? ControlAppearance.Success : ControlAppearance.Info);
+    }
+
+    /// <summary>
+    /// Diálogo do acesso SSH de um servidor (apelido do .ssh\config, ou IP + usuário). Salva na lista.
+    /// Devolve true se ficou com acesso configurado. Usado aqui (backup) e na tela de avisos (tópico do ntfy).
+    /// </summary>
+    public static async Task<bool> EditarAcessoSsh(Servidor sv, string explicacao = "O app copia o último backup do servidor para este PC pelo SSH. Preencha um dos dois jeitos.")
+    {
         var apelido = new TextBox { Text = sv.ApelidoSsh, PlaceholderText = "ex.: a5", Margin = new Thickness(0, 6, 0, 4) };
         var ip = new TextBox { Text = sv.IpLocal, PlaceholderText = "IP do celular, ex.: 192.168.0.50", Margin = new Thickness(0, 6, 0, 12) };
         var us = new TextBox { Text = sv.UsuarioSsh, PlaceholderText = "usuário do Termux, ex.: u0_a123", Margin = new Thickness(0, 6, 0, 0) };
         var ou = B.T("— ou —", "Rotulo"); ou.Margin = new Thickness(0, 12, 0, 8); ou.HorizontalAlignment = HorizontalAlignment.Center;
         var p = B.Pilha(
-            B.T("O app copia o último backup do servidor para este PC pelo SSH. Preencha um dos dois jeitos.", "Texto"),
+            B.T(explicacao, "Texto"),
             Espaco(),
             B.T("Apelido do SSH (se você já tem um no arquivo .ssh\\config)", "Rotulo"), apelido,
             ou,
@@ -88,13 +100,11 @@ public partial class PaginaInicio : Page
             Espaco(),
             B.T("Pelo IP, o app usa a porta 8022 e a chave id_ed25519_celular, se ela existir na pasta .ssh.", "Rotulo"));
         p.Width = 440;
-        if (!await Ui.Dialogo($"Acesso SSH · {sv.Nome}", p, "Salvar")) return;
+        if (!await Ui.Dialogo($"Acesso SSH · {sv.Nome}", p, "Salvar")) return false;
         sv.ApelidoSsh = apelido.Text.Trim(); sv.IpLocal = ip.Text.Trim(); sv.UsuarioSsh = us.Text.Trim();
         Servidores.Salvar(); sv.MudouAcesso();
-        if (!sv.TemAcessoSsh) { Ui.Aviso("Faltou o acesso", "Preencha o apelido, ou o IP e o usuário.", ControlAppearance.Caution); return; }
-        Ui.Aviso("Acesso salvo", "Copiando o último backup…", ControlAppearance.Info);
-        var r = await Backups.Copiar(sv);
-        if (sv.BackupErro == "") Ui.Aviso("Backup", r, r.StartsWith("backup copiado") ? ControlAppearance.Success : ControlAppearance.Info);
+        if (!sv.TemAcessoSsh) { Ui.Aviso("Faltou o acesso", "Preencha o apelido, ou o IP e o usuário.", ControlAppearance.Caution); return false; }
+        return true;
     }
 
     static FrameworkElement Espaco() => new Border { Height = 10 };

@@ -6,7 +6,7 @@
                 ┌──────────────────────── VPS (Docker) ────────────────────────┐
  navegador ─────┤ Caddy :443 (HTTPS automático, HSTS)                          │
  app Android    │   ├── /_tunel-XXXX ──► tunel-ws (websocat)  ─┐  rota reserva │
-                │   └── resto        ──► tunel-a5:8090 ◄───────┤  (443)        │
+                │   └── resto        ──► tunel-hub:10090 ◄─────┤  (443)        │
                 │                       (openssh, só portas)   │               │
                 └──────────────────────────────▲───────────────┴───────────────┘
                                                │ túnel SSH reverso, aberto PELO celular
@@ -33,7 +33,7 @@
 ## Pedido de um visitante (de fora)
 
 1. O navegador chama `https://seu-dominio/...`, e o Caddy responde com HTTPS.
-2. O Caddy encaminha para `tunel-a5:8090`, que é a porta publicada pelo túnel SSH do celular.
+2. O Caddy encaminha para `tunel-hub:10090` (faixa do celular + 90), que é a porta publicada pelo túnel SSH do celular.
 3. O pedido chega no nginx do celular (`127.0.0.1:8090`), e o `realip` recupera o IP verdadeiro (X-Forwarded-For).
 4. O nginx decide pelo caminho:
    - `/` e os arquivos estáticos → `painel/public`;

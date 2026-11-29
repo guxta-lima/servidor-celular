@@ -41,6 +41,12 @@ que qualquer pessoa consiga: baixar um `Setup.exe`, clicar em avançar, plugar o
 notificação na bandeja, uma vez por versão) com **Atualizar agora**: baixa o Setup, instala por cima e reabre o app.
 Também em Sobre → Procurar atualização e no menu da bandeja.
 
+**Avisos no seu celular (ntfy):** com o **seu celular do dia a dia** no cabo (um aparelho que não é servidor), a tela
+Celular mostra **Receber os avisos do servidor neste celular** (também em Ferramentas). O app pega o tópico do servidor
+(pelo resultado da instalação ou pelo SSH), abre a Play Store no ntfy e espera você instalar, assina o tópico pelo link
+`ntfy://ntfy.sh/<tópico>`, manda um teste e confere se a notificação chegou. No celular pessoal ele **não mexe em mais
+nada**. O resultado da instalação também mostra o tópico com esse botão.
+
 **Backup no PC:** o servidor faz backup todo dia; o app copia o último de cada servidor para
 `%LOCALAPPDATA%\ServidorCelular\backups\<servidor>\` (guarda 7), ao abrir e a cada 6 h, pelo SSH. No cartão do servidor:
 "último backup no PC", **Copiar backup agora** e, sem acesso SSH configurado, **Configurar acesso SSH** (apelido do

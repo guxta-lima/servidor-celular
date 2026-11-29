@@ -142,6 +142,18 @@ public partial class PaginaCelular : Page
             acoes.Add(B.Botao("Instalar o servidor neste celular", SymbolRegular.Rocket24, () => Ui.Navegar(typeof(PaginaInstalar)), ControlAppearance.Primary));
         acoes.Add(B.Botao("Atualizar", SymbolRegular.ArrowClockwise24, () => MonitorCelular.Atual.Atualizar()));
         Corpo.Children.Add(B.Botoes(acoes.ToArray()));
+
+        // não é servidor: pode ser o celular do dia a dia, que recebe os avisos do servidor
+        if (!i.TemServidor)
+        {
+            var topo = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            topo.Children.Add(new SymbolIcon(SymbolRegular.Alert24) { FontSize = 22, Foreground = B.Verde, Margin = new Thickness(0, 0, 10, 0) });
+            topo.Children.Add(B.T("É o seu celular do dia a dia?", "Texto", 15, (System.Windows.Media.Brush)FindResource("TextFillColorPrimaryBrush"), FontWeights.SemiBold));
+            Corpo.Children.Add(B.Cartao(B.Pilha(topo,
+                B.T("Receba nele os avisos do servidor (site fora do ar, disco cheio, backup que falhou) pelo app ntfy, grátis. O app só abre a Play Store e o ntfy neste celular: não muda mais nada nele.", "Rotulo"),
+                B.Botoes(B.Botao("Receber os avisos do servidor neste celular", SymbolRegular.Alert24, () => PaginaAvisos.Abrir()))),
+                margem: new Thickness(0, 12, 0, 12)));
+        }
     }
 
     static async Task ComoFormatar()

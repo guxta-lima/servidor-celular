@@ -145,9 +145,9 @@ ficar ✔.
 Detalhes e cuidados em [VPS.md](VPS.md). O resumo:
 
 1. **DNS**: crie um registro `A` do seu subdomínio (ex.: `painel.seudominio.com.br`) para o IP da VPS.
-2. **Túnel**: em `vps/tunel-a5/compose.yml`, cole a chave pública do celular (`cat ~/.ssh/tunel_vps.pub`) e rode
-   `docker compose up -d`. Depois aplique a restrição de `vps/tunel-a5/authorized_keys.exemplo`, para a chave só
-   publicar portas.
+2. **Túnel**: suba o hub (`vps/tunel-hub`, ver VPS.md) e cadastre o celular com
+   `tunel-hub adicionar NOME DOMINIO "$(cat ~/.ssh/tunel_vps.pub)"` — a chave fica travada na faixa de portas dele.
+   No celular, ponha a faixa mostrada em `TUNEL_BASE` (`~/.config/servidor-celular.env`).
 3. **Rota reserva**: em `vps/tunel-ws`, rode `docker compose up -d --build`.
 4. **Caddy**: acrescente o trecho do `vps/Caddyfile.exemplo`, com o seu domínio e um caminho `_tunel-…` aleatório.
    Use o mesmo caminho no `TUNEL_WS_URL` do celular.
@@ -160,7 +160,7 @@ Host celular-fora
     HostName celular
     Port 8022
     User USUARIO-DO-TERMUX
-    ProxyCommand ssh SUA-VPS docker exec -i tunel-a5 nc 127.0.0.1 8022
+    ProxyCommand ssh SUA-VPS docker exec -i tunel-hub nc 127.0.0.1 10022
     IdentityFile ~/.ssh/id_ed25519_celular
     HostKeyAlias [IP-DO-CELULAR]:8022
 ```

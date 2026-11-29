@@ -47,6 +47,9 @@ também avisa no 🔔 quando:
 
 - **Login em duas etapas (opcional):** com ele ligado, a senha sozinha não entra; o código de 6 dígitos (TOTP, 30 s)
   é conferido no servidor, não pode ser reusado, e código errado conta como tentativa para o bloqueio de força bruta.
+- **Avisos (ntfy):** o ntfy.sh é público — quem souber o nome do tópico lê os avisos. Por isso o tópico é aleatório
+  (`servidor-` + 12 caracteres hex) e os avisos não levam senhas, só o tipo de problema e o nome do aparelho. Quer
+  privacidade total? Rode um servidor ntfy próprio e troque o endereço em Sistema → avisos.
 - **Backups têm segredos:** `~/backups` (no celular, pasta 700, arquivos 600) e a cópia no PC levam `config.env`,
   `db.env`, chaves SSH e os bancos. Baixar pelo painel é só para administrador e fica no histórico de acessos.
 - **Atualização:** só baixa do GitHub do projeto, confere a sintaxe de tudo antes, nunca volta para versão mais velha

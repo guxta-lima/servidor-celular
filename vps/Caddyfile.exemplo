@@ -1,5 +1,6 @@
 # Trecho para o Caddyfile da VPS (Caddy em Docker, na rede "edge").
-# Troque painel.seudominio.com.br e o caminho _tunel-XXXXXXXXXXXXXXXX (aleatório: openssl rand -hex 8).
+# Com o hub de túneis, os blocos de cada celular são GERADOS pelo "tunel-hub aplicar" (entre as marcas
+# "# >>> tunel-hub" e "# <<< tunel-hub"). Este exemplo mostra como fica o bloco de um celular na faixa 10000.
 
 (seguranca) {
 	header {
@@ -22,12 +23,12 @@ painel.seudominio.com.br {
 		reverse_proxy tunel-ws:8080
 	}
 	handle {
-		reverse_proxy tunel-a5:8090
+		reverse_proxy tunel-hub:10090
 	}
 }
 
 # (opcional) um site do celular num subdomínio próprio, porta do site no celular:
 # loja.seudominio.com.br {
 # 	import seguranca
-# 	reverse_proxy tunel-a5:8081
+# 	reverse_proxy tunel-hub:10081
 # }

@@ -80,7 +80,7 @@ public static partial class Backups
     }
 
     /// <summary>Opções de conexão comuns ao ssh e ao scp (o scp usa -P para a porta).</summary>
-    static (string ssh, string scp, string alvo)? Conexao(Servidor s)
+    internal static (string ssh, string scp, string alvo)? Conexao(Servidor s)
     {
         const string comum = "-o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new";
         if (s.ApelidoSsh.Trim() != "") return (comum, comum, s.ApelidoSsh.Trim());

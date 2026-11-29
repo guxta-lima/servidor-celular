@@ -25,9 +25,12 @@ esac
 trap 'pkill -P $$; exit 0' TERM INT
 modo=${TUNEL_MODO:-direto}; falhas=0   # TUNEL_MODO=reserva tunel-vps start  -> força a rota pela 443
 while :; do
-  ARGS=(-R 127.0.0.1:8022:127.0.0.1:8022)
+  # TUNEL_BASE (hub de túneis com vários celulares): cada celular publica na própria faixa da VPS,
+  # porta local P → BASE + (P - 8000)  (painel 8090 → BASE+90, SSH 8022 → BASE+22). Sem TUNEL_BASE, publica igual (P → P).
+  BASE=${TUNEL_BASE:-0}; fora() { [ "$BASE" -gt 0 ] && echo $((BASE + $1 - 8000)) || echo "$1"; }
+  ARGS=(-R "127.0.0.1:$(fora 8022):127.0.0.1:8022")
   for f in $PREFIX/etc/nginx/sites/*.conf; do
-    p=$(grep -m1 -oE 'listen [0-9]+' "$f" | awk '{print $2}'); [ -n "$p" ] && ARGS+=(-R "0.0.0.0:$p:127.0.0.1:$p")
+    p=$(grep -m1 -oE 'listen [0-9]+' "$f" | awk '{print $2}'); [ -n "$p" ] && ARGS+=(-R "0.0.0.0:$(fora "$p"):127.0.0.1:$p")
   done
   OPTS=(-N -i "$CHAVE" -p $PORTA -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3
         -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts_vps

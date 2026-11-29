@@ -19,8 +19,14 @@ public class Servidor : INotifyPropertyChanged
     /// <summary>Apelido do ~/.ssh/config (ex.: "a5"). Se preenchido, vale mais que IP + usuário.</summary>
     public string ApelidoSsh { get; set; } = "";
 
+    string _topico = "";
+    /// <summary>Tópico do ntfy em que o servidor manda os avisos do vigia (vazio = ainda não sabemos).</summary>
+    public string TopicoNtfy { get => _topico; set { _topico = value ?? ""; Av(); Av(nameof(AvisosTexto)); } }
+    /// <summary>"avisos: ntfy ✔" no cartão do Início (vazio se não há tópico).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string AvisosTexto => TopicoNtfy.Trim() != "" ? "avisos: ntfy ✔" : "";
+
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool TemAcessoSsh => ApelidoSsh.Trim() != "" || (IpLocal.Trim() != "" && UsuarioSsh.Trim() != "");
+    public bool TemAcessoSsh =>ApelidoSsh.Trim() != "" || (IpLocal.Trim() != "" && UsuarioSsh.Trim() != "");
 
     string _backupTexto = "", _backupErro = ""; bool _copiando;
     /// <summary>"último backup no PC: …" (vazio se ainda não há nenhum).</summary>
@@ -63,7 +69,7 @@ public static class Servidores
     public static void Salvar() =>
         File.WriteAllText(Arquivo, JsonSerializer.Serialize(Lista, new JsonSerializerOptions { WriteIndented = true }));
 
-    public static Servidor Adicionar(string nome, string url, string aparelho = "", string ip = "", string ssh = "")
+    public static Servidor Adicionar(string nome, string url, string aparelho = "", string ip = "", string ssh = "", string topicoNtfy = "")
     {
         url = Normalizar(url);
         var s = Lista.FirstOrDefault(x => x.Url.Equals(url, StringComparison.OrdinalIgnoreCase));
@@ -72,6 +78,7 @@ public static class Servidores
         if (aparelho != "") s.Aparelho = aparelho;
         if (ip != "") s.IpLocal = ip;
         if (ssh != "") s.UsuarioSsh = ssh;
+        if (topicoNtfy != "") s.TopicoNtfy = topicoNtfy;
         Salvar(); _ = Conferir(s);
         return s;
     }

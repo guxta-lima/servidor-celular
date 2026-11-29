@@ -63,8 +63,10 @@ O `cloudflared` reconecta sozinho, liga no boot e o vigia avisa se cair. Comando
    do celular e o domínio. O resumo:
    - instalar Docker;
    - liberar as portas 22, 80, 443 e 2222 no UFW;
-   - subir **Caddy** (HTTPS automático) + **tunel-a5** (SSH só para túnel) + **tunel-ws** (rota reserva pela 443);
-   - **travar a chave** do celular para só publicar portas (`restrict,port-forwarding,permitopen="127.0.0.1:9"`).
+   - subir o **hub de túneis** (`tunel-hub`, SSH só para túnel — um container para todos os seus celulares) + **Caddy**
+     (HTTPS automático) + **tunel-ws** (rota reserva pela 443);
+   - `tunel-hub adicionar`: **trava a chave** do celular na faixa de portas dele e cria o HTTPS do domínio.
+   - Mais celulares na mesma VPS: só outro `tunel-hub adicionar`.
    - Modelos também em `vps/` e explicação em [VPS.md](VPS.md).
 4. **No painel:** **Acesso** → **VPS própria** → endereço, IP da VPS e porta 2222 → **testar** (confere o DNS e se a VPS
    responde) → **salvar e conectar**.

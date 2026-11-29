@@ -42,7 +42,10 @@
 
       <TextBlock Text="Requisitos" Style="{StaticResource Secao}" />
       <TextBlock Style="{StaticResource Texto}"
-                 Text="• PC: Windows 10 (1809+) ou 11, 64 bits, com internet.&#x0a;• Celular: Android 7+, 2 GB de RAM (ou mais), 3 GB livres, Wi-Fi, cabo USB de dados.&#x0a;• Opcional: um domínio (~R$ 40/ano) para acessar de fora com endereço bonito." />
+                 Text="• PC: Windows 10 (1809+) ou 11, 64 bits, com internet.&#x0a;• Celular: Android 7+, 2 GB de RAM (ou mais), 3 GB livres, Wi-Fi, cabo USB de dados.&#x0a;• Opcional: um domínio (~R$ 40/ano) para acessar de fora com endereço bonito.&#x0a;• Opcional: o app ntfy (grátis, Play Store) no seu celular do dia a dia, para receber os avisos do servidor." />
+      <WrapPanel Margin="0,10,0,0">
+        <ui:Button Content="App ntfy (avisos)" Icon="{ui:SymbolIcon Alert24}" Margin="0,0,8,8" Tag="https://ntfy.sh" Click="Link_Click" />
+      </WrapPanel>
 
       <TextBlock Text="Links" Style="{StaticResource Secao}" />
       <WrapPanel>

@@ -18,6 +18,8 @@ configurado pelo próprio painel, no menu **Acesso** (ver [ACESSO.md](ACESSO.md)
 **Requisitos do celular:** Android 7 ou mais novo, de preferência com 2 GB de RAM ou mais e 4 GB livres. Não precisa
 de root. Ideal é usar um aparelho dedicado a ser servidor.
 
+**No seu celular do dia a dia (opcional, recomendado):** o app **ntfy** ([Play Store](https://play.google.com/store/apps/details?id=io.heckel.ntfy), [F-Droid](https://f-droid.org/packages/io.heckel.ntfy/), [iPhone](https://apps.apple.com/app/ntfy/id1625396347)). É por ele que o servidor te avisa quando algo dá errado. Grátis e sem cadastro.
+
 **Só Android.** iPhone e iPad (iOS) ainda não funcionam: o servidor roda dentro do Termux, que só existe no Android.
 
 ---
@@ -42,6 +44,9 @@ de root. Ideal é usar um aparelho dedicado a ser servidor.
    `%LOCALAPPDATA%\ServidorCelular\credenciais-MODELO.txt`. O servidor entra na sua lista (tela **Início**).
 7. **Abrir o painel** (dentro do próprio app). Entre com `root` e a senha inicial: o painel pede para você **criar a sua
    conta de administrador** (seu nome e sua senha) e desativa o `root`. Depois, vá em **Acesso**.
+8. **Avisos no seu celular:** plugue o **seu celular do dia a dia** no cabo, escolha-o na tela **Celular** e toque em
+   **Receber os avisos do servidor neste celular**. O app abre a Play Store no ntfy (você toca em Instalar), assina o tópico
+   do servidor e manda um teste. Ele não mexe em mais nada no seu celular.
 
 Depois de instalado, o app continua útil: abre o painel de cada servidor, **espelha a tela** do celular (scrcpy, pelo
 cabo ou Wi-Fi), abre o SSH, reinicia o celular, restaura os apps removidos e fica na bandeja avisando quando um
@@ -121,6 +126,8 @@ servidor cai e volta. Detalhes em [APP-WINDOWS.md](APP-WINDOWS.md).
 | Acesso de fora | painel → **Acesso** ([ACESSO.md](ACESSO.md)) |
 | App do painel | gere o APK (`app-android/compilar.sh`) ou baixe em `http://IP-DO-CELULAR:8090/app.apk`, se publicado. Na primeira abertura ele pergunta o endereço |
 | Publicar sites | painel → Acoplar / Sites → publicar; endereço público fixo em Sites → gerenciar → compartilhar |
+| Avisos no seu celular | o servidor já vem com um tópico do **ntfy** (aparece no fim da instalação e em painel → Sistema → avisos). Instale o app ntfy e assine o tópico — no celular, o botão **assinar com um toque** faz isso. Telegram também dá |
+| Backups | todo dia às 3h, em `~/backups` (painel → Sistema → backups); o app do Windows copia para o PC |
 | Testes | no PC: `testes/.env` + `bash testes/testar-servidor.sh` |
 
 O que foi feito no projeto original (e os erros pelo caminho) está no [HISTORICO.md](HISTORICO.md).
