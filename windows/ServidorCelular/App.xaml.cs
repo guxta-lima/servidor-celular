@@ -15,13 +15,15 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         // uma instância só: a segunda só traz a janela da primeira para frente
-        _unica = new Mutex(true, "ServidorCelular.App.Unica", out var primeira);
+        // em modo de teste (SERVIDOR_CELULAR_TESTE=1) roda ao lado do app instalado
+        var sufixo = Atualizacao.Teste ? ".Teste" : "";
+        _unica = new Mutex(true, "ServidorCelular.App.Unica" + sufixo, out var primeira);
         if (!primeira)
         {
-            using var ev = EventWaitHandle.OpenExisting("ServidorCelular.App.Mostrar");
+            using var ev = EventWaitHandle.OpenExisting("ServidorCelular.App.Mostrar" + sufixo);
             ev.Set(); Shutdown(); return;
         }
-        var mostrar = new EventWaitHandle(false, EventResetMode.AutoReset, "ServidorCelular.App.Mostrar");
+        var mostrar = new EventWaitHandle(false, EventResetMode.AutoReset, "ServidorCelular.App.Mostrar" + sufixo);
         new Thread(() => { while (true) { mostrar.WaitOne(); Dispatcher.Invoke(MostrarJanela); } }) { IsBackground = true }.Start();
 
         DispatcherUnhandledException += (_, a) =>
@@ -41,6 +43,8 @@ public partial class App : Application
             online ? Forms.ToolTipIcon.Info : Forms.ToolTipIcon.Warning);
         Servidores.IniciarVigia();
         MonitorCelular.Atual.Iniciar();
+        Atualizacao.Iniciar();
+        Backups.Iniciar();
 
         var janela = new MainWindow();
         MainWindow = janela;
@@ -56,11 +60,30 @@ public partial class App : Application
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Abrir", null, (_, _) => MostrarJanela());
         menu.Items.Add("Conferir servidores agora", null, async (_, _) => await Servidores.ConferirTodos());
+        menu.Items.Add("Procurar atualização", null, async (_, _) => await ProcurarAtualizacao());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Sair", null, (_, _) => Sair());
         Bandeja.ContextMenuStrip = menu;
         Bandeja.DoubleClick += (_, _) => MostrarJanela();
         Bandeja.BalloonTipClicked += (_, _) => MostrarJanela();
+    }
+
+    /// <summary>Pelo menu da bandeja: procura versão nova e diz o resultado.</summary>
+    static async Task ProcurarAtualizacao()
+    {
+        switch (await Atualizacao.Consultar(false))
+        {
+            case ResultadoConsulta.Disponivel:
+                MostrarJanela(); Ui.Navegar(typeof(Paginas.PaginaInicio));
+                Avisar($"Versão {Atualizacao.Disponivel!.Texto} disponível", "Clique em Atualizar agora, no topo da tela Início.");
+                break;
+            case ResultadoConsulta.MaisNova:
+                Avisar("Você está na versão mais nova", $"Versão {Atualizacao.AtualTexto}.");
+                break;
+            default:
+                Avisar("Não deu para procurar agora", "Sem resposta do GitHub. O app tenta de novo sozinho mais tarde.");
+                break;
+        }
     }
 
     public static void Avisar(string titulo, string texto, Forms.ToolTipIcon icone = Forms.ToolTipIcon.Info)

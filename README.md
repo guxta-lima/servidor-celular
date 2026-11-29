@@ -36,7 +36,10 @@ sozinho** e não precisa de root.
 | 🚀 **Publica qualquer site** | estático, PHP ou Spring Boot (`.jar`) — por upload, `git push`, GitHub ou link |
 | 🌍 **Acesso de qualquer lugar** | só rede local, **Cloudflare Tunnel** (grátis) ou **VPS própria** — com assistente passo a passo |
 | 🔗 **Link direto para o site** | `seudominio/loja` abre direto no site — perfeito para mandar para alguém |
-| 🔔 **Se cuida sozinho** | vigia a cada minuto: religa o que cai e avisa no sininho |
+| 🔔 **Se cuida sozinho** | vigia a cada minuto: religa o que cai e avisa no sininho — e no seu celular, por **Telegram ou ntfy** |
+| 💾 **Backup todo dia** | sites, bancos e configuração às 3h; guarda 7 e o app do Windows copia o último para o PC |
+| ⬆️ **Atualiza por um botão** | o painel avisa a versão nova e atualiza; se algo falhar, volta sozinho |
+| 🔐 **Login em duas etapas** | código de 6 dígitos do Google Authenticator (opcional, por usuário) |
 | 🛡️ **Seguro** | firewall da rede local, bloqueio de força bruta, HTTPS, túnel com chave restrita, nenhum segredo no Git |
 | 🔋 **Feito para celular** | modo bateria, tela preta ligada, reinício remoto, consumo de ~1 GB/mês parado |
 | 🖥️ **App para Windows** | instala tudo pelo cabo, reconhece o celular, espelha a tela e avisa quando algo cai |

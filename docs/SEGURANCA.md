@@ -45,6 +45,12 @@ também avisa no 🔔 quando:
 
 ## Recomendações
 
+- **Login em duas etapas (opcional):** com ele ligado, a senha sozinha não entra; o código de 6 dígitos (TOTP, 30 s)
+  é conferido no servidor, não pode ser reusado, e código errado conta como tentativa para o bloqueio de força bruta.
+- **Backups têm segredos:** `~/backups` (no celular, pasta 700, arquivos 600) e a cópia no PC levam `config.env`,
+  `db.env`, chaves SSH e os bancos. Baixar pelo painel é só para administrador e fica no histórico de acessos.
+- **Atualização:** só baixa do GitHub do projeto, confere a sintaxe de tudo antes, nunca volta para versão mais velha
+  e restaura a cópia se o painel não responder depois.
 - **Primeiro acesso obrigatório:** quem entra com a senha inicial do servidor só consegue criar a própria conta de
   administrador (nome e senha de 8+ caracteres, diferente da inicial). Até isso, a API recusa tudo (HTTP 428), os sites
   privados `/s/` e a tela remota ficam fechados. Ao criar, o `root` é desativado. Com `AVISO_SENHA_INICIAL=0` no

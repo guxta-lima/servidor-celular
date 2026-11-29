@@ -1,0 +1,69 @@
+# Confere a cada push e pull request que nada quebrou:
+# o app de Windows compila, os PHP do painel e os JS não têm erro de sintaxe, e os scripts do celular são bash válido.
+name: Verificar
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app-windows:
+    name: App para Windows (dotnet build)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Compilar em Release
+        run: dotnet build windows/ServidorCelular/ServidorCelular.csproj -c Release -nologo
+
+  sintaxe:
+    name: Sintaxe (PHP, JS e scripts do celular)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: php -l no painel/api
+        run: |
+          falhou=0
+          for f in painel/api/*.php; do
+            php -l "$f" || falhou=1
+          done
+          exit $falhou
+
+      - name: node --check nos JS do painel e da demonstração
+        run: |
+          shopt -s nullglob
+          falhou=0
+          for f in painel/public/*.js docs/demo/demo-*.js; do
+            case "$f" in *.legado.js) continue ;; esac
+            echo "$f"
+            node --check "$f" || falhou=1
+          done
+          exit $falhou
+
+      - name: bash -n nos scripts do celular
+        run: |
+          falhou=0
+          for f in celular/bin/* celular/*.sh; do
+            [ -f "$f" ] || continue
+            echo "$f"
+            bash -n "$f" || falhou=1
+          done
+          exit $falhou

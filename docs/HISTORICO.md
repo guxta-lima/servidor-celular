@@ -913,6 +913,25 @@ agora monta uma lista com todos (ADB + dispositivos USB do Windows, casados pelo
 interface MTP do mesmo aparelho, achada pelo `ParentIdPrefix` no registro). As telas ganharam um seletor; o último
 plugado vira o escolhido. Novo atalho `ServidorCelular.exe --pagina celular`.
 
+## Fase — manutenção: backup, atualizar, avisos e duas etapas (29/11)
+
+**Pedido:** "pode começar todos, modo autônomo" (a lista de melhorias sugeridas).
+
+- **Backup diário** (`celular/bin/backup`, agenda no vigia): 46 MB em 13 s no A5; painel lista, baixa e apaga; o app do
+  Windows copia o último para o PC pelo SSH (guarda 7).
+- **Atualizar o servidor** (`celular/bin/atualizar-servidor` + botão no painel): baixa a versão publicada, confere tudo,
+  guarda cópia, aplica e testa; se o painel não responder, volta sozinho. *Erro achado antes de usar:* o painel
+  ofereceria "atualizar" para a 2.1.2, que é **mais velha** que o código do A5 e apagaria as funções novas. *Acerto:* a
+  versão vai no código (`VERSAO_SERVIDOR`) e o script recusa voltar versão. Modo `ATUALIZAR_SIMULAR=1` para testar.
+- **Avisos no celular** por ntfy (sem cadastro) e Telegram; o teste real chegou ao ntfy (HTTP 200).
+- **Login em duas etapas** (TOTP próprio, conferido com o vetor da RFC 6238). Sem código QR: baixar uma biblioteca
+  de terceiros foi barrado no modo autônomo; a tela mostra a chave para digitar no app autenticador.
+- **App do Windows** avisa e instala versão nova; **CI no GitHub** (build do app, `php -l`, `node --check`, `bash -n`).
+- **Celular (largura 375 px):** só o cartão "bloquear IP" passava da tela; os campos agora quebram linha.
+- Testes: **129 de 129** (21 novos).
+- *Não feito:* instalação completa num aparelho limpo (precisa de um aparelho sem uso); a etapa "aplicar" da
+  atualização só pode ser testada de verdade quando sair uma versão mais nova que a 2.2.0.
+
 ## Lições aprendidas
 
 1. **`pkill -f` e `stop` no mesmo comando derrubam a própria sessão SSH.** O padrão casa com a linha de comando do shell remoto que está rodando o próprio comando. Isso aconteceu com o `cloudflared`, o `tunel-vps stop` e o `mariadbd`. Coloque o comando num arquivo de script, ou use `pkill -f "bin/mariadb[d]"`.

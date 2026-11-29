@@ -20,7 +20,11 @@ async function api(a, { method = "GET", body, query = "" } = {}) {
     mostrarLogin();
     throw new Error("sess\xE3o expirada");
   }
-  if (!r.ok || j.ok === false) throw new Error(j.erro || `erro ${r.status}`);
+  if (!r.ok || j.ok === false) {
+    const x = new Error(j.erro || `erro ${r.status}`);
+    x.dados = j;
+    throw x;
+  }
   return j;
 }
 function toast(msg, tipo = "ok") {
@@ -49,22 +53,28 @@ function mostrarLogin() {
   setTimeout(() => $("[name=user]").focus(), 300);
 }
 $("#form-login").addEventListener("submit", async (e) => {
+  var _a, _b;
   e.preventDefault();
   const f = e.target, btn = $("button", f), err = $("#login-err");
   btn.disabled = true;
   err.textContent = "";
   try {
-    const j = await api("login", { method: "POST", body: { user: f.user.value.trim(), pass: f.pass.value } });
+    const j = await api("login", { method: "POST", body: { user: f.user.value.trim(), pass: f.pass.value, codigo: ((_a = f.codigo) == null ? void 0 : _a.value.trim()) || "" } });
     st.csrf = j.csrf;
     st.user = j.user;
     st.papel = j.papel;
     st.senhaFraca = !!j.senha_fraca;
     f.reset();
+    $("#login-codigo").hidden = true;
     if (j.primeiro_acesso) return mostrarPrimeiro();
     iniciarApp();
     const voltar = new URLSearchParams(location.search).get("voltar");
     if (voltar && voltar.startsWith("/s/")) location.href = voltar;
   } catch (x) {
+    if ((_b = x.dados) == null ? void 0 : _b.precisa_codigo) {
+      $("#login-codigo").hidden = false;
+      setTimeout(() => f.codigo.focus(), 50);
+    }
     err.textContent = "\u2717 " + x.message;
     const c = $(".login-card");
     c.classList.remove("shake");

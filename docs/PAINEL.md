@@ -15,6 +15,8 @@ HTML/CSS/JS puro sem framework, API em PHP puro e dados em JSON. Pensado para ro
 | **Servidor** | aparelho, CPU por núcleo + temperatura, memória/swap, disco por pasta, bateria, rede, portas, processos; limpar caches; **reiniciar o celular** |
 | **Aparelho** | dados do aparelho e tela remota (noVNC pelo próprio painel, só admin) |
 | **Segurança** | sessões ativas, histórico de acessos, bloqueios, IPs bloqueados, política de senhas, **proteções do servidor** (checklist), **firewall da rede local** |
+| **Sistema → manutenção** | **backups** (todo dia na hora escolhida, guarda N, baixar/apagar, fazer agora); **atualizar o servidor** (versão instalada × publicada, aplica com cópia de segurança e volta sozinho se falhar); **avisos no seu celular** (ntfy e/ou Telegram, nível, avisar quando resolver, testar) |
+| **Segurança → login em duas etapas** | cada usuário liga para a própria conta: chave para o Google Authenticator (ou Authy/Microsoft) e confirmação com o código |
 | **Primeiro acesso** | quem entra com a senha inicial do servidor cria a própria conta de administrador antes de qualquer coisa; o `root` é desativado |
 | **Usuários** | **login mestre dos sistemas** (no topo: escolha login + senha → cadastra no banco de cada site, com o resultado de cada um); criar/editar/desativar usuários e papéis |
 | 🔔 | notificações do vigia (agora + histórico, marcar lidas, conferir agora) |
@@ -52,6 +54,10 @@ Todas as chamadas são `GET/POST /api?a=AÇÃO` com JSON. Escrita exige o cabeç
   `ips`, `ip_bloquear`, `ip_desbloquear`, `politica`
 - **Compartilhar**: `comp_listar`, `comp_criar`, `comp_revogar`, `pub_salvar`, `pub_remover` (endereço público); públicos: `comp_info`, `comp_entrar`, `comp_baixar`,
   `comp_check` (nginx)
+- **Manutenção** (admin): `backup_info`, `backup_agora`, `backup_config`, `backup_baixar` (GET `&nome=`), `backup_apagar`,
+  `atualizar_info` (`&forcar=1`), `atualizar_aplicar` (`{versao}`), `atualizar_estado`, `avisos_info`, `avisos_salvar`,
+  `avisos_telegram_chat`, `avisos_testar`. **Duas etapas** (qualquer papel, na própria conta): `totp_info`, `totp_gerar`,
+  `totp_ativar` (`{codigo}`), `totp_desativar` (`{codigo}`); `login` aceita `codigo` e responde `precisa_codigo`.
 - **Primeiro acesso**: `login` e `me` devolvem `primeiro_acesso`; `primeiro_admin` (`{user, senha}`) cria o admin e troca a sessão. Até lá, as outras ações respondem 428.
 - **Login mestre**: `mestre_info`, `mestre_salvar`, `mestre_aplicar`
 - **Vigia**: `alertas`, `alertas_lidos`, `alertas_vigiar`, `alertas_seguranca`

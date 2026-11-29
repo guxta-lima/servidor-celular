@@ -157,6 +157,44 @@ if [ $COMPLETO = 1 ]; then
   POL=$(api $L/api?a=politica)
   t "política: senha proibida recusada" "api -H 'Content-Type: application/json' -d '{\"min\":4,\"proibidas\":[\"zzproibida\"]}' $L/api?a=politica >/dev/null; api -H 'Content-Type: application/json' -d '{\"user\":\"zz-pol\",\"papel\":\"leitura\",\"senha\":\"zzproibida\"}' $L/api?a=usuario_salvar | grep -q proibidas"
   api -H 'Content-Type: application/json' -d "$(echo "$POL" | sed -E 's/.*"min":([0-9]+),"proibidas":(\[[^]]*\]).*/{"min":\1,"proibidas":\2}/')" $L/api?a=politica >/dev/null
+
+  echo "== 15. Manutenção: backup, atualizar, avisos e duas etapas"
+  totp() { python -c "import hmac,hashlib,struct,time,base64,sys; k=base64.b32decode(sys.argv[1]); h=hmac.new(k,struct.pack('>Q',int(time.time())//30),hashlib.sha1).digest(); o=h[19]&15; print('%06d'%((struct.unpack('>I',h[o:o+4])[0]&0x7fffffff)%1000000))" "$1"; }
+  t "TOTP do servidor bate com o padrão (RFC 6238)" "ssh -o BatchMode=yes $CEL 'cd ~/painel/api && php -r \"const HOME_DIR=\\\"/tmp\\\"; const DATA=\\\"/tmp\\\"; function ler_json(\\\$f,\\\$p=[]){return \\\$p;} require \\\"manutencao.php\\\"; echo totp_codigo(base32_codificar(\\\"12345678901234567890\\\"), 1);\"' | grep -qx 287082"
+  t "backups: lista e agenda" "api $L/api?a=backup_info | grep -q '\"config\"'"
+  N0=$(api $L/api?a=backup_info | grep -o '"nome":"backup-[^"]*"' | wc -l)
+  t "fazer backup agora" "api -H 'Content-Type: application/json' -d '{}' $L/api?a=backup_agora | grep -q começou"
+  sleep 40
+  B=$(api $L/api?a=backup_info)
+  t "backup terminou com sucesso" "echo '$B' | grep -q '\"resultado\":\"ok\"'"
+  BN=$(echo "$B" | grep -o '"nome":"backup-[^"]*"' | head -1 | cut -d'"' -f4)
+  t "baixar o backup pelo painel (tar válido com sites e bancos)" "api '$L/api?a=backup_baixar&nome=$BN' -o /tmp/zzbk.tgz && tar tzf /tmp/zzbk.tgz | grep -q bancos.sql && tar tzf /tmp/zzbk.tgz | grep -q '^sites/'"
+  rm -f /tmp/zzbk.tgz
+  t "baixar backup sem login é recusado" "[ \"\$(cod '$L/api?a=backup_baixar&nome=$BN')\" = 401 ]"
+  t "nome de backup inválido é recusado" "api '$L/api?a=backup_baixar&nome=../../painel/config.env' | grep -q 'não encontrado'"
+  t "atualizar: consulta a versão no GitHub" "api '$L/api?a=atualizar_info&forcar=1' | grep -q '\"tag\":\"v'"
+  t "atualizar: versão inválida recusada" "api -H 'Content-Type: application/json' -d '{\"versao\":\"; rm -rf ~\"}' $L/api?a=atualizar_aplicar | grep -q inválida"
+  TOP="zz-teste-$(date +%s)$RANDOM"
+  t "avisos: salvar ntfy" "api -H 'Content-Type: application/json' -d '{\"ntfy_topico\":\"$TOP\"}' $L/api?a=avisos_salvar | grep -q ligados"
+  t "avisos: teste chega no ntfy (200)" "api -H 'Content-Type: application/json' -d '{}' $L/api?a=avisos_testar | grep -q '\"ok\":true,\"cod\":\"200\"'"
+  t "avisos: token inválido do Telegram recusado" "api -H 'Content-Type: application/json' -d '{\"telegram_token\":\"abc\"}' $L/api?a=avisos_salvar | grep -q formato"
+  api -H 'Content-Type: application/json' -d '{"ntfy_topico":""}' $L/api?a=avisos_salvar >/dev/null
+  t "avisos: desligar" "api $L/api?a=avisos_info | grep -q '\"ntfy_topico\":\"\"'"
+  # duas etapas com um usuário temporário
+  J2=$(mktemp)
+  api -H 'Content-Type: application/json' -d '{"user":"zz-2fa","papel":"leitura","senha":"zz2fa-senha1"}' $L/api?a=usuario_salvar >/dev/null
+  C2=$(curl -s -c $J2 -b $J2 -H 'Content-Type: application/json' -d '{"user":"zz-2fa","pass":"zz2fa-senha1"}' "$L/api?a=login" | sed -nE 's/.*"csrf":"([^"]+)".*/\1/p')
+  SEG=$(curl -s -b $J2 -H "X-CSRF: $C2" -H 'Content-Type: application/json' -d '{}' "$L/api?a=totp_gerar" | sed -nE 's/.*"segredo":"([A-Z2-7]+)".*/\1/p')
+  t "duas etapas: gera a chave" "[ -n \"$SEG\" ]"
+  t "duas etapas: código errado não liga" "curl -s -b $J2 -H 'X-CSRF: $C2' -H 'Content-Type: application/json' -d '{\"codigo\":\"000000\"}' $L/api?a=totp_ativar | grep -q errado"
+  t "duas etapas: código certo liga" "curl -s -b $J2 -H 'X-CSRF: $C2' -H 'Content-Type: application/json' -d '{\"codigo\":\"'\$(totp $SEG)'\"}' $L/api?a=totp_ativar | grep -q ligado"
+  t "login sem o código pede o código" "curl -s -H 'Content-Type: application/json' -d '{\"user\":\"zz-2fa\",\"pass\":\"zz2fa-senha1\"}' $L/api?a=login | grep -q precisa_codigo"
+  t "login com código errado é recusado" "curl -s -H 'Content-Type: application/json' -d '{\"user\":\"zz-2fa\",\"pass\":\"zz2fa-senha1\",\"codigo\":\"111111\"}' $L/api?a=login | grep -q 'Código errado'"
+  sleep 31
+  t "login com o código certo entra" "curl -s -H 'Content-Type: application/json' -d '{\"user\":\"zz-2fa\",\"pass\":\"zz2fa-senha1\",\"codigo\":\"'\$(totp $SEG)'\"}' $L/api?a=login | grep -q '\"csrf\"'"
+  t "excluir usuário temporário (duas etapas)" "api -H 'Content-Type: application/json' -d '{\"user\":\"zz-2fa\"}' $L/api?a=usuario_excluir | grep -q excluído"
+  # o vigia tem o gancho do backup e não quebrou
+  t "vigia roda sem erro com os ganchos novos" "ssh -o BatchMode=yes $CEL 'php ~/painel/api/index.php vigiar; echo fim' | grep -q fim"
 fi
 
 echo "== 9. Acesso de fora (VPS)"

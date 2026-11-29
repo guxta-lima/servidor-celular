@@ -14,7 +14,7 @@ async function api(a, { method = 'GET', body, query = '' } = {}) {
   try { r = await fetch(`api?a=${a}${query}`, opt); } catch { throw new Error('sem conexão com o servidor'); }
   const j = await r.json().catch(() => ({ ok: false, erro: 'resposta inválida' }));
   if (r.status === 401 && a !== 'login') { mostrarLogin(); throw new Error('sessão expirada'); }
-  if (!r.ok || j.ok === false) throw new Error(j.erro || `erro ${r.status}`);
+  if (!r.ok || j.ok === false) { const x = new Error(j.erro || `erro ${r.status}`); x.dados = j; throw x; }
   return j;
 }
 
@@ -38,13 +38,15 @@ $('#form-login').addEventListener('submit', async e => {
   const f = e.target, btn = $('button', f), err = $('#login-err');
   btn.disabled = true; err.textContent = '';
   try {
-    const j = await api('login', { method: 'POST', body: { user: f.user.value.trim(), pass: f.pass.value } });
-    st.csrf = j.csrf; st.user = j.user; st.papel = j.papel; st.senhaFraca = !!j.senha_fraca; f.reset();
+    const j = await api('login', { method: 'POST', body: { user: f.user.value.trim(), pass: f.pass.value, codigo: f.codigo?.value.trim() || '' } });
+    st.csrf = j.csrf; st.user = j.user; st.papel = j.papel; st.senhaFraca = !!j.senha_fraca; f.reset(); $('#login-codigo').hidden = true;
     if (j.primeiro_acesso) return mostrarPrimeiro();
     iniciarApp();
     const voltar = new URLSearchParams(location.search).get('voltar');
     if (voltar && voltar.startsWith('/s/')) location.href = voltar;
   } catch (x) {
+    // login em duas etapas: a senha estava certa, falta o código
+    if (x.dados?.precisa_codigo) { $('#login-codigo').hidden = false; setTimeout(() => f.codigo.focus(), 50); }
     err.textContent = '✗ ' + x.message; const c = $('.login-card'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
   } finally { btn.disabled = false; }
 });

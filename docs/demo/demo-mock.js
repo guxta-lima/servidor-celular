@@ -812,7 +812,40 @@
       if (modo !== 'local') { E.agendar('tunel', 3500, true); E.tunelSubiu(t + 1500); } else E.tunelSubiu(t + 400);
       E.registrar(true, `acesso de fora: ${antes} → ${modo}`);
       return { ok: true, msg: { local: 'Modo só rede local: túneis desligados.', vps: 'Túnel da VPS ligando…', cloudflare: 'Túnel do Cloudflare ligando…' }[modo] };
+    },    // ---- manutenção (backups, atualizar, avisos, duas etapas) ----
+    backup_info: () => {
+      const M = S.manut || (S.manut = { cfg: { ligado: true, hora: 3, manter: 7 }, lista: [0, 1, 2].map(d => { const t = new Date(Date.now() - d * 864e5); t.setHours(3, 0, 12, 0);
+        return { nome: 'backup-' + t.toISOString().slice(0, 10) + '-0300.tar.gz', tamanho: 46e6 + d * 31e4, quando: t.toISOString() }; }),
+        estado: { resultado: 'ok', msg: 'backup de 46M', segundos: 13 }, rodando: false, avisos: { ntfy_topico: '', telegram_chat: '', tem_token: false, nivel: 'aviso', resolvidos: true }, totp: false });
+      return { ok: true, config: clone(M.cfg), estado: clone(M.estado), rodando: M.rodando, lista: clone(M.lista), livre: 7.8e9 };
     },
+    backup_agora: () => {
+      R.backup_info(); const M = S.manut; if (M.rodando) erro('Já tem um backup rodando.');
+      M.rodando = true;
+      setTimeout(() => { const t = new Date(); M.lista.unshift({ nome: 'backup-' + t.toISOString().slice(0, 10) + '-' + String(t.getHours()).padStart(2, '0') + String(t.getMinutes()).padStart(2, '0') + '.tar.gz', tamanho: 46.3e6, quando: t.toISOString() });
+        M.lista = M.lista.slice(0, M.cfg.manter); M.estado = { resultado: 'ok', msg: 'backup de 46M', segundos: 13 }; M.rodando = false; }, 6000);
+      E.registrar(true, 'pediu um backup'); return { ok: true, msg: 'Backup começou. Leva menos de 1 minuto.' };
+    },
+    backup_config: ({ b }) => { R.backup_info(); const c = S.manut.cfg; if ('ligado' in b) c.ligado = !!b.ligado; if ('hora' in b) c.hora = +b.hora; if ('manter' in b) c.manter = +b.manter; return { ok: true, msg: 'Agenda de backup salva.', config: clone(c) }; },
+    backup_apagar: ({ b }) => { R.backup_info(); S.manut.lista = S.manut.lista.filter(x => x.nome !== b.nome); return { ok: true, msg: 'Backup apagado.' }; },
+    atualizar_info: () => ({ ok: true, atual: { versao: 'v2.2.0' }, github: { tag: 'v2.2.0', url: 'https://github.com/guxta-lima/servidor-celular/releases', publicada: new Date().toISOString() }, tem_nova: false, estado: {} }),
+    atualizar_estado: () => ({ ok: true, estado: {} }),
+    atualizar_aplicar: () => erro('A v2.2.0 não é mais nova que a instalada (v2.2.0).'),
+    avisos_info: () => { R.backup_info(); const a = S.manut.avisos; return { ok: true, telegram_tem_token: a.tem_token, telegram_chat: a.telegram_chat, ntfy_topico: a.ntfy_topico, ntfy_servidor: 'https://ntfy.sh', nivel: a.nivel, resolvidos: a.resolvidos, sugestao_topico: 'servidor-' + Math.random().toString(16).slice(2, 14) }; },
+    avisos_salvar: ({ b }) => {
+      R.backup_info(); const a = S.manut.avisos;
+      if ('ntfy_topico' in b) { const t = String(b.ntfy_topico || '').trim(); if (t && !/^[A-Za-z0-9_-]{6,64}$/.test(t)) erro('O tópico do ntfy usa só letras, números, - e _ (6 a 64).'); a.ntfy_topico = t; }
+      if ('telegram_token' in b && b.telegram_token !== '•••') { const t = String(b.telegram_token || '').trim(); if (t && !/^\d+:[A-Za-z0-9_-]{30,}$/.test(t)) erro('O token do Telegram tem o formato 123456789:ABC… (copie inteiro da mensagem do BotFather).'); a.tem_token = !!t; }
+      if ('telegram_chat' in b) a.telegram_chat = String(b.telegram_chat || '').replace(/[^\d-]/g, '');
+      if ('nivel' in b) a.nivel = b.nivel === 'critico' ? 'critico' : 'aviso'; if ('resolvidos' in b) a.resolvidos = !!b.resolvidos;
+      return { ok: true, msg: (a.ntfy_topico || (a.tem_token && a.telegram_chat)) ? 'Avisos salvos e ligados.' : 'Salvo. Os avisos ficam desligados até configurar Telegram ou ntfy.' };
+    },
+    avisos_telegram_chat: () => { R.backup_info(); if (!S.manut.avisos.tem_token) erro('Salve o token do bot primeiro.'); S.manut.avisos.telegram_chat = '123456789'; return { ok: true, chat: '123456789', msg: 'Chat encontrado e salvo.' }; },
+    avisos_testar: () => { R.backup_info(); const a = S.manut.avisos, r = []; if (a.tem_token && a.telegram_chat) r.push({ canal: 'Telegram', ok: true, cod: '200' }); if (a.ntfy_topico) r.push({ canal: 'ntfy', ok: true, cod: '200' }); if (!r.length) erro('Configure o Telegram ou o ntfy primeiro.'); return { ok: true, resultados: r }; },
+    totp_info: () => { R.backup_info(); return { ok: true, ativo: S.manut.totp }; },
+    totp_gerar: () => ({ ok: true, segredo: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uri: 'otpauth://totp/demo?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP' }),
+    totp_ativar: ({ b }) => { if (!/^\d{6}$/.test(String(b.codigo || '').trim())) erro('Código errado. Confira se o relógio do celular está certo e use o código que aparece agora.'); S.manut.totp = true; return { ok: true, msg: 'Login em duas etapas ligado. A partir de agora o painel pede o código no login.' }; },
+    totp_desativar: ({ b }) => { if (!/^\d{6}$/.test(String(b.codigo || '').trim())) erro('Código errado.'); S.manut.totp = false; return { ok: true, msg: 'Login em duas etapas desligado.' }; },
   };
 
   // o que cada papel pode fazer (mesma tabela do painel de verdade); admin pode tudo
@@ -822,11 +855,11 @@
       'deploy_info', 'git_importar', 'git_atualizar', 'url_importar', 'webhook_gerar', 'servidor',
       'db_tabelas', 'db_dados', 'db_linha_salvar', 'db_linha_excluir', 'db_sql', 'db_excluir', 'db_tabela_excluir', 'db_exportar', 'db_importar',
       'comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar', 'pub_salvar', 'pub_remover', 'rede_info', 'acesso_info', 'alertas', 'alertas_lidos', 'alertas_vigiar',
-      'senha', 'sessoes', 'sessao_encerrar', 'logout'],
+      'senha', 'sessoes', 'sessao_encerrar', 'logout', 'totp_info', 'totp_gerar', 'totp_ativar', 'totp_desativar'],
     leitura: ['status', 'sites', 'info', 'logs', 'site_arquivos', 'arq_listar', 'arq_ler', 'arq_baixar', 'deploy_info', 'servidor',
-      'db_tabelas', 'db_dados', 'comp_listar', 'rede_info', 'alertas', 'alertas_lidos', 'senha', 'sessoes', 'sessao_encerrar', 'logout'],
+      'db_tabelas', 'db_dados', 'comp_listar', 'rede_info', 'alertas', 'alertas_lidos', 'senha', 'sessoes', 'sessao_encerrar', 'logout', 'totp_info', 'totp_gerar', 'totp_ativar', 'totp_desativar'],
   };
-  const SO_ADMIN = /^(mestre_|rede_salvar|acesso_(salvar|testar))/;
+  const SO_ADMIN = /^(mestre_|rede_salvar|acesso_(salvar|testar)|backup_|atualizar_|avisos_)/;
   function pode(papel, a, metodo) {
     if (papel === 'admin') return true;
     if (SO_ADMIN.test(a)) return false;

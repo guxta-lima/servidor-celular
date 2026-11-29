@@ -10,9 +10,10 @@ const PERMISSOES = [
               'deploy_info', 'git_importar', 'git_atualizar', 'url_importar', 'webhook_gerar', 'servidor',
               'db_tabelas', 'db_dados', 'db_linha_salvar', 'db_linha_excluir', 'db_sql', 'db_excluir', 'db_tabela_excluir', 'db_exportar', 'db_importar',
               'comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar', 'pub_salvar', 'pub_remover', 'rede_info', 'acesso_info', 'alertas', 'alertas_lidos', 'alertas_vigiar',
-              'senha', 'sessoes', 'sessao_encerrar', 'logout'],
+              'senha', 'sessoes', 'sessao_encerrar', 'logout', 'totp_info', 'totp_gerar', 'totp_ativar', 'totp_desativar'],
     'leitura' => ['status', 'sites', 'info', 'logs', 'site_arquivos', 'arq_listar', 'arq_ler', 'arq_baixar', 'deploy_info', 'servidor',
-                  'db_tabelas', 'db_dados', 'comp_listar', 'rede_info', 'alertas', 'alertas_lidos', 'senha', 'sessoes', 'sessao_encerrar', 'logout'],
+                  'db_tabelas', 'db_dados', 'comp_listar', 'rede_info', 'alertas', 'alertas_lidos', 'senha', 'sessoes', 'sessao_encerrar', 'logout',
+                  'totp_info', 'totp_gerar', 'totp_ativar', 'totp_desativar'],
 ];
 // Ações que só leem (GET) — "leitura" não pode usar bancos via POST.
 function pode(string $papel, string $acao, string $metodo): bool {

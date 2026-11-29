@@ -3,8 +3,43 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Início">
+  <Page.Resources>
+    <!-- linha do cartão que some quando não tem texto -->
+    <Style x:Key="LinhaBackup" TargetType="TextBlock" BasedOn="{StaticResource Rotulo}">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
+      <Style.Triggers>
+        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="ErroBackup" TargetType="TextBlock" BasedOn="{StaticResource LinhaBackup}">
+      <Setter Property="Foreground" Value="{StaticResource Amarelo}" />
+      <Setter Property="TextTrimming" Value="None" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </Page.Resources>
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Style="{StaticResource Pagina}">
+
+      <!-- versão nova do app (aparece só quando há) -->
+      <StackPanel x:Name="PainelVersao" Visibility="Collapsed" Margin="0,0,0,16">
+        <ui:InfoBar x:Name="AvisoVersao" IsOpen="False" IsClosable="True" Severity="Informational" Margin="0"
+                    Title="Versão nova disponível" Message="" />
+        <Border Padding="16,10,16,12" Margin="0,-4,0,0" CornerRadius="0,0,4,4" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <ui:Button x:Name="BotaoAtualizar" Content="Atualizar agora" Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Primary" Click="Atualizar_Click" />
+              <TextBlock VerticalAlignment="Center" Margin="14,0,0,0">
+                <Hyperlink Click="VerMudancas_Click" Foreground="{StaticResource Verde}">ver o que mudou</Hyperlink>
+              </TextBlock>
+            </StackPanel>
+            <StackPanel x:Name="Baixando" Visibility="Collapsed" Margin="0,10,0,0">
+              <ProgressBar x:Name="BarraDownload" Height="6" Maximum="1" Width="420" HorizontalAlignment="Left" />
+              <TextBlock x:Name="TextoDownload" Style="{StaticResource Rotulo}" Margin="0,4,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
 
       <!-- boas-vindas -->
       <Border CornerRadius="12" Padding="28,26" Margin="0,0,0,24" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
@@ -78,9 +113,63 @@
                   <TextBlock Text="{Binding StatusTexto}" FontSize="13" />
                   <TextBlock Text="{Binding Aparelho, StringFormat='  ·  {0}'}" FontSize="13" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                 </StackPanel>
+                <!-- backup copiado para o PC -->
+                <Grid Margin="0,0,0,10">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding BackupTexto}" Style="{StaticResource LinhaBackup}" ToolTip="{Binding BackupTexto}" />
+                    <TextBlock Text="{Binding BackupErro}" Style="{StaticResource ErroBackup}" />
+                    <TextBlock Text="copiando o backup…" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Visibility" Value="Collapsed" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Copiando}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:Button Content="Copiar backup agora" Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Transparent" Tag="{Binding}" Click="CopiarBackup_Click">
+                      <ui:Button.Style>
+                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                          <Setter Property="Visibility" Value="Collapsed" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding TemAcessoSsh}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Copiando}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </ui:Button.Style>
+                    </ui:Button>
+                    <ui:Button Content="Configurar acesso SSH" Icon="{ui:SymbolIcon Key24}" Appearance="Transparent" Tag="{Binding}" Click="AcessoSsh_Click">
+                      <ui:Button.Style>
+                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                          <Setter Property="Visibility" Value="Visible" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding TemAcessoSsh}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </ui:Button.Style>
+                    </ui:Button>
+                  </StackPanel>
+                </Grid>
                 <WrapPanel>
                   <ui:Button Content="Abrir painel" Icon="{ui:SymbolIcon Globe24}" Appearance="Primary" Margin="0,0,6,0" Tag="{Binding}" Click="AbrirPainel_Click" />
                   <ui:Button Content="Navegador" Icon="{ui:SymbolIcon Open24}" Margin="0,0,6,0" Tag="{Binding}" Click="Navegador_Click" />
+                  <ui:Button Icon="{ui:SymbolIcon Key24}" ToolTip="Acesso SSH (para copiar o backup)" AutomationProperties.Name="Acesso SSH" Appearance="Transparent" Margin="0,0,2,0" Tag="{Binding}" Click="AcessoSsh_Click">
+                    <ui:Button.Style>
+                      <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding TemAcessoSsh}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </ui:Button.Style>
+                  </ui:Button>
                   <ui:Button Icon="{ui:SymbolIcon Delete24}" ToolTip="Tirar da lista" Appearance="Transparent" Tag="{Binding}" Click="Remover_Click" />
                 </WrapPanel>
               </StackPanel>

@@ -16,6 +16,21 @@ public class Servidor : INotifyPropertyChanged
     public string Aparelho { get; set; } = "";     // ex.: "Samsung SM-A510M"
     public string IpLocal { get; set; } = "";
     public string UsuarioSsh { get; set; } = "";
+    /// <summary>Apelido do ~/.ssh/config (ex.: "a5"). Se preenchido, vale mais que IP + usuário.</summary>
+    public string ApelidoSsh { get; set; } = "";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool TemAcessoSsh => ApelidoSsh.Trim() != "" || (IpLocal.Trim() != "" && UsuarioSsh.Trim() != "");
+
+    string _backupTexto = "", _backupErro = ""; bool _copiando;
+    /// <summary>"último backup no PC: …" (vazio se ainda não há nenhum).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string BackupTexto { get => _backupTexto; set { _backupTexto = value; Av(); } }
+    /// <summary>Último problema ao copiar o backup, em poucas palavras (vazio = tudo certo).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string BackupErro { get => _backupErro; set { _backupErro = value; Av(); } }
+    [System.Text.Json.Serialization.JsonIgnore] public bool Copiando { get => _copiando; set { _copiando = value; Av(); } }
+
+    /// <summary>Avisa a tela que o acesso SSH mudou (depois de editar ApelidoSsh/IpLocal/UsuarioSsh).</summary>
+    public void MudouAcesso() => Av(nameof(TemAcessoSsh));
 
     bool? _online; long _ms;
     [System.Text.Json.Serialization.JsonIgnore] public bool? Online { get => _online; set { _online = value; Av(); Av(nameof(StatusTexto)); } }

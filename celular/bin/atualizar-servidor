@@ -1,0 +1,87 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Atualiza o servidor para uma versão publicada no GitHub, sem tocar em dados, sites, senhas e configurações.
+#
+#   atualizar-servidor            última versão publicada (Releases)
+#   atualizar-servidor v2.2.0     uma versão específica
+#   ATUALIZAR_SIMULAR=1 atualizar-servidor   baixa, confere e guarda a cópia, mas NÃO troca nada
+#
+# Passos: baixa → confere → guarda cópia do que está rodando → aplica (painel, scripts, boot) →
+# regenera a configuração do nginx → testa o painel. Se o teste falhar, VOLTA para a cópia sozinho.
+# O progresso vai para ~/painel/data/atualizacao.json (o painel mostra ao vivo).
+set -u
+export TZ="${FUSO_HORARIO:-America/Sao_Paulo}"
+REPO="${REPO_GITHUB:-guxta-lima/servidor-celular}"
+DATA="$HOME/painel/data"; EST="$DATA/atualizacao.json"; VER="$DATA/versao.json"
+mkdir -p "$DATA" "$HOME/backups"
+
+passo() { # $1 etapa  $2 texto  $3 estado (rodando|ok|erro)
+  printf '{"etapa":%d,"texto":"%s","estado":"%s","quando":"%s","versao":"%s"}\n' "$1" "$(printf '%s' "$2" | sed 's/["\\]/ /g')" "${3:-rodando}" "$(date -Iseconds)" "${TAG:-}" > "$EST"
+  echo "[$1] $2"
+}
+falhar() { passo "${ETAPA:-0}" "$1" erro; exit 1; }
+
+TRAVA="$DATA/.atualizando"
+if [ -f "$TRAVA" ] && kill -0 "$(cat "$TRAVA")" 2>/dev/null; then echo "já tem uma atualização rodando"; exit 0; fi
+echo $$ > "$TRAVA"; trap 'rm -f "$TRAVA"; rm -rf "${TMP:-/nonexistent}"' EXIT
+
+ETAPA=1; passo 1 "procurando a versão"
+TAG="${1:-}"
+if [ -z "$TAG" ]; then
+  TAG=$(curl -fsS -m 20 -H 'User-Agent: servidor-celular' "https://api.github.com/repos/$REPO/releases/latest" | grep -o '"tag_name": *"[^"]*"' | head -1 | cut -d'"' -f4)
+  [ -n "$TAG" ] || falhar "não consegui consultar o GitHub (sem internet?)"
+fi
+
+ETAPA=2; passo 2 "baixando $TAG"
+TMP=$(mktemp -d)
+curl -fsSL -m 300 "https://codeload.github.com/$REPO/tar.gz/refs/tags/$TAG" -o "$TMP/v.tgz" || falhar "não consegui baixar $TAG"
+mkdir "$TMP/n"; tar xzf "$TMP/v.tgz" -C "$TMP/n" --strip-components=1 || falhar "o arquivo baixado está corrompido"
+N="$TMP/n"
+
+ETAPA=3; passo 3 "conferindo os arquivos"
+[ -f "$N/painel/api/index.php" ] && [ -d "$N/celular/bin" ] || falhar "a versão $TAG não tem os arquivos do servidor"
+# nunca volta para uma versão mais velha que a instalada (apagaria funções novas)
+ATUAL=$(grep -o "VERSAO_SERVIDOR = '[^']*'" "$HOME/painel/api/manutencao.php" 2>/dev/null | cut -d"'" -f2)
+if [ -n "$ATUAL" ] && [ "$(printf '%s
+%s
+' "${TAG#v}" "$ATUAL" | sort -V | tail -1)" = "$ATUAL" ] && [ "${TAG#v}" != "$ATUAL" ] && [ -z "${ATUALIZAR_FORCAR:-}" ]; then
+  falhar "a $TAG é mais velha que a instalada (v$ATUAL); nada foi mudado"
+fi
+for f in "$N"/painel/api/*.php; do php -l "$f" >/dev/null 2>&1 || falhar "erro de código em $(basename "$f") na versão $TAG"; done
+for f in "$N"/celular/bin/*; do bash -n "$f" 2>/dev/null || falhar "erro em $(basename "$f") na versão $TAG"; done
+
+ETAPA=4; passo 4 "guardando cópia do que está rodando"
+BK="$HOME/backups/antes-de-$TAG-$(date +%Y%m%d-%H%M)"
+mkdir -p "$BK/painel" "$BK/bin" "$BK/boot"
+cp -a "$HOME/painel/api" "$HOME/painel/public" "$HOME/painel/bin" "$BK/painel/" 2>/dev/null
+for f in "$N"/celular/bin/*; do b=$(basename "$f"); [ -f "$PREFIX/bin/$b" ] && cp -a "$PREFIX/bin/$b" "$BK/bin/"; done
+cp -a "$HOME/.termux/boot/." "$BK/boot/" 2>/dev/null
+# guarda só as 3 últimas cópias de atualização
+ls -1dt "$HOME"/backups/antes-de-* 2>/dev/null | tail -n +4 | xargs -r rm -rf
+
+voltar() {
+  passo "$ETAPA" "$1 — voltando para a versão anterior" rodando
+  rsync -a --delete "$BK/painel/api" "$BK/painel/public" "$BK/painel/bin" "$HOME/painel/"
+  for f in "$BK"/bin/*; do [ -f "$f" ] && install -m 755 "$f" "$PREFIX/bin/$(basename "$f")"; done
+  cp -a "$BK/boot/." "$HOME/.termux/boot/" 2>/dev/null
+  php "$HOME/painel/api/index.php" gerar-conf >/dev/null 2>&1; nginx -s reload 2>/dev/null
+  passo "$ETAPA" "$1. Voltei para a versão anterior: nada mudou." erro; exit 1
+}
+
+if [ -n "${ATUALIZAR_SIMULAR:-}" ]; then passo 4 "simulação: $TAG baixada e conferida, cópia guardada em $BK; nada foi trocado" ok; exit 0; fi
+
+ETAPA=5; passo 5 "aplicando $TAG"
+rsync -a --delete --exclude data --exclude tela --exclude config.env "$N/painel/api" "$N/painel/public" "$N/painel/bin" "$HOME/painel/" || voltar "falhou ao copiar o painel"
+for f in "$N"/celular/bin/*; do install -m 755 "$f" "$PREFIX/bin/$(basename "$f")"; done
+for f in "$N"/celular/boot/*; do install -m 755 "$f" "$HOME/.termux/boot/$(basename "$f")"; done
+
+ETAPA=6; passo 6 "regenerando a configuração e testando"
+php "$HOME/painel/api/index.php" gerar-conf >/dev/null 2>&1 || voltar "a configuração dos sites não gerou"
+nginx -t >/dev/null 2>&1 || voltar "o nginx recusou a configuração nova"
+nginx -s reload
+sleep 3
+COD=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://127.0.0.1:8090/)
+API=$(curl -s -m 10 'http://127.0.0.1:8090/api?a=me')
+[ "$COD" = "200" ] && printf '%s' "$API" | grep -q '"ok"' || voltar "o painel não respondeu depois da atualização (HTTP $COD)"
+
+printf '{"versao":"%s","quando":"%s"}\n' "$TAG" "$(date -Iseconds)" > "$VER"
+ETAPA=7; passo 7 "atualizado para $TAG" ok

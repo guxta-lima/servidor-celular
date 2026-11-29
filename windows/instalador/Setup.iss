@@ -59,6 +59,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 ; WebView2 (mostra o painel dentro do app): já vem no Windows 11; no 10 pode faltar
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Instalando o WebView2 da Microsoft…"; Check: PrecisaWebView2; Flags: waituntilterminated
 Filename: "{app}\{#Exe}"; Description: "Abrir o {#Nome} agora"; Flags: nowait postinstall skipifsilent
+; atualização pelo próprio app (Setup /SILENT): reabre o app sozinho no fim, sem perguntar
+Filename: "{app}\{#Exe}"; Flags: nowait skipifnotsilent
 
 [UninstallRun]
 Filename: "{app}\ferramentas\platform-tools\adb.exe"; Parameters: "kill-server"; Flags: runhidden skipifdoesntexist; RunOnceId: "adbkill"

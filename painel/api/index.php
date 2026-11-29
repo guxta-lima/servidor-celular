@@ -26,6 +26,7 @@ require __DIR__ . '/mestre.php';
 require __DIR__ . '/rede.php';
 require __DIR__ . '/vigia.php';
 require __DIR__ . '/acesso.php';
+require __DIR__ . '/manutencao.php';
 
 // Uso pelo terminal:
 //   php index.php gerar-conf        reescreve o painel.conf do nginx
@@ -213,6 +214,13 @@ if ($acao === 'login') {
     $ok = $u && password_verify((string)($in['pass'] ?? ''), $u['hash']);
     if (!$ok) { registrar_falha($ip); registrar_acesso($nomeIn, false, 'senha incorreta'); usleep(800000); erro('Usuário ou senha incorretos.', 401); }
     if (empty($u['ativo'])) { registrar_acesso($nomeIn, false, 'usuário desativado'); erro('Este usuário está desativado. Fale com o administrador.', 403); }
+    // login em duas etapas: senha certa + código de 6 dígitos do app autenticador
+    if (totp_ativo($u)) {
+        $codigo = (string)($in['codigo'] ?? '');
+        if ($codigo === '') resposta(['ok' => false, 'precisa_codigo' => true, 'erro' => 'Digite o código de 6 dígitos do seu app autenticador.'], 401);
+        if (!totp_conferir($nomeIn, $u['totp'], $codigo)) { registrar_falha($ip); registrar_acesso($nomeIn, false, 'login: código de duas etapas errado'); usleep(800000);
+            resposta(['ok' => false, 'precisa_codigo' => true, 'erro' => 'Código errado ou vencido. Use o que aparece agora no app.'], 401); }
+    }
     limpar_falhas($ip);
     session_regenerate_id(true);
     $_SESSION['user'] = $nomeIn;
@@ -506,6 +514,7 @@ if (in_array($acao, ['comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar
 if (str_starts_with($acao, 'mestre_')) rota_mestre($acao, $entrada, $EU, $PAPEL);
 if (str_starts_with($acao, 'rede_')) rota_rede($acao, $entrada, $EU, $PAPEL);
 if (str_starts_with($acao, 'acesso_')) rota_acesso($acao, $entrada, $EU, $PAPEL);
+if (preg_match('/^(backup|atualizar|avisos|totp)_/', $acao)) rota_manutencao($acao, $entrada, $EU, $PAPEL, $metodo);
 if (in_array($acao, ['alertas', 'alertas_lidos', 'alertas_vigiar', 'alertas_seguranca'], true)) rota_alertas($acao, $entrada, $EU);
 
 switch ($acao) {

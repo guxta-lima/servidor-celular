@@ -114,8 +114,11 @@ function vigiar(): array {
     if ($rc['modo'] === 'todas') $add('rede-aberta', 'aviso', 'Rede local liberada em qualquer Wi-Fi', 'Em Wi-Fi público, qualquer um na mesma rede vê o painel e os sites. Segurança → rede local.');
     if ($rede['ip'] && !$confiavel && vnc_exposto()) $add('vnc-exposto', 'critico', 'Tela remota exposta nesta rede Wi-Fi', 'O droidVNC aceita conexões de qualquer aparelho desta rede (senha fraca). Configure a interface "lo" no droidVNC-NG.');
 
+    // ---- backup do dia ----
+    backup_vigiar($e, $add);
+
     // ---- abre / fecha / histórico ----
-    $agora = time(); $novos = [];
+    $agora = time(); $novos = []; $resolvidos = [];
     foreach ($achados as $k => $a) {
         if (isset($e['abertos'][$k])) { $e['abertos'][$k] = array_merge($e['abertos'][$k], ['det' => $a['det'], 'nivel' => $a['nivel'], 'titulo' => $a['titulo'], 'visto' => $agora]); continue; }
         $novo = $a + ['chave' => $k, 't' => $agora, 'visto' => $agora, 'id' => bin2hex(random_bytes(5))];
@@ -124,10 +127,12 @@ function vigiar(): array {
     foreach ($e['abertos'] as $k => $a) if (!isset($achados[$k])) {
         unset($e['abertos'][$k]);
         foreach ($e['historico'] as &$h) if ($h['id'] === $a['id']) $h['resolvido'] = $agora; unset($h);
+        if ($a['nivel'] === 'critico') $resolvidos[] = $a;
         if ($a['nivel'] === 'critico') $e['historico'][] = ['chave' => "ok:$k", 'nivel' => 'info', 'titulo' => 'Resolvido: ' . $a['titulo'], 'det' => '', 't' => $agora, 'id' => bin2hex(random_bytes(5)), 'resolvido' => $agora];
     }
     $e['historico'] = array_slice($e['historico'], -300); $e['ultima'] = $agora;
     gravar_json(ALERTAS_JSON, $e);
+    avisos_enviar($novos, $resolvidos);   // Telegram / ntfy (se configurados)
     return ['abertos' => count($e['abertos']), 'novos' => $novos];
 }
 function ler_ini_java(string $n): ?int { $c = @parse_ini_file(HOME_DIR . "/sites/$n/java.env") ?: []; return !empty($c['PORTA_APP']) ? (int)$c['PORTA_APP'] : null; }

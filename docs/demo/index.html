@@ -8,8 +8,8 @@
 <meta name="robots" content="noindex">
 <title>painel · servidor no celular</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0e14'/%3E%3Cpath d='M8 11l6 5-6 5' stroke='%233fb950' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='%2339c5cf' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=23" id="css">
-<script>if (typeof String.prototype.replaceAll !== "function") document.getElementById("css").href = "app.legado.css?v=23";</script>
+<link rel="stylesheet" href="app.css?v=24" id="css">
+<script>if (typeof String.prototype.replaceAll !== "function") document.getElementById("css").href = "app.legado.css?v=24";</script>
 <style>.demo-faixa{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:90;padding:8px 16px;border-radius:99px;background:#d29922;color:#0a0e14;font:600 13px system-ui;box-shadow:0 8px 24px #0006}.demo-faixa a{color:#0a0e14;margin-left:6px}@media(max-width:820px){.demo-faixa{bottom:76px;font-size:12px}}</style>
 </head>
 <body>
@@ -27,6 +27,7 @@
       <form id="form-login" autocomplete="on">
         <label>usuário<input name="user" autocomplete="username" required spellcheck="false" autocapitalize="off"></label>
         <label>senha<input name="pass" type="password" autocomplete="current-password" required></label>
+        <label id="login-codigo" hidden>código do app autenticador<input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" spellcheck="false"></label>
         <button class="btn btn-primary btn-block" type="submit"><span>entrar</span><kbd>↵</kbd></button>
         <p class="login-err" id="login-err" role="alert"></p>
       </form>
@@ -284,6 +285,6 @@ tunel-vps status           # túnel até a VPS</pre>
 <script src="demo-dados.js"></script>
 <script src="demo-estado.js"></script>
 <script src="demo-mock.js"></script>
-<script src="carregar.js?v=23"></script>
+<script src="carregar.js?v=24"></script>
 </body>
 </html>

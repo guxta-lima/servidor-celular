@@ -37,6 +37,18 @@ que qualquer pessoa consiga: baixar um `Setup.exe`, clicar em avançar, plugar o
 
 Ícone na bandeja: continua vigiando os servidores e mostra notificação do Windows quando um cai e quando volta.
 
+**Versão nova do app:** confere o GitHub ao abrir e a cada 6 h. Tendo versão nova, aparece um aviso no Início (e uma
+notificação na bandeja, uma vez por versão) com **Atualizar agora**: baixa o Setup, instala por cima e reabre o app.
+Também em Sobre → Procurar atualização e no menu da bandeja.
+
+**Backup no PC:** o servidor faz backup todo dia; o app copia o último de cada servidor para
+`%LOCALAPPDATA%\ServidorCelular\backups\<servidor>\` (guarda 7), ao abrir e a cada 6 h, pelo SSH. No cartão do servidor:
+"último backup no PC", **Copiar backup agora** e, sem acesso SSH configurado, **Configurar acesso SSH** (apelido do
+`.ssh\config`, ou IP + usuário com a chave `id_ed25519_celular`). Ferramentas → Backups no PC abre a pasta.
+
+**Para testar o app sem mexer no instalado:** `SERVIDOR_CELULAR_TESTE=1` (roda ao lado do instalado e não executa o Setup
+baixado) e, junto, `SERVIDOR_CELULAR_VERSAO=2.1.0` (finge ser uma versão velha para ver o aviso de atualização).
+
 ## Regras do reconhecimento
 
 - **Vários aparelhos ao mesmo tempo:** o app lista todos os que estão no cabo (ou no ADB pelo Wi-Fi), cada um com a sua

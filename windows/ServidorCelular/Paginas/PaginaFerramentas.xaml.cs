@@ -16,16 +16,30 @@ public partial class PaginaFerramentas : Page
         Item(SymbolRegular.Phone24, "Terminal do celular (ADB)", "Linha de comando do Android pelo cabo. Para quem sabe o que está fazendo.", "Abrir", AdbShell);
         Item(SymbolRegular.Power24, "Reiniciar o celular", "Reinicia o aparelho pelo cabo. O servidor volta sozinho em 1 a 2 minutos.", "Reiniciar", Reiniciar);
         Item(SymbolRegular.ArrowReset24, "Restaurar apps removidos", "Devolve os apps tirados pela limpeza (a lista foi guardada na instalação).", "Restaurar", Restaurar);
+        _backups = Item(SymbolRegular.Archive24, "Backups no PC", "", "Abrir pasta", () => { Processo.Abrir(Caminhos.Backups); return Task.CompletedTask; });
+        Loaded += (_, _) => MostrarBackups();
         Item(SymbolRegular.FolderOpen24, "Pasta do app", "Credenciais geradas, backups das listas de apps e downloads.", "Abrir pasta", () => { Processo.Abrir(Caminhos.Dados); return Task.CompletedTask; });
         Item(SymbolRegular.DocumentText24, "Registros", "O passo a passo de cada instalação e os erros do app.", "Abrir pasta", () => { Processo.Abrir(Caminhos.Logs); return Task.CompletedTask; });
     }
 
-    void Item(SymbolRegular icone, string titulo, string texto, string botao, Func<Task> acao)
+    readonly System.Windows.Controls.TextBlock _backups;
+
+    /// <summary>Data do último backup copiado de cada servidor (atualiza a cada vez que a tela aparece).</summary>
+    void MostrarBackups()
+    {
+        var linhas = Servidores.Lista.Select(s => $"{s.Nome}: " + (Backups.UltimoTexto(s) ?? (s.TemAcessoSsh ? "nenhum ainda" : "falta configurar o acesso SSH (no cartão, em Início)"))).ToList();
+        _backups.Text = "Cópias do backup de cada servidor, as 7 mais recentes. Copiadas sozinhas a cada 6 horas.\n" +
+            (linhas.Count == 0 ? "Nenhum servidor na lista." : string.Join("\n", linhas));
+    }
+
+    System.Windows.Controls.TextBlock Item(SymbolRegular icone, string titulo, string texto, string botao, Func<Task> acao)
     {
         var topo = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
         topo.Children.Add(new SymbolIcon(icone) { FontSize = 22, Foreground = B.Verde, Margin = new Thickness(0, 0, 10, 0) });
         topo.Children.Add(B.T(titulo, "Texto", 15, (System.Windows.Media.Brush)FindResource("TextFillColorPrimaryBrush"), FontWeights.SemiBold));
-        Grade.Children.Add(B.Cartao(B.Pilha(topo, B.T(texto, "Rotulo"), B.Botoes(B.Botao(botao, SymbolRegular.ArrowRight24, acao))), margem: new Thickness(0, 0, 12, 12)));
+        var t = B.T(texto, "Rotulo");
+        Grade.Children.Add(B.Cartao(B.Pilha(topo, t, B.Botoes(B.Botao(botao, SymbolRegular.ArrowRight24, acao))), margem: new Thickness(0, 0, 12, 12)));
+        return t;
     }
 
     static string? Serial() => MonitorCelular.Atual.Estado.Situacao == SituacaoCelular.Pronto ? MonitorCelular.Atual.Estado.Info!.Serial : null;

@@ -1,0 +1,57 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Backup do servidor: sites, dados e configuração do painel, túnel, boot e TODOS os bancos.
+# Guarda em ~/backups/backup-AAAA-MM-DD-HHMM.tar.gz, mantém os últimos BACKUP_MANTER (padrão 7)
+# e aponta ~/backups/ultimo.tar.gz para o mais recente. O vigia roda 1 vez por dia (de madrugada);
+# o painel tem "fazer backup agora"; o app do Windows copia o último para o PC.
+#
+#   backup              faz um backup agora
+#   backup estado       mostra o resultado do último
+#
+# Restaurar (no Termux):  tar xzf ARQUIVO -C ~   &&   mariadb -u root < ~/bancos.sql   &&   rm ~/bancos.sql
+set -u
+export TZ="${FUSO_HORARIO:-America/Sao_Paulo}"
+DIR="$HOME/backups"; MANTER="${BACKUP_MANTER:-7}"; ESTADO="$DIR/estado.json"
+mkdir -p "$DIR"; chmod 700 "$DIR"
+
+[ "${1:-}" = "estado" ] && { cat "$ESTADO" 2>/dev/null || echo '{}'; exit 0; }
+
+# um backup por vez
+TRAVA="$DIR/.rodando"
+if [ -f "$TRAVA" ] && kill -0 "$(cat "$TRAVA")" 2>/dev/null; then echo "já tem um backup rodando"; exit 0; fi
+echo $$ > "$TRAVA"; trap 'rm -f "$TRAVA"; rm -rf "${TMP:-/nonexistent}"' EXIT
+
+inicio=$(date +%s)
+estado() { # $1 = ok|erro  $2 = mensagem  $3 = arquivo
+  printf '{"resultado":"%s","msg":"%s","arquivo":"%s","quando":"%s","segundos":%d}\n' \
+    "$1" "$(printf '%s' "$2" | sed 's/["\\]/ /g')" "${3:-}" "$(date -Iseconds)" "$(( $(date +%s) - inicio ))" > "$ESTADO"
+}
+
+# espaço: precisa de pelo menos 2x o tamanho dos sites + 300 MB
+LIVRE=$(df -k "$HOME" | awk 'NR==2{print $4}')
+PRECISA=$(( $(du -sk "$HOME/sites" 2>/dev/null | cut -f1) * 2 + 300000 ))
+if [ "${LIVRE:-0}" -lt "$PRECISA" ]; then estado erro "pouco espaço livre ($((LIVRE/1024)) MB) para o backup"; echo "pouco espaço"; exit 1; fi
+
+TMP=$(mktemp -d)
+NOME="backup-$(date +%Y-%m-%d-%H%M).tar.gz"
+
+# bancos: um único arquivo com tudo (estrutura, dados, rotinas)
+if ! mariadb-dump -u root --all-databases --single-transaction --routines --events > "$TMP/bancos.sql" 2> "$TMP/erro.txt"; then
+  estado erro "banco de dados: $(head -c 200 "$TMP/erro.txt")"; echo "falhou o dump dos bancos"; exit 1
+fi
+
+cd "$HOME" || exit 1
+ITENS=""
+for i in sites painel/data painel/config.env deploys repos db.env .config .termux/boot .ssh; do [ -e "$i" ] && ITENS="$ITENS $i"; done
+# shellcheck disable=SC2086
+if ! tar czf "$DIR/$NOME.parcial" $ITENS -C "$TMP" bancos.sql 2> "$TMP/erro.txt"; then
+  rm -f "$DIR/$NOME.parcial"; estado erro "compactar: $(head -c 200 "$TMP/erro.txt")"; echo "falhou ao compactar"; exit 1
+fi
+mv "$DIR/$NOME.parcial" "$DIR/$NOME"; chmod 600 "$DIR/$NOME"
+ln -sfn "$NOME" "$DIR/ultimo.tar.gz"
+
+# mantém só os N mais recentes
+ls -1t "$DIR"/backup-*.tar.gz 2>/dev/null | tail -n +$((MANTER + 1)) | xargs -r rm -f
+
+TAM=$(du -h "$DIR/$NOME" | cut -f1)
+estado ok "backup de $TAM" "$NOME"
+echo "ok: $DIR/$NOME ($TAM)"
