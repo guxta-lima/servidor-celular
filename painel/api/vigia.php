@@ -144,7 +144,7 @@ function seguranca_checklist(): array {
     $item = function (string $grupo, string $nome, string $estado, string $det) use (&$i) { $i[] = compact('grupo', 'nome', 'estado', 'det'); };
     // acesso ao painel
     $fraco = array_keys(array_filter(usuarios(), fn($x) => ($x['ativo'] ?? true) && senha_inicial_em_uso($x['hash'] ?? '')));
-    $item('painel', 'Senha dos usuários do painel', $fraco ? 'ruim' : 'ok', $fraco ? 'Ainda usam a senha inicial: ' . implode(', ', $fraco) . '. Qualquer um que souber entra (o painel é público).' : 'Ninguém usa a senha padrão.');
+    $item('painel', 'Senha dos usuários do painel', $fraco ? 'ruim' : 'ok', $fraco ? 'Ainda usam a senha inicial: ' . implode(', ', $fraco) . '. Qualquer um que souber entra (o painel é público).' : (AVISO_SENHA_INICIAL ? 'Ninguém usa a senha inicial.' : 'Aviso de senha inicial desligado (AVISO_SENHA_INICIAL=0 no config.env).'));
     $item('painel', 'Bloqueio de tentativas de login', 'ok', '5 erros seguidos bloqueiam o IP por 15 min (dobra a cada vez); bloqueio geral contra ataques de vários IPs.');
     $item('painel', 'Sessão e cookies', 'ok', 'Cookie HttpOnly + Secure + SameSite=Strict, token CSRF em toda alteração, sessões encerráveis.');
     $item('painel', 'Tela remota pelo painel', 'ok', 'Só administradores, e ainda pede a senha da tela.');
