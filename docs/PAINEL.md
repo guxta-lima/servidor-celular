@@ -26,8 +26,8 @@ HTML/CSS/JS puro sem framework, API em PHP puro e dados em JSON. Pensado para ro
 | Aba | O que tem |
 |---|---|
 | visão geral | endereços, tamanho, último deploy, app Java (ligar/parar/reiniciar), **login do sistema (mestre)** |
-| arquivos | gerenciador com editor, upload de arquivos e de pastas, criar/renomear/excluir |
-| publicar | enviar `.zip/.html/.php/.jar`, importar do GitHub/GitLab, baixar de link, deploy automático (webhook), `git push` |
+| arquivos | gerenciador com editor, upload de arquivos e de pastas inteiras (arrastar pasta também; sem limite de quantidade), criar/renomear/excluir |
+| publicar | **envio inteligente** ([como funciona](ENVIO-INTELIGENTE.md)): solte a pasta do projeto, um `.zip`, o `.jar` ou páginas soltas; o painel descobre o tipo (dist/ do React/Vite, `.jar` em `target/`, `public/` do Laravel…), envia em partes sem limite de arquivos, publica sem derrubar o site e guarda a versão anterior (**voltar** com um clique); também importar do GitHub/GitLab, baixar de link, deploy automático (webhook), `git push` |
 | logs | log do app Java |
 | compartilhar | **endereço público fixo** (`seu-dominio/palavra` abre direto no site, sem login do painel), links com validade/senha/download, **exportar .zip com banco** |
 | configurações | memória do app Java, excluir site |

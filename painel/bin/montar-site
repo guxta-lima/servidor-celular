@@ -1,0 +1,35 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# montar-site FERRAMENTA PASTA — monta um projeto enviado pelo painel (envio inteligente), dentro da área de espera.
+#   npm      npm ci (ou npm install) + npm run build   → depois o painel procura dist/, build/, out/…
+#   mvnw     ./mvnw package sem testes                  → depois procura o .jar em target/
+#   gradlew  ./gradlew bootJar (ou build) sem testes    → depois procura o .jar em build/libs/
+# Quem chama (envio.php) já limita o tempo (20 min) e a prioridade (nice). A saída vai para o registro do envio.
+set -uo pipefail
+FERRAMENTA="${1:-}"; PASTA="${2:-}"
+[ -d "$PASTA" ] || { echo "pasta não encontrada: $PASTA"; exit 2; }
+cd "$PASTA" || exit 2
+echo "=== $(date '+%d/%m %H:%M:%S') montando com $FERRAMENTA em $(basename "$PASTA") ==="
+echo "Memória livre: $(awk '/MemAvailable/{printf "%d MB", $2/1024}' /proc/meminfo) · disco livre: $(df -h . | awk 'NR==2{print $4}')"
+
+case "$FERRAMENTA" in
+  npm)
+    command -v npm >/dev/null || { echo "O npm não está instalado no celular (pkg install nodejs)."; exit 3; }
+    # celular com pouca RAM: limita a memória do Node para ele não ser derrubado pelo Android
+    export NODE_OPTIONS="--max-old-space-size=768" npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
+    if [ -f package-lock.json ]; then echo "> npm ci"; npm ci --no-audit --no-fund --loglevel=error || exit $?
+    else echo "> npm install"; npm install --no-audit --no-fund --loglevel=error || exit $?; fi
+    echo "> npm run build"; npm run build || exit $?
+    ;;
+  mvnw)
+    chmod +x mvnw
+    echo "> ./mvnw package (sem testes)"
+    MAVEN_OPTS="-Xmx512m" ./mvnw -B -q -DskipTests package || exit $?
+    ;;
+  gradlew)
+    chmod +x gradlew
+    echo "> ./gradlew bootJar (sem testes)"
+    GRADLE_OPTS="-Xmx512m" ./gradlew --no-daemon -q bootJar -x test || GRADLE_OPTS="-Xmx512m" ./gradlew --no-daemon -q build -x test || exit $?
+    ;;
+  *) echo "ferramenta desconhecida: $FERRAMENTA"; exit 2 ;;
+esac
+echo "=== $(date '+%d/%m %H:%M:%S') montagem terminou ==="

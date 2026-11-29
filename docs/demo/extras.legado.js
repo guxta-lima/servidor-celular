@@ -332,8 +332,8 @@ async function abaPublicar() {
   }
   const d = info.deploy || {};
   c.innerHTML = `
-    <section class="pub"><h4>\u21EA enviar arquivo</h4><p class="c-muted">${java ? "Envie o <b>.jar</b> do projeto \u2014 o app reinicia sozinho." : "<b>.zip</b> (substitui o site), <b>.html</b> ou <b>.php</b> (vira a p\xE1gina inicial). Para arquivos soltos, use a aba <b>arquivos</b>."}</p>
-      <button class="btn" data-enviar="${s.nome}" ${w ? "" : "disabled"}>escolher arquivo\u2026</button></section>
+    <section class="pub"><h4>\u21EA publicar pasta ou arquivo</h4><p class="c-muted">Solte a <b>pasta do projeto</b>, um <b>.zip</b>, o <b>.jar</b> ou p\xE1ginas soltas: o painel descobre o que \xE9 (a <code>dist/</code> do React/Vite, o <code>.jar</code> em <code>target/</code>, a <code>public/</code> do Laravel\u2026) e publica. Sem limite de quantidade de arquivos.</p>
+      <div class="acts-row"><button class="btn btn-primary" data-enviar="${s.nome}" ${w ? "" : "disabled"}>publicar\u2026</button><span id="pub-versao"></span></div></section>
 
     <section class="pub"><h4>\u2387 do GitHub / GitLab</h4>
       <p class="c-muted">Cola o link do reposit\xF3rio e o painel baixa e publica. ${java ? "Para Java, informe o caminho do <b>.jar</b> dentro do reposit\xF3rio." : "Se o site final fica numa subpasta (ex.: <code>dist</code>, <code>public</code>), informe."}</p>

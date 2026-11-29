@@ -176,6 +176,71 @@
     return 'Site publicado a partir do ZIP.';
   }
 
+  // ---------- envio inteligente (simplificado: detecta pelo nome, publica no site da demonstração) ----------
+  const ENVIOS = {};
+  function envioIniciar(b) {
+    const arqs = Array.isArray(b.arquivos) ? b.arquivos : []; if (!arqs.length) erro('Nenhum arquivo para enviar.');
+    const id = hex(16); ENVIOS[id] = { arquivos: arqs.map(a => ({ caminho: String(a.caminho), tamanho: +a.tamanho || 0 })), partes: {} };
+    return { ok: true, id, parte: 8 * 1024 * 1024 };
+  }
+  function envioDe(id) { const e = ENVIOS[id]; if (!e) erro('Esse envio não existe mais. Envie de novo.'); return e; }
+  function envioParte(fd) {
+    const e = envioDe(String(fd.get('id') || '')), i = +fd.get('i'), blob = fd.get('parte');
+    (e.partes[i] = e.partes[i] || []).push(blob); return { ok: true, recebido: e.partes[i].reduce((a, x) => a + (x.size || 0), 0) };
+  }
+  function envioDetectar(e) {
+    const nomes = e.arquivos.map(a => a.caminho), pre = (() => { const p = nomes.map(x => x.split('/')); const a = p[0][0]; return p.every(x => x.length > 1 && x[0] === a) ? a + '/' : ''; })();
+    const rel = nomes.map(n => n.slice(pre.length)), tem = n => rel.includes(n);
+    const jar = rel.find(n => /\.(jar|war)$/i.test(n) && !/(-plain|-sources|-javadoc)\.|original-/i.test(n));
+    const base = { tipo: 'web', raiz: pre.replace(/\/$/, ''), docroot: '', jar: null, montar: null, indice: null, avisos: [], candidatos: [], arquivos: nomes.length,
+      bytes: e.arquivos.reduce((a, x) => a + x.tamanho, 0) };
+    if (rel.some(n => /(^|\/)\.env(\.|$)/.test(n))) base.avisos.push('Ficam de fora por segurança (abririam para qualquer um): .env.');
+    if (jar) return { ...base, tipo: 'java', jar: pre + jar, rotulo: `App Java / Spring Boot (${jar.split('/').pop()})`, arquivos: 1 };
+    if (tem('pom.xml') || tem('build.gradle')) return { ...base, tipo: 'java', montar: tem('mvnw') ? 'mvnw' : null, sem_saida: !tem('mvnw'), rotulo: 'Código-fonte Java — gere o .jar no PC',
+      avisos: ['Projeto Java sem o .jar pronto: gere o .jar no PC ("mvn package") e envie de novo.'] };
+    for (const d of ['dist', 'build', 'out']) if (tem(d + '/index.html')) return { ...base, raiz: pre + d, rotulo: `React/Vite — pasta pronta (${d})` };
+    if (tem('package.json')) return { ...base, montar: 'npm', rotulo: 'Projeto Node — código-fonte, precisa montar (npm run build)' };
+    if (rel.length === 1 && /\.zip$/i.test(rel[0])) return { ...base, rotulo: 'Site estático (conteúdo do .zip)' };
+    if (tem('public/index.php')) return { ...base, docroot: 'public', rotulo: 'Laravel — raiz do site em public/' };
+    if (tem('index.html') || tem('index.php')) return { ...base, rotulo: tem('index.php') ? 'Site PHP' : 'Site estático (HTML, CSS, JS)' };
+    return { ...base, rotulo: `${nomes.length} arquivo(s)` };
+  }
+  function envioAnalisar(b) { const e = envioDe(String(b.id || '')); e.analise = b.bruto ? { tipo: 'web', raiz: '', rotulo: 'Arquivos', arquivos: e.arquivos.length, bytes: 0, avisos: [], candidatos: [] } : envioDetectar(e); return { ok: true, analise: e.analise }; }
+  async function envioPublicar(b) {
+    const e = envioDe(String(b.id || '')), a = e.analise; if (!a) erro('Analise o envio antes de publicar.');
+    let n = String(b.site || '');
+    if (b.novo_site) { n = String(b.novo_site); siteCriar({ nome: n, modelo: a.tipo === 'java' ? 'java' : 'html', xmx: b.xmx }); }
+    const s = siteOuErro(n), fs = S.fs[n] || (S.fs[n] = {});
+    if (a.montar) { e.estado = { fase: 'montando', inicio: agoraISO() }; e.log = '> npm ci\nadded 214 packages in 41s\n> npm run build\n';
+      setTimeout(() => { e.log += 'vite v5 building for production...\n✓ 38 modules transformed.\ndist/index.html  0.46 kB\n✓ built in 12.7s\n'; e.estado = { fase: 'publicado', msg: 'Site publicado (montado no celular).' }; }, 6000);
+      return { ok: true, montando: true, site: n, msg: 'Montando no celular.' }; }
+    S.versoes = S.versoes || {}; S.versoes[n] = { fs: JSON.parse(JSON.stringify(fs)), java: s.java ? JSON.parse(JSON.stringify(s.java)) : null };
+    if (a.tipo === 'java') {
+      if (!s.java) s.java = { jar: false, rodando: false, xmx: '200m', porta_app: s.porta + 1000, jar_kb: 0, jar_data: null, pid: 0, iniciaEm: 0, prontoEm: NUNCA, morreEm: null, caiu: false };
+      s.tipo = 'java'; const kb = Math.max(1, Math.ceil((e.arquivos.find(x => x.caminho === a.jar) || {}).tamanho / 1024 || 48000));
+      Object.assign(s.java, { jar: true, jar_kb: kb, jar_data: agoraISO() }); fs['app.jar'] = { dir: false, conteudo: null, kb, mod: agoraISO() };
+      if (s.java.rodando) E.javaParar(s, 'jar novo'); E.javaLigar(s, 1500);
+      return { ok: true, site: n, msg: 'App Java publicado. Ele está iniciando: 1 a 2 minutos para ficar no ar.' };
+    }
+    if (s.java) { E.javaParar(s, 'virou site web'); s.java = null; s.tipo = 'estatico'; }
+    const raiz = a.raiz ? a.raiz + '/' : '', novo = {};
+    for (let i = 0; i < e.arquivos.length; i++) {
+      const c = e.arquivos[i].caminho; if (b.modo !== 'juntar' && raiz && !c.startsWith(raiz)) continue;
+      const rel = b.modo === 'juntar' ? (b.dir ? b.dir + '/' : '') + c : c.slice(raiz.length); if (!rel || /(^|\/)\.env/.test(rel)) continue;
+      const blob = new Blob(e.partes[i] || []), texto = E.textoExt(rel) && blob.size < 1048576;
+      criarPais(novo, rel); novo[rel] = { dir: false, conteudo: texto ? await blob.text() : null, kb: Math.max(1, Math.ceil(blob.size / 1024)), mod: agoraISO() };
+    }
+    if (b.modo === 'juntar' || b.apagar_resto === false) Object.assign(fs, novo); else S.fs[n] = novo;
+    if (Object.keys(novo).some(k => k.endsWith('.php'))) { s.tipo = 'php'; s.php = true; }
+    return { ok: true, site: n, msg: b.modo === 'juntar' ? `${e.arquivos.length} arquivo(s) enviados.` : 'Site publicado.' };
+  }
+  function envioVoltar(b) {
+    const n = String(b.site || ''), s = siteOuErro(n), v = (S.versoes || {})[n]; if (!v) erro('Não há versão anterior guardada deste site.');
+    const agoraFs = S.fs[n], agoraJava = s.java; S.fs[n] = v.fs; s.java = v.java; s.tipo = v.java ? 'java' : 'estatico';
+    S.versoes[n] = { fs: agoraFs, java: agoraJava }; if (s.java && s.java.jar) E.javaLigar(s, 800);
+    return { ok: true, msg: 'Voltou para a versão anterior (e a que estava no ar ficou guardada: dá para voltar de novo).' };
+  }
+
   // ---------- publicar (git / link) ----------
   const COMMITS = ['ajusta layout do rodapé', 'corrige cálculo do frete', 'nova página de contato', 'atualiza dependências', 'melhora o carregamento das imagens', 'adiciona paginação na listagem'];
   function deployInfo(n) {
@@ -586,7 +651,7 @@
 
   // ================= ROTAS =================
   const LENTAS = { site_criar: 1300, git_importar: 2400, git_atualizar: 1400, url_importar: 1800, mestre_salvar: 900, mestre_aplicar: 700, limpar: 1200,
-    acesso_testar: 1500, acesso_salvar: 700, comp_criar: 450, pub_salvar: 450, site_excluir: 800, db_importar: 1000, arq_enviar: 500, site_upload: 300, rede_salvar: 500, login: 500 };
+    acesso_testar: 1500, acesso_salvar: 700, comp_criar: 450, pub_salvar: 450, site_excluir: 800, db_importar: 1000, arq_enviar: 500, site_upload: 300, envio_analisar: 700, envio_publicar: 900, rede_salvar: 500, login: 500 };
   const ABERTAS = ['me', 'login', 'logout'];
   const LOGS = { nginx: '/data/data/com.termux/files/usr/var/log/nginx/error.log', acessos: '/data/data/com.termux/files/usr/var/log/nginx/access.log',
     mariadb: '/data/data/com.termux/files/usr/var/lib/mysql/localhost.err', php: '/data/data/com.termux/files/usr/var/log/php-fpm.log', tunel: E.HOME + '/tunel-vps.log' };
@@ -628,6 +693,14 @@
     arq_renomear: ({ b }) => arqRenomear(b),
     arq_excluir: ({ b }) => arqExcluir(b),
     arq_enviar: ({ fd }) => arqEnviar(fd),
+    envio_iniciar: ({ b }) => envioIniciar(b),
+    envio_parte: ({ fd }) => envioParte(fd),
+    envio_analisar: ({ b }) => envioAnalisar(b),
+    envio_publicar: ({ b }) => envioPublicar(b),
+    envio_estado: ({ q }) => { const e = envioDe(q.get('id') || ''); return { ok: true, estado: e.estado || {}, log: e.log || '' }; },
+    envio_cancelar: ({ b }) => { delete ENVIOS[String(b.id || '')]; return { ok: true }; },
+    envio_voltar: ({ b }) => envioVoltar(b),
+    envio_versoes: ({ q }) => ({ ok: true, anterior: (S.versoes || {})[q.get('site') || ''] ? { quando: agoraISO() } : null }),
     site_upload: async ({ fd }) => ({ ok: true, msg: await publicarArquivo(String(fd.get('nome') || ''), fd.get('arquivo')) }),
     bancos: ({ metodo, b }) => bancos(metodo, b),
     db_tabelas: ({ q }) => { precisaBanco(); const b = bancoOk(q.get('db') || '');
@@ -853,6 +926,7 @@
   const PERMISSOES = {
     dev: ['status', 'sites', 'info', 'logs', 'bancos', 'site_criar', 'site_excluir', 'site_upload', 'site_arquivos', 'java',
       'arq_listar', 'arq_ler', 'arq_salvar', 'arq_pasta', 'arq_renomear', 'arq_excluir', 'arq_enviar', 'arq_baixar',
+      'envio_iniciar', 'envio_parte', 'envio_analisar', 'envio_publicar', 'envio_estado', 'envio_cancelar', 'envio_voltar', 'envio_versoes',
       'deploy_info', 'git_importar', 'git_atualizar', 'url_importar', 'webhook_gerar', 'servidor',
       'db_tabelas', 'db_dados', 'db_linha_salvar', 'db_linha_excluir', 'db_sql', 'db_excluir', 'db_tabela_excluir', 'db_exportar', 'db_importar',
       'comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar', 'pub_salvar', 'pub_remover', 'rede_info', 'acesso_info', 'alertas', 'alertas_lidos', 'alertas_vigiar',

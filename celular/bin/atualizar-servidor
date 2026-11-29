@@ -73,6 +73,12 @@ ETAPA=5; passo 5 "aplicando $TAG"
 rsync -a --delete --exclude data --exclude tela --exclude config.env --exclude "*.apk" "$N/painel/api" "$N/painel/public" "$N/painel/bin" "$HOME/painel/" || voltar "falhou ao copiar o painel"
 for f in "$N"/celular/bin/*; do install -m 755 "$f" "$PREFIX/bin/$(basename "$f")"; done
 for f in "$N"/celular/boot/*; do install -m 755 "$f" "$HOME/.termux/boot/$(basename "$f")"; done
+# configurações do PHP do painel (limites de envio etc.): só troca se mudaram, e recarrega o php-fpm sem derrubar
+for par in "php-painel.ini:painel.ini" "php-desempenho.ini:desempenho.ini"; do
+  de="$N/celular/config/${par%%:*}"; para="$PREFIX/etc/php/conf.d/${par#*:}"
+  [ -f "$de" ] && ! cmp -s "$de" "$para" && install -m 644 "$de" "$para" && PHP_MUDOU=1
+done
+[ -n "${PHP_MUDOU:-}" ] && pkill -USR2 -f "php-fpm[:] master" 2>/dev/null
 
 ETAPA=6; passo 6 "regenerando a configuração e testando"
 php "$HOME/painel/api/index.php" gerar-conf >/dev/null 2>&1 || voltar "a configuração dos sites não gerou"

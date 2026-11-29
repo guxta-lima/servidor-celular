@@ -182,8 +182,8 @@ async function abaPublicar() {
   let info = {}; try { info = await api('deploy_info', { query: '&nome=' + s.nome }); } catch {}
   const d = info.deploy || {};
   c.innerHTML = `
-    <section class="pub"><h4>⇪ enviar arquivo</h4><p class="c-muted">${java ? 'Envie o <b>.jar</b> do projeto — o app reinicia sozinho.' : '<b>.zip</b> (substitui o site), <b>.html</b> ou <b>.php</b> (vira a página inicial). Para arquivos soltos, use a aba <b>arquivos</b>.'}</p>
-      <button class="btn" data-enviar="${s.nome}" ${w ? '' : 'disabled'}>escolher arquivo…</button></section>
+    <section class="pub"><h4>⇪ publicar pasta ou arquivo</h4><p class="c-muted">Solte a <b>pasta do projeto</b>, um <b>.zip</b>, o <b>.jar</b> ou páginas soltas: o painel descobre o que é (a <code>dist/</code> do React/Vite, o <code>.jar</code> em <code>target/</code>, a <code>public/</code> do Laravel…) e publica. Sem limite de quantidade de arquivos.</p>
+      <div class="acts-row"><button class="btn btn-primary" data-enviar="${s.nome}" ${w ? '' : 'disabled'}>publicar…</button><span id="pub-versao"></span></div></section>
 
     <section class="pub"><h4>⎇ do GitHub / GitLab</h4>
       <p class="c-muted">Cola o link do repositório e o painel baixa e publica. ${java ? 'Para Java, informe o caminho do <b>.jar</b> dentro do repositório.' : 'Se o site final fica numa subpasta (ex.: <code>dist</code>, <code>public</code>), informe.'}</p>

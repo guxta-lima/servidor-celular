@@ -200,6 +200,11 @@ if [ $COMPLETO = 1 ]; then
   t "vigia roda sem erro com os ganchos novos" "ssh -o BatchMode=yes $CEL 'php ~/painel/api/index.php vigiar; echo fim' | grep -q fim"
 fi
 
+if [ $COMPLETO = 1 ]; then
+  echo "== 16. Envio inteligente (testes/testar-envio.sh: pastas, zip, jar, dist, Laravel, montar, voltar versão)"
+  t "envio inteligente: todos os casos passam" "A5_IP=$IP bash \"$(dirname "$0")/testar-envio.sh\""
+fi
+
 echo "== 9. Acesso de fora (VPS)"
 CSRFX=$(login "$JX" "$X")
 t "painel externo com HTTPS" "[ \$(cod $X/) = 200 ]"

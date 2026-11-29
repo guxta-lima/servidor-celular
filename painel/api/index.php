@@ -27,6 +27,7 @@ require __DIR__ . '/rede.php';
 require __DIR__ . '/vigia.php';
 require __DIR__ . '/acesso.php';
 require __DIR__ . '/manutencao.php';
+require __DIR__ . '/envio.php';
 
 // Uso pelo terminal:
 //   php index.php gerar-conf        reescreve o painel.conf do nginx
@@ -44,6 +45,7 @@ if (PHP_SAPI === 'cli') {
     }
     elseif ($cmd === 'vigiar') { $r = vigiar(); foreach ($r['novos'] as $a) echo date('Y-m-d H:i:s') . " [{$a['nivel']}] {$a['titulo']}\n"; }
     elseif ($cmd === 'aplicar-redes') { [$ok, $log] = aplicar_redes(redes_config()); echo $ok ? "redes aplicadas\n" : $log; }
+    elseif ($cmd === 'envio-finalizar' && isset($argv[2])) { finalizar_montagem((string)$argv[2], (int)($argv[3] ?? 1)); }
     elseif ($cmd === 'deploy' && nome_valido($argv[2] ?? '')) { $r = git_atualizar($argv[2]); echo ($r[0] ? 'ok: ' : 'erro: ') . $r[1] . "\n"; }
     elseif ($cmd === 'reiniciar-celular') {
         require_once __DIR__ . '/celular.php';
@@ -284,7 +286,11 @@ function listar_confs(): array {
         if ($nome === 'painel') continue;
         $c = file_get_contents($f);
         preg_match('/listen\s+(\d+)/', $c, $p); preg_match('/root\s+([^;]+);/', $c, $rt);
-        $r[$nome] = ['porta' => (int)($p[1] ?? 0), 'root' => trim($rt[1] ?? (HOME_DIR . "/sites/$nome"))];
+        // "root" é sempre a pasta do site; quando o nginx aponta para uma subpasta pública (ex.: public/ do Laravel),
+        // ela vem em "docroot" (senão excluir o site apagaria só a subpasta)
+        $root = trim($rt[1] ?? (HOME_DIR . "/sites/$nome")); $docroot = '';
+        if (str_starts_with($root, HOME_DIR . "/sites/$nome/")) { $docroot = substr($root, strlen(HOME_DIR . "/sites/$nome/")); $root = HOME_DIR . "/sites/$nome"; }
+        $r[$nome] = ['porta' => (int)($p[1] ?? 0), 'root' => $root, 'docroot' => $docroot];
     }
     ksort($r);
     return $r;
@@ -521,6 +527,7 @@ if (str_starts_with($acao, 'mestre_')) rota_mestre($acao, $entrada, $EU, $PAPEL)
 if (str_starts_with($acao, 'rede_')) rota_rede($acao, $entrada, $EU, $PAPEL);
 if (str_starts_with($acao, 'acesso_')) rota_acesso($acao, $entrada, $EU, $PAPEL);
 if (preg_match('/^((backup|atualizar|avisos|totp)_|app_android$)/', $acao)) rota_manutencao($acao, $entrada, $EU, $PAPEL, $metodo);
+if (str_starts_with($acao, 'envio_')) rota_envio($acao, $entrada, $EU);
 if (in_array($acao, ['alertas', 'alertas_lidos', 'alertas_vigiar', 'alertas_seguranca'], true)) rota_alertas($acao, $entrada, $EU);
 
 switch ($acao) {
@@ -597,7 +604,7 @@ case 'sites': {
         $g = $git ? explode('|', $git, 3) : null;
         $arqs = 0; foreach ((array)@scandir($s['root']) as $a) if ($a !== '.' && $a !== '..') $arqs++;
         $java = java_info($n);
-        $tipo = $java ? 'java' : (is_file($s['root'] . '/index.php') ? 'php' : 'estatico');
+        $tipo = $java ? 'java' : (is_file($s['root'] . '/index.php') || ($s['docroot'] !== '' && is_file($s['root'] . "/{$s['docroot']}/index.php")) ? 'php' : 'estatico');
         $pub = null; foreach (publicos() as $sl => $pp) if ($pp['site'] === $n) { $pub = URL_EXTERNA . "/$sl/"; break; }
         $lista[] = ['nome' => $n, 'publico' => $pub, 'porta' => $s['porta'], 'online' => $java ? $java['pronto'] : porta_aberta($s['porta']), 'kb' => (int)$du, 'arquivos' => $arqs,
             'tipo' => $tipo, 'php' => $tipo === 'php', 'java' => $java, 'git' => $g ? ['hash' => $g[0], 'msg' => $g[1] ?? '', 'quando' => $g[2] ?? ''] : null,
@@ -644,7 +651,7 @@ case 'site_excluir': {
     if (!str_starts_with($root, HOME_DIR . '/sites/')) erro('Pasta fora do local esperado; exclusão recusada.');
     if (is_file("$root/java.env")) rodar('java-app stop ' . escapeshellarg($n), 30);
     @unlink(SITES_CONF . "/$n.conf");
-    rodar('rm -rf ' . escapeshellarg($root) . ' ' . escapeshellarg(HOME_DIR . "/repos/$n.git") . ' ' . escapeshellarg(DEPLOYS . "/$n"));
+    rodar('rm -rf ' . escapeshellarg($root) . ' ' . escapeshellarg(HOME_DIR . "/repos/$n.git") . ' ' . escapeshellarg(DEPLOYS . "/$n") . ' ' . escapeshellarg(VERSOES . "/$n") . ' ' . escapeshellarg(VERSOES . "/$n.lock"));
     $meta = meta_sites(); unset($meta[$n]); gravar_json(DATA . '/sites.json', $meta);
     $d = deploys(); if (isset($d[$n])) { unset($d[$n]); salvar_deploys($d); }
     $cs = comps(); foreach ($cs as $t => $c) if ($c['site'] === $n) unset($cs[$t]); salvar_comps($cs);
