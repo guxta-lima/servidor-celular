@@ -341,6 +341,12 @@ server {
     location ~* ^/[^/]+\.(css|js|png|svg|ico|woff2?)\$ {
         expires 30d;   # versionados com ?v=N no index.html: mudou a versão, o navegador baixa de novo
     }
+    location = /manifest.webmanifest {   # instalar o painel como app (Chrome/Edge): precisa do tipo certo
+        types { }
+        default_type application/manifest+json;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
     location = /api {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $h/painel/api/index.php;

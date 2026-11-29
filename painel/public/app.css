@@ -594,3 +594,8 @@ h2{font:600 15px var(--sans);text-transform:none;letter-spacing:0;color:var(--tx
   .tabbar a{font:11px var(--sans);color:var(--mut)}
   .tabbar a.on{color:var(--acc-l)}
 }
+
+/* v9 · ícone do sistema (marca/icone.png) no logo da barra lateral e no login */
+.logo{background:none;border:0;width:34px;height:34px;border-radius:8px;overflow:hidden}
+.logo img{display:block;width:100%;height:100%}
+.term-bar::before{width:30px;height:30px;border:0;border-radius:7px;background:url("icone-64.png") center/cover no-repeat}

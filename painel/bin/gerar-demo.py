@@ -8,7 +8,7 @@ SRC = os.path.join(RAIZ, 'painel', 'public')
 DST = os.path.join(RAIZ, 'docs', 'demo')
 os.makedirs(DST, exist_ok=True)
 for f in os.listdir(SRC):
-    if f.endswith(('.js', '.css')) or f == 'compartilhado.html':
+    if f.endswith(('.js', '.css', '.png', '.ico', '.webmanifest')) or f == 'compartilhado.html':
         shutil.copy2(os.path.join(SRC, f), os.path.join(DST, f))
 html = open(os.path.join(SRC, 'index.html'), encoding='utf-8').read()
 html = html.replace('<title>', '<meta name="robots" content="noindex">\n<title>', 1)

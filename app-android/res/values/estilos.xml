@@ -8,4 +8,5 @@
     </style>
     <color name="fundo">#202020</color>
     <color name="destaque">#3fb950</color>
+    <color name="icone_fundo">#0e3552</color>
 </resources>
