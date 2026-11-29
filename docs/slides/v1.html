@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Servidor no celular</title>
+<style>
+:root{--bg:#0a0e14;--card:#10161e;--card2:#141b24;--line:#1d2632;--tx:#d4dbe3;--mut:#7d8896;--green:#3fb950;--cyan:#39c5cf;--yellow:#d29922;--red:#f85149;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:16px/1.5 var(--sans);overflow:hidden}
+.deck{height:100%;position:relative}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:6vh 8vw 10vh;opacity:0;pointer-events:none;transform:translateY(12px);transition:opacity .35s ease,transform .35s ease;background:radial-gradient(900px 420px at 50% -10%,#3fb95012,transparent 70%)}
+.slide.on{opacity:1;pointer-events:auto;transform:none}
+.kicker{font:600 13px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--green);margin-bottom:12px}
+h1{font-size:clamp(34px,5.4vw,68px);line-height:1.05;margin:0 0 18px;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.6vw,44px);line-height:1.1;margin:0 0 22px;letter-spacing:-.01em}
+p.lead{font-size:clamp(17px,1.8vw,22px);color:var(--mut);max-width:60ch;margin:0}
+ul.pts{margin:0;padding:0;list-style:none;display:grid;gap:12px;font-size:clamp(16px,1.6vw,21px);max-width:70ch}
+ul.pts li{padding-left:28px;position:relative}
+ul.pts li::before{content:"›";position:absolute;left:4px;color:var(--green);font:700 1.1em var(--mono)}
+code,.mono{font-family:var(--mono)}
+pre{margin:0;background:#0d1219;border:1px solid var(--line);border-radius:12px;padding:16px 18px;font:clamp(12px,1.25vw,15px)/1.55 var(--mono);color:#c9d1d9;overflow:auto;max-width:100%}
+pre .c{color:var(--mut)} pre .g{color:var(--green)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));max-width:1100px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card b{display:block;font-size:17px;margin-bottom:4px}.card span{color:var(--mut);font-size:14px}
+.num{font:700 clamp(36px,5vw,60px) var(--mono);color:var(--green);line-height:1}
+.erro{border-color:#f8514955}.erro b{color:var(--red)}
+.ok{border-color:#3fb95055}
+.fluxo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:clamp(13px,1.4vw,17px) var(--mono)}
+.fluxo .n{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.fluxo .s{color:var(--green)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start;max-width:1200px}
+@media (max-width:760px){.two{grid-template-columns:1fr}.slide{padding:5vh 6vw 12vh;justify-content:flex-start;overflow:auto}}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:10px 16px;font:12px var(--mono);color:var(--mut);z-index:5}
+nav .bar{flex:1;height:3px;background:var(--line);border-radius:3px;overflow:hidden}
+nav .bar i{display:block;height:100%;background:var(--green);transition:width .3s ease}
+nav button{background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:8px;width:34px;height:30px;cursor:pointer;font:14px var(--mono)}
+</style>
+</head>
+<body>
+<main class="deck" id="deck">
+
+<section class="slide">
+  <div class="kicker">projeto · do zero</div>
+  <h1>Um celular velho<br>virou servidor.</h1>
+  <p class="lead">Sites PHP, Java/Spring Boot, Node e bancos MariaDB. Painel próprio, acesso de qualquer lugar pelo domínio, liga sozinho e se conserta sozinho. Sem root.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">o aparelho</div>
+  <h2>Samsung Galaxy A5 2016</h2>
+  <div class="grid">
+    <div class="card"><div class="num">1,9 GB</div><span>de RAM, 32 bits (Exynos 7580)</span></div>
+    <div class="card"><div class="num">16 GB</div><span>armazenamento — de 3,5 para 7,7 GB livres depois da limpeza</span></div>
+    <div class="card"><div class="num">Android 7</div><span>sem atualização desde 2019 — por isso nada fica exposto direto</span></div>
+    <div class="card"><div class="num">0</div><span>root: tudo com Termux + apps comuns</span></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">arquitetura</div>
+  <h2>Como um pedido chega no celular</h2>
+  <div class="fluxo"><span class="n">navegador / app</span><span class="s">— HTTPS →</span><span class="n">VPS · Caddy</span><span class="s">— túnel SSH →</span><span class="n">celular · nginx</span><span class="s">→</span><span class="n">PHP · Java · MariaDB</span></div>
+  <ul class="pts" style="margin-top:26px">
+    <li>O <b>celular abre</b> o túnel até a VPS: funciona em qualquer Wi-Fi ou 4G, sem abrir porta no roteador.</li>
+    <li>Porta 2222 bloqueada? <b>Rota reserva</b>: o mesmo SSH dentro de HTTPS (443).</li>
+    <li>Na rede de casa: direto pelo IP, protegido por um firewall de redes confiáveis.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <div class="kicker">passo 1</div>
+  <h2>Preparar o celular</h2>
+  <div class="two">
+    <ul class="pts">
+      <li>Restaurar, Wi-Fi e <b>hora automática</b> (relógio errado quebra o TLS).</li>
+      <li>Modo desenvolvedor → <b>Depuração USB</b>.</li>
+      <li>Instalar Termux, Termux:Boot e droidVNC-NG (GitHub/F-Droid).</li>
+      <li>Tirar apps inúteis com <code>pm uninstall --user 0</code>, com cuidado.</li>
+    </ul>
+<pre><span class="c"># no PC</span>
+adb devices
+adb install termux-app.apk
+adb install termux-boot.apk
+adb install droidvnc-ng.apk
+adb shell pm list packages > apps.txt
+adb shell pm uninstall -k --user 0 PACOTE</pre>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">passo 2</div>
+  <h2>Tela "preta ligada"</h2>
+  <div class="two">
+    <ul class="pts">
+      <li>O reinício remoto "aperta" botões pela tela remota: <b>a tela precisa estar acesa</b>.</li>
+      <li>Na tomada: nunca apaga, brilho zero, sem bloqueio.</li>
+      <li>Termux em tela cheia 100% preto na frente: na tela AMOLED, preto = pixel apagado.</li>
+    </ul>
+<pre>adb shell settings put global \
+    stay_on_while_plugged_in 3
+adb shell settings put system \
+    screen_brightness 0
+<span class="c"># bloqueio de tela: "Nenhum"</span></pre>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">passo 3</div>
+  <h2>SSH e instalador</h2>
+<pre><span class="c"># no Termux (celular)</span>
+pkg install -y openssh git && passwd && sshd          <span class="c"># porta 8022</span>
+<span class="c"># no PC (Git Bash): chave SEM senha</span>
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_celular -N ""
+ssh-copy-id -i ~/.ssh/id_ed25519_celular -p 8022 USUARIO@IP-DO-CELULAR
+<span class="c"># de volta no celular</span>
+git clone https://github.com/&lt;voce&gt;/servidor-celular && cd servidor-celular
+<span class="g">bash celular/instalar.sh</span>                                <span class="c"># nginx, PHP, MariaDB, Java 21, painel, boot</span></pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">passo 4</div>
+  <h2>Configurar sem segredo no Git</h2>
+  <div class="grid">
+    <div class="card"><b>~/painel/config.env</b><span>domínio, senha do VNC, senha inicial, rede de casa</span></div>
+    <div class="card"><b>~/.config/servidor-celular.env</b><span>IP da VPS e caminho secreto da rota reserva</span></div>
+    <div class="card"><b>~/db.env</b><span>usuário do banco do painel (o instalador gera)</span></div>
+    <div class="card"><b>droidVNC-NG</b><span>interface <code>lo</code>, senha, iniciar no arranque, permissões</span></div>
+  </div>
+  <p class="lead" style="margin-top:22px">Primeiro acesso: <code>http://IP:8090</code> → usuário <code>root</code> → <b>troque a senha</b>.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">passo 5</div>
+  <h2>VPS: acesso de qualquer lugar</h2>
+  <div class="two">
+    <ul class="pts">
+      <li>DNS: subdomínio → IP da VPS.</li>
+      <li><code>tunel-a5</code>: OpenSSH só de túnel, com a chave do celular <b>restrita</b> (só publica portas).</li>
+      <li><code>tunel-ws</code>: rota reserva via websocket.</li>
+      <li>Caddy: HTTPS automático → <code>tunel-a5:8090</code>.</li>
+    </ul>
+<pre><span class="c"># authorized_keys no container</span>
+restrict,port-forwarding,
+permitopen="127.0.0.1:9",
+command="/bin/false" ssh-ed25519 …
+
+<span class="c"># no celular</span>
+tunel-vps start && tunel-vps status
+<span class="g">modo=direto</span></pre>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">o painel</div>
+  <h2>Controle de tudo pelo navegador</h2>
+  <div class="grid">
+    <div class="card"><b>Sites</b><span>estático, PHP, Spring Boot · upload, git push, GitHub, link, webhook</span></div>
+    <div class="card"><b>Arquivos e bancos</b><span>editor, tabelas, SQL, exportar/importar</span></div>
+    <div class="card"><b>Servidor</b><span>CPU por núcleo, temperatura, RAM, disco, bateria · reiniciar o celular</span></div>
+    <div class="card"><b>Usuários</b><span>admin / dev / leitura · sessões · bloqueio de IP</span></div>
+    <div class="card"><b>Compartilhar</b><span>links com prazo, senha e download do .zip</span></div>
+    <div class="card"><b>Login mestre</b><span>um admin igual em todos os sistemas com banco</span></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">sozinho</div>
+  <h2>Vigia + 🔔 sininho</h2>
+  <ul class="pts">
+    <li>A cada minuto confere serviços, apps Java, túnel, erros 5xx, disco, memória, bateria, temperatura e ataques de login.</li>
+    <li><b>Religa sozinho</b> o que caiu (no máximo 1x a cada 10 min por problema).</li>
+    <li>Testado: MariaDB derrubado → alerta crítico → religado → "resolvido" em ~15 s.</li>
+    <li>Serviço parado de propósito pelo painel não é religado.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <div class="kicker">energia e portabilidade</div>
+  <h2>Leve para qualquer lugar</h2>
+  <div class="grid">
+    <div class="card ok"><b>Na tomada</b><span>tudo ligado, tela preta acesa, reinício remoto funciona</span></div>
+    <div class="card"><b>Na bateria</b><span>servidor segue no ar; tela apaga; aviso 🔋 no painel</span></div>
+    <div class="card erro"><b>&lt; 15 %</b><span>desliga sites, banco, Java e túnel; religa ao voltar para a tomada</span></div>
+    <div class="card"><b>Rede nova</b><span>conecta uma vez no celular; o túnel sobe sozinho (2222 ou 443)</span></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">segurança</div>
+  <h2>Nada exposto direto</h2>
+  <ul class="pts">
+    <li>HTTPS + HSTS até a VPS; túnel SSH com chave restrita; firewall + fail2ban na VPS.</li>
+    <li>Firewall da rede local no nginx: em Wi-Fi estranho o celular <b>não responde</b>.</li>
+    <li>Painel: bloqueio de força bruta, CSRF, cookies seguros, papéis, checklist de proteções ao vivo.</li>
+    <li>Banco só local, sem anônimo; droidVNC só em <code>lo</code>; nenhum segredo no Git.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <div class="kicker">o que deu errado</div>
+  <h2>Erros que ensinaram</h2>
+  <div class="grid">
+    <div class="card erro"><b>pkill -f</b><span>matava a própria sessão SSH — colocar em script</span></div>
+    <div class="card erro"><b>Caddyfile congelado</b><span>arquivo montado sozinho + editor que troca o inode</span></div>
+    <div class="card erro"><b>Reinício falso</b><span>botão "mandava" mas não reiniciava — tela apagada</span></div>
+    <div class="card erro"><b>$2 no preg_replace</b><span>corrompeu o hash BCrypt do login mestre</span></div>
+    <div class="card erro"><b>Chrome 64</b><span>WebView do Android 7 não rodava o JS — versão "legado"</span></div>
+    <div class="card erro"><b>Cabo USB</b><span>adbd "offline" toda hora — ADB por Wi-Fi e comandos em lote</span></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">conferir</div>
+  <h2>Testes automáticos</h2>
+  <div class="two">
+<pre><span class="c"># no PC</span>
+cp testes/.env.exemplo testes/.env
+<span class="c"># preencha domínio e senha</span>
+bash testes/testar-servidor.sh
+
+<span class="g">RESULTADO: 61 ok, 0 falha(s)</span></pre>
+    <ul class="pts">
+      <li>Rede, serviços, painel, sites, Java, git push, de fora, VPS, saúde do aparelho, portabilidade, segurança.</li>
+      <li>Reinício pelo painel: volta em ~60 s (acesso externo ~80 s).</li>
+      <li>Consumo parado: ~0,4 KB/s (≈1 GB/mês).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">fim</div>
+  <h1>Agora é só<br>publicar.</h1>
+  <p class="lead">Guia completo em <code>docs/GUIA-REPLICAR.md</code> · diário do projeto em <code>docs/HISTORICO.md</code> · problemas em <code>docs/PROBLEMAS.md</code>.</p>
+</section>
+
+</main>
+<nav><button id="ant" aria-label="anterior">‹</button><span id="pos">1 / 1</span><div class="bar"><i id="bar"></i></div><button id="prox" aria-label="próximo">›</button></nav>
+<script>
+(function () {
+  var s = document.querySelectorAll('.slide'), i = 0;
+  function ir(n) {
+    i = Math.max(0, Math.min(s.length - 1, n));
+    for (var k = 0; k < s.length; k++) s[k].classList.toggle('on', k === i);
+    document.getElementById('pos').textContent = (i + 1) + ' / ' + s.length;
+    document.getElementById('bar').style.width = ((i + 1) / s.length * 100) + '%';
+    if (history.replaceState) history.replaceState(null, '', '#' + (i + 1));
+  }
+  document.addEventListener('keydown', function (e) {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].indexOf(e.key) >= 0) { e.preventDefault(); ir(i + 1); }
+    if (['ArrowLeft', 'PageUp', 'Backspace'].indexOf(e.key) >= 0) { e.preventDefault(); ir(i - 1); }
+    if (e.key === 'Home') ir(0); if (e.key === 'End') ir(s.length - 1);
+  });
+  document.getElementById('ant').onclick = function () { ir(i - 1); };
+  document.getElementById('prox').onclick = function () { ir(i + 1); };
+  var x0 = null;
+  document.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', function (e) { if (x0 === null) return; var d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50) ir(i + (d < 0 ? 1 : -1)); x0 = null; });
+  ir((parseInt(location.hash.slice(1), 10) || 1) - 1);
+})();
+</script>
+</body>
+</html>

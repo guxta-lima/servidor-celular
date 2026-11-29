@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Servidor no celular</title>
+<title>Servidor no celular 2.0</title>
 <style>
 :root{--bg:#0a0e14;--card:#10161e;--card2:#141b24;--line:#1d2632;--tx:#d4dbe3;--mut:#7d8896;--green:#3fb950;--cyan:#39c5cf;--yellow:#d29922;--red:#f85149;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
@@ -36,203 +36,174 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:1
 nav .bar{flex:1;height:3px;background:var(--line);border-radius:3px;overflow:hidden}
 nav .bar i{display:block;height:100%;background:var(--green);transition:width .3s ease}
 nav button{background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:8px;width:34px;height:30px;cursor:pointer;font:14px var(--mono)}
+
+.shot{width:100%;max-width:980px;border-radius:12px;border:1px solid var(--line);box-shadow:0 20px 60px #0008}
+.num-etapa{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#3fb95022;color:var(--green);font:700 16px var(--mono);margin-right:10px}
+.etapas{display:grid;gap:12px;max-width:1000px}.etapas div{display:flex;align-items:center;font-size:clamp(16px,1.7vw,21px)}
+.etapas small{color:var(--mut);margin-left:auto;font:13px var(--mono)}
+.tag2{display:inline-block;padding:2px 10px;border-radius:99px;border:1px solid var(--line);font:12px var(--mono);color:var(--mut);margin-left:8px}
 </style>
 </head>
 <body>
 <main class="deck" id="deck">
 
 <section class="slide">
-  <div class="kicker">projeto · do zero</div>
-  <h1>Um celular velho<br>virou servidor.</h1>
-  <p class="lead">Sites PHP, Java/Spring Boot, Node e bancos MariaDB. Painel próprio, acesso de qualquer lugar pelo domínio, liga sozinho e se conserta sozinho. Sem root.</p>
+  <div class="kicker">versão 2.0 · instalável</div>
+  <h1>Celular velho → servidor.<br>Agora em 10 etapas.</h1>
+  <p class="lead">Um instalador faz o trabalho pesado; um assistente configura o acesso de fora. Sem root, sem saber Linux.</p>
 </section>
 
 <section class="slide">
-  <div class="kicker">o aparelho</div>
-  <h2>Samsung Galaxy A5 2016</h2>
+  <div class="kicker">o que mudou</div>
+  <h2>Da versão 1.0 (manual) para a 2.0</h2>
   <div class="grid">
-    <div class="card"><div class="num">1,9 GB</div><span>de RAM, 32 bits (Exynos 7580)</span></div>
-    <div class="card"><div class="num">16 GB</div><span>armazenamento — de 3,5 para 7,7 GB livres depois da limpeza</span></div>
-    <div class="card"><div class="num">Android 7</div><span>sem atualização desde 2019 — por isso nada fica exposto direto</span></div>
-    <div class="card"><div class="num">0</div><span>root: tudo com Termux + apps comuns</span></div>
+    <div class="card ok"><b>🖥️ Instalador pelo PC</b><span>pluga o cabo, ele limpa, instala apps, ajusta e sobe o servidor</span></div>
+    <div class="card"><b>📱 Ou só pelo celular</b><span>um comando no Termux, para quem não tem PC</span></div>
+    <div class="card"><b>🧹 Limpeza por marca</b><span>lista segura testada (Samsung + genérica), com backup e reversível</span></div>
+    <div class="card ok"><b>🌍 Assistente de acesso</b><span>só rede local · Cloudflare Tunnel · VPS própria — passo a passo</span></div>
+    <div class="card"><b>🔗 Endereço público</b><span><code>seudominio/loja</code> abre direto no site, sem login do painel</span></div>
+    <div class="card"><b>📲 App universal</b><span>o mesmo APK serve para qualquer servidor: pergunta o endereço</span></div>
   </div>
 </section>
 
 <section class="slide">
-  <div class="kicker">arquitetura</div>
-  <h2>Como um pedido chega no celular</h2>
-  <div class="fluxo"><span class="n">navegador / app</span><span class="s">— HTTPS →</span><span class="n">VPS · Caddy</span><span class="s">— túnel SSH →</span><span class="n">celular · nginx</span><span class="s">→</span><span class="n">PHP · Java · MariaDB</span></div>
+  <div class="kicker">como funciona</div>
+  <h2>O celular sempre abre a conexão</h2>
+  <div class="fluxo"><span class="n">visitante</span><span class="s">— HTTPS →</span><span class="n">Cloudflare ou VPS</span><span class="s">← túnel aberto pelo celular —</span><span class="n">📱 nginx · PHP · Java · MariaDB</span></div>
   <ul class="pts" style="margin-top:26px">
-    <li>O <b>celular abre</b> o túnel até a VPS: funciona em qualquer Wi-Fi ou 4G, sem abrir porta no roteador.</li>
-    <li>Porta 2222 bloqueada? <b>Rota reserva</b>: o mesmo SSH dentro de HTTPS (443).</li>
-    <li>Na rede de casa: direto pelo IP, protegido por um firewall de redes confiáveis.</li>
+    <li>Não precisa abrir porta no roteador nem ter IP fixo — funciona em qualquer Wi-Fi ou 4G.</li>
+    <li>Em casa, dá para usar direto pelo IP (protegido por firewall de redes confiáveis).</li>
+    <li>Um vigia confere tudo a cada minuto e religa o que cair.</li>
   </ul>
 </section>
 
 <section class="slide">
-  <div class="kicker">passo 1</div>
-  <h2>Preparar o celular</h2>
+  <div class="kicker">etapas 1 a 3 · preparar</div>
+  <h2>Antes de plugar o cabo</h2>
+  <div class="etapas"><div><span class="num-etapa">1</span><span>Android 7+ no carregador e no Wi-Fi</span><small>1 min</small></div><div><span class="num-etapa">2</span><span>Depuração USB: toque 7× em "Número de compilação"</span><small>1 min</small></div><div><span class="num-etapa">3</span><span>Baixe o projeto no PC (Code → Download ZIP)</span><small>1 min</small></div></div>
+  <p class="lead" style="margin-top:22px">Ideal: um aparelho dedicado. Funciona com 2 GB de RAM.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">etapas 4 a 6 · o instalador</div>
   <div class="two">
-    <ul class="pts">
-      <li>Restaurar, Wi-Fi e <b>hora automática</b> (relógio errado quebra o TLS).</li>
-      <li>Modo desenvolvedor → <b>Depuração USB</b>.</li>
-      <li>Instalar Termux, Termux:Boot e droidVNC-NG (GitHub/F-Droid).</li>
-      <li>Tirar apps inúteis com <code>pm uninstall --user 0</code>, com cuidado.</li>
-    </ul>
-<pre><span class="c"># no PC</span>
-adb devices
-adb install termux-app.apk
-adb install termux-boot.apk
-adb install droidvnc-ng.apk
-adb shell pm list packages > apps.txt
-adb shell pm uninstall -k --user 0 PACOTE</pre>
+    <div><div class="etapas"><div><span class="num-etapa">4</span><span>Abra <code>instalador\INSTALAR.bat</code> e toque "Permitir"</span><small></small></div><div><span class="num-etapa">5</span><span>Escolha a limpeza (<b>seguro</b>) e confirme</span><small></small></div><div><span class="num-etapa">6</span><span>Espere: ele faz o resto</span><small>20–40 min</small></div></div></div>
+<pre><span class="c">==> 1/6 ADB e celular</span>
+Celular: samsung SM-A510M · Android 7.0
+<span class="c">==> 2/6 Limpeza (reversível)</span>
+<span class="c">==> 3/6 Termux, Termux:Boot, droidVNC-NG</span>
+<span class="c">==> 4/6 tela, energia, permissões</span>
+<span class="c">==> 5/6 instalando dentro do Termux…</span>
+<span class="c">==> 6/6</span> <span class="g">Servidor instalado!</span>
+  Painel: http://192.168.0.50:8090
+  Senha inicial: ••••••••••••</pre>
   </div>
 </section>
 
 <section class="slide">
-  <div class="kicker">passo 2</div>
-  <h2>Tela "preta ligada"</h2>
-  <div class="two">
-    <ul class="pts">
-      <li>O reinício remoto "aperta" botões pela tela remota: <b>a tela precisa estar acesa</b>.</li>
-      <li>Na tomada: nunca apaga, brilho zero, sem bloqueio.</li>
-      <li>Termux em tela cheia 100% preto na frente: na tela AMOLED, preto = pixel apagado.</li>
-    </ul>
-<pre>adb shell settings put global \
-    stay_on_while_plugged_in 3
-adb shell settings put system \
-    screen_brightness 0
-<span class="c"># bloqueio de tela: "Nenhum"</span></pre>
-  </div>
+  <div class="kicker">etapa 7 · o painel</div>
+  <h2>Troque a senha e explore</h2>
+  <img class="shot" src="../img/visao-geral.jpg" alt="Visão geral do painel">
 </section>
 
 <section class="slide">
-  <div class="kicker">passo 3</div>
-  <h2>SSH e instalador</h2>
-<pre><span class="c"># no Termux (celular)</span>
-pkg install -y openssh git && passwd && sshd          <span class="c"># porta 8022</span>
-<span class="c"># no PC (Git Bash): chave SEM senha</span>
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_celular -N ""
-ssh-copy-id -i ~/.ssh/id_ed25519_celular -p 8022 USUARIO@IP-DO-CELULAR
-<span class="c"># de volta no celular</span>
-git clone https://github.com/&lt;voce&gt;/servidor-celular && cd servidor-celular
-<span class="g">bash celular/instalar.sh</span>                                <span class="c"># nginx, PHP, MariaDB, Java 21, painel, boot</span></pre>
-</section>
-
-<section class="slide">
-  <div class="kicker">passo 4</div>
-  <h2>Configurar sem segredo no Git</h2>
+  <div class="kicker">etapa 8 · acesso de fora</div>
+  <h2>Três caminhos, você escolhe</h2>
   <div class="grid">
-    <div class="card"><b>~/painel/config.env</b><span>domínio, senha do VNC, senha inicial, rede de casa</span></div>
-    <div class="card"><b>~/.config/servidor-celular.env</b><span>IP da VPS e caminho secreto da rota reserva</span></div>
-    <div class="card"><b>~/db.env</b><span>usuário do banco do painel (o instalador gera)</span></div>
-    <div class="card"><b>droidVNC-NG</b><span>interface <code>lo</code>, senha, iniciar no arranque, permissões</span></div>
+    <div class="card"><b>🏠 Só rede local</b><span>grátis, zero configuração — só quem está no mesmo Wi-Fi</span></div>
+    <div class="card ok"><b>☁️ Cloudflare Tunnel</b><span>grátis + domínio (~R$ 40/ano) · rápido no Brasil · proteção contra ataques</span></div>
+    <div class="card"><b>🖥️ VPS própria</b><span>a partir de ~R$ 25/mês · controle total · só um registro A no DNS</span></div>
   </div>
-  <p class="lead" style="margin-top:22px">Primeiro acesso: <code>http://IP:8090</code> → usuário <code>root</code> → <b>troque a senha</b>.</p>
+  <img class="shot" style="margin-top:18px;max-width:760px" src="../img/acesso.jpg" alt="Assistente de acesso">
 </section>
 
 <section class="slide">
-  <div class="kicker">passo 5</div>
-  <h2>VPS: acesso de qualquer lugar</h2>
+  <div class="kicker">caminho · Cloudflare Tunnel</div>
+  <h2>5 passos, sem servidor extra</h2>
+  <div class="etapas"><div><span class="num-etapa">1</span><span>Tenha um domínio seu (ex.: Registro.br)</span><small></small></div><div><span class="num-etapa">2</span><span>Cloudflare grátis → Add a domain → troque os 2 nameservers no registrador</span><small></small></div><div><span class="num-etapa">3</span><span>Zero Trust → Tunnels → Create → copie o token <code>eyJ…</code></span><small></small></div><div><span class="num-etapa">4</span><span>Public hostname: <code>painel</code> → <code>http://localhost:8090</code></span><small></small></div><div><span class="num-etapa">5</span><span>No painel: cole o endereço e o token → <b>salvar e conectar</b></span><small></small></div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">caminho · VPS própria</div>
+  <h2>Os arquivos já vêm preenchidos</h2>
   <div class="two">
-    <ul class="pts">
-      <li>DNS: subdomínio → IP da VPS.</li>
-      <li><code>tunel-a5</code>: OpenSSH só de túnel, com a chave do celular <b>restrita</b> (só publica portas).</li>
-      <li><code>tunel-ws</code>: rota reserva via websocket.</li>
-      <li>Caddy: HTTPS automático → <code>tunel-a5:8090</code>.</li>
-    </ul>
-<pre><span class="c"># authorized_keys no container</span>
+    <div><div class="etapas"><div><span class="num-etapa">1</span><span>Contrate a VPS (Ubuntu, perto de quem acessa)</span><small></small></div><div><span class="num-etapa">2</span><span>DNS: registro A <code>painel</code> → IP da VPS</span><small></small></div><div><span class="num-etapa">3</span><span>Cole os comandos e arquivos gerados pelo painel</span><small></small></div><div><span class="num-etapa">4</span><span>IP da VPS no painel → testar → conectar</span><small></small></div></div></div>
+<pre><span class="c"># gerado pelo painel, com a chave do celular</span>
+curl -fsSL https://get.docker.com | sh
+ufw allow 22,80,443/tcp …
+docker compose up -d   <span class="c"># Caddy + túnel + reserva 443</span>
+<span class="c"># trava a chave: só publica portas</span>
 restrict,port-forwarding,
-permitopen="127.0.0.1:9",
-command="/bin/false" ssh-ed25519 …
-
-<span class="c"># no celular</span>
-tunel-vps start && tunel-vps status
-<span class="g">modo=direto</span></pre>
+permitopen="127.0.0.1:9" ssh-ed25519 …</pre>
   </div>
 </section>
 
 <section class="slide">
-  <div class="kicker">o painel</div>
-  <h2>Controle de tudo pelo navegador</h2>
+  <div class="kicker">sem mistério</div>
+  <h2>Domínio, subdomínio e DNS</h2>
   <div class="grid">
-    <div class="card"><b>Sites</b><span>estático, PHP, Spring Boot · upload, git push, GitHub, link, webhook</span></div>
-    <div class="card"><b>Arquivos e bancos</b><span>editor, tabelas, SQL, exportar/importar</span></div>
-    <div class="card"><b>Servidor</b><span>CPU por núcleo, temperatura, RAM, disco, bateria · reiniciar o celular</span></div>
-    <div class="card"><b>Usuários</b><span>admin / dev / leitura · sessões · bloqueio de IP</span></div>
-    <div class="card"><b>Compartilhar</b><span>links com prazo, senha e download do .zip</span></div>
-    <div class="card"><b>Login mestre</b><span>um admin igual em todos os sistemas com banco</span></div>
+    <div class="card"><b>Domínio</b><span><code>meusite.com.br</code> — aluga-se por ano num registrador (~R$ 40 no Registro.br)</span></div>
+    <div class="card"><b>Subdomínio</b><span><code>painel.meusite.com.br</code> — grátis, você cria quantos quiser</span></div>
+    <div class="card"><b>Registro A</b><span>nome → IP. Usado no caminho VPS</span></div>
+    <div class="card"><b>Nameservers</b><span>quem cuida do DNS. No Cloudflare você troca pelos dele</span></div>
   </div>
+  <p class="lead" style="margin-top:22px">Dica: domínio de empresa? Use um domínio só seu para o servidor.</p>
 </section>
 
 <section class="slide">
-  <div class="kicker">sozinho</div>
-  <h2>Vigia + 🔔 sininho</h2>
-  <ul class="pts">
-    <li>A cada minuto confere serviços, apps Java, túnel, erros 5xx, disco, memória, bateria, temperatura e ataques de login.</li>
-    <li><b>Religa sozinho</b> o que caiu (no máximo 1x a cada 10 min por problema).</li>
-    <li>Testado: MariaDB derrubado → alerta crítico → religado → "resolvido" em ~15 s.</li>
-    <li>Serviço parado de propósito pelo painel não é religado.</li>
-  </ul>
-</section>
-
-<section class="slide">
-  <div class="kicker">energia e portabilidade</div>
-  <h2>Leve para qualquer lugar</h2>
-  <div class="grid">
-    <div class="card ok"><b>Na tomada</b><span>tudo ligado, tela preta acesa, reinício remoto funciona</span></div>
-    <div class="card"><b>Na bateria</b><span>servidor segue no ar; tela apaga; aviso 🔋 no painel</span></div>
-    <div class="card erro"><b>&lt; 15 %</b><span>desliga sites, banco, Java e túnel; religa ao voltar para a tomada</span></div>
-    <div class="card"><b>Rede nova</b><span>conecta uma vez no celular; o túnel sobe sozinho (2222 ou 443)</span></div>
-  </div>
-</section>
-
-<section class="slide">
-  <div class="kicker">segurança</div>
-  <h2>Nada exposto direto</h2>
-  <ul class="pts">
-    <li>HTTPS + HSTS até a VPS; túnel SSH com chave restrita; firewall + fail2ban na VPS.</li>
-    <li>Firewall da rede local no nginx: em Wi-Fi estranho o celular <b>não responde</b>.</li>
-    <li>Painel: bloqueio de força bruta, CSRF, cookies seguros, papéis, checklist de proteções ao vivo.</li>
-    <li>Banco só local, sem anônimo; droidVNC só em <code>lo</code>; nenhum segredo no Git.</li>
-  </ul>
-</section>
-
-<section class="slide">
-  <div class="kicker">o que deu errado</div>
-  <h2>Erros que ensinaram</h2>
-  <div class="grid">
-    <div class="card erro"><b>pkill -f</b><span>matava a própria sessão SSH — colocar em script</span></div>
-    <div class="card erro"><b>Caddyfile congelado</b><span>arquivo montado sozinho + editor que troca o inode</span></div>
-    <div class="card erro"><b>Reinício falso</b><span>botão "mandava" mas não reiniciava — tela apagada</span></div>
-    <div class="card erro"><b>$2 no preg_replace</b><span>corrompeu o hash BCrypt do login mestre</span></div>
-    <div class="card erro"><b>Chrome 64</b><span>WebView do Android 7 não rodava o JS — versão "legado"</span></div>
-    <div class="card erro"><b>Cabo USB</b><span>adbd "offline" toda hora — ADB por Wi-Fi e comandos em lote</span></div>
-  </div>
-</section>
-
-<section class="slide">
-  <div class="kicker">conferir</div>
-  <h2>Testes automáticos</h2>
+  <div class="kicker">etapa 9 · publicar</div>
+  <h2>Seu site no ar, com link para mandar</h2>
   <div class="two">
-<pre><span class="c"># no PC</span>
-cp testes/.env.exemplo testes/.env
-<span class="c"># preencha domínio e senha</span>
-bash testes/testar-servidor.sh
-
-<span class="g">RESULTADO: 61 ok, 0 falha(s)</span></pre>
     <ul class="pts">
-      <li>Rede, serviços, painel, sites, Java, git push, de fora, VPS, saúde do aparelho, portabilidade, segurança.</li>
-      <li>Reinício pelo painel: volta em ~60 s (acesso externo ~80 s).</li>
-      <li>Consumo parado: ~0,4 KB/s (≈1 GB/mês).</li>
+      <li>Acoplar → estático, PHP ou Spring Boot</li>
+      <li>Publicar: upload, <code>git push</code>, GitHub, link ou webhook</li>
+      <li>Compartilhar → <b>endereço público</b>: <code>seudominio/loja</code> abre direto no site</li>
+      <li>Links com prazo e senha, e exportar o site em .zip</li>
     </ul>
+    <img class="shot" src="../img/sites.jpg" alt="Sites">
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">etapa 10 · app</div>
+  <h2>O painel no bolso</h2>
+  <ul class="pts">
+    <li>Baixe em <code>seu-endereço/app.apk</code> e instale.</li>
+    <li>Na primeira abertura ele pergunta o endereço do servidor — o mesmo APK serve para qualquer um.</li>
+    <li>No próprio celular-servidor ele abre o painel local (funciona até sem internet).</li>
+    <li>Notifica quando o servidor cai e quando volta.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <div class="kicker">depois de pronto</div>
+  <h2>Ele se cuida sozinho</h2>
+  <div class="two">
+    <ul class="pts">
+      <li>🔔 Vigia a cada minuto: serviços, apps, túnel, disco, memória, bateria, temperatura, ataques de login.</li>
+      <li>Religa sozinho o que cair (testado: banco derrubado → de volta em ~15 s).</li>
+      <li>🔋 Fora da tomada: abaixo de 15% desliga tudo e religa ao carregar.</li>
+      <li>🛡️ Checklist de segurança ao vivo no painel.</li>
+    </ul>
+    <img class="shot" src="../img/seguranca-notificacoes.jpg" alt="Segurança e notificações">
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">números reais (Galaxy A5 2016)</div>
+  <h2>O que um celular de 2016 aguenta</h2>
+  <div class="grid">
+    <div class="card"><div class="num">~30 ms</div><span>para gerar uma página do app Spring Boot</span></div>
+    <div class="card"><div class="num">0,08 s</div><span>status do painel (era 0,7 s antes da otimização)</span></div>
+    <div class="card"><div class="num">~1 GB</div><span>de dados por mês com o servidor parado</span></div>
+    <div class="card"><div class="num">60/60</div><span>testes automáticos passando</span></div>
   </div>
 </section>
 
 <section class="slide">
   <div class="kicker">fim</div>
-  <h1>Agora é só<br>publicar.</h1>
-  <p class="lead">Guia completo em <code>docs/GUIA-REPLICAR.md</code> · diário do projeto em <code>docs/HISTORICO.md</code> · problemas em <code>docs/PROBLEMAS.md</code>.</p>
+  <h1>Bora tirar o celular<br>da gaveta? ♻️</h1>
+  <p class="lead">Demonstração do painel: <code>/demo/</code> · guia: <code>docs/INSTALAR.md</code> · acesso: <code>docs/ACESSO.md</code> · diário com erros e lições: <code>docs/HISTORICO.md</code> · slides da 1.0: <code>v1.html</code></p>
 </section>
 
 </main>
