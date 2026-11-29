@@ -32,7 +32,14 @@ require __DIR__ . '/vigia.php';
 //   php index.php senha USUARIO X   troca a senha de um usuário (recuperação)
 if (PHP_SAPI === 'cli') {
     $cmd = $argv[1] ?? '';
-    if ($cmd === 'gerar-conf') { escrever_conf_painel(); echo "painel.conf gerado\n"; }
+    if ($cmd === 'gerar-conf') {
+        escrever_conf_painel(); echo "painel.conf gerado\n";
+        // apps Java também (regera com o modelo atual: cache de estáticos etc.)
+        foreach (listar_confs() as $n => $s) {
+            $env = @parse_ini_file(HOME_DIR . "/sites/$n/java.env") ?: [];
+            if (!empty($env['PORTA_APP']) && $s['porta']) { escrever_conf_java($n, (int)$s['porta'], (int)$env['PORTA_APP']); echo "$n.conf (java) gerado\n"; }
+        }
+    }
     elseif ($cmd === 'vigiar') { $r = vigiar(); foreach ($r['novos'] as $a) echo date('Y-m-d H:i:s') . " [{$a['nivel']}] {$a['titulo']}\n"; }
     elseif ($cmd === 'aplicar-redes') { [$ok, $log] = aplicar_redes(redes_config()); echo $ok ? "redes aplicadas\n" : $log; }
     elseif ($cmd === 'deploy' && nome_valido($argv[2] ?? '')) { $r = git_atualizar($argv[2]); echo ($r[0] ? 'ok: ' : 'erro: ') . $r[1] . "\n"; }
@@ -81,7 +88,24 @@ function rodar(string $cmd, int $timeout = 60): array {
 }
 // Roda em segundo plano, sobrevivendo ao fim da requisição (ex.: reiniciar o próprio PHP).
 function rodar_solto(string $cmd): void { rodar('nohup bash -c ' . escapeshellarg('sleep 1; ' . $cmd) . ' >/dev/null 2>&1 &', 5); }
-function rodando(string $padrao): bool { [$c] = rodar('pgrep -f ' . escapeshellarg($padrao) . ' >/dev/null', 5); return $c === 0; }
+// Lista de processos lida UMA vez por pedido direto do /proc (antes era um "pgrep" por serviço: ~0,7 s por status no celular).
+function processos(): array {
+    static $lista = null;
+    if ($lista === null) {
+        $lista = [];
+        foreach (glob('/proc/[0-9]*/cmdline') ?: [] as $f) {
+            $c = @file_get_contents($f);
+            if ($c !== false && $c !== '') $lista[] = rtrim(str_replace("\0", ' ', $c));
+        }
+    }
+    return $lista;
+}
+// Mesmo comportamento do "pgrep -f PADRÃO" (regex estendida sobre a linha de comando inteira).
+function rodando(string $padrao): bool {
+    $re = '~' . str_replace('~', '\~', $padrao) . '~';
+    foreach (processos() as $c) if (@preg_match($re, $c)) return true;
+    return false;
+}
 function porta_aberta(int $p): bool { $s = @fsockopen('127.0.0.1', $p, $e, $m, 0.4); if ($s) { fclose($s); return true; } return false; }
 function ip_cliente(): string { return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'; }
 // Túnel até a VPS: o script tunel-vps grava a rota atual em ~/.tunel-estado (modo=direto|reserva|desligado desde=… caiu=…)
@@ -104,7 +128,11 @@ function rede_atual(): array {
         elseif (preg_match('/inet (?:addr:)?([\d.]+)/', $l, $m) && $atual !== 'lo') $ifs[$atual] = $m[1];
     }
     $nome = isset($ifs['wlan0']) ? 'wlan0' : (array_key_first($ifs) ?? '');
-    return ['ip' => $ifs[$nome] ?? '', 'interface' => $nome, 'tipo' => $nome === 'wlan0' ? 'Wi-Fi' : ($nome ? 'dados móveis' : 'sem rede')];
+    // sinal do Wi-Fi (dBm) direto do kernel: abaixo de -70 a rede fica instável (lag, picos de 100 ms+)
+    $dbm = null; foreach (@file('/proc/net/wireless') ?: [] as $l) if (preg_match('/^\s*wlan0:\s+\S+\s+([\d.]+)\s+(-?[\d.]+)/', $l, $w)) $dbm = (int)$w[2];
+    $sinal = $dbm === null ? null : ($dbm >= -60 ? 'ótimo' : ($dbm >= -67 ? 'bom' : ($dbm >= -75 ? 'fraco' : 'muito fraco')));
+    return ['ip' => $ifs[$nome] ?? '', 'interface' => $nome, 'tipo' => $nome === 'wlan0' ? 'Wi-Fi' : ($nome ? 'dados móveis' : 'sem rede'),
+            'sinal_dbm' => $nome === 'wlan0' ? $dbm : null, 'sinal' => $nome === 'wlan0' ? $sinal : null];
 }
 function ip_local(string $ip): bool { return str_starts_with($ip, '192.168.') || str_starts_with($ip, '10.') || $ip === '127.0.0.1'; }
 function nome_valido(string $n): bool { return (bool)preg_match('/^[a-z0-9][a-z0-9-]{1,29}$/', $n) && !in_array($n, RESERVADOS, true); }
@@ -263,6 +291,9 @@ server {
         add_header Referrer-Policy same-origin always;
         try_files /index.html =404;
     }
+    location ~* ^/[^/]+\.(css|js|png|svg|ico|woff2?)\$ {
+        expires 30d;   # versionados com ?v=N no index.html: mudou a versão, o navegador baixa de novo
+    }
     location = /api {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $h/painel/api/index.php;
@@ -361,6 +392,21 @@ server {
     include {$GLOBALS['INC_SRV']};
     root $root;
     client_max_body_size 64m;
+    # arquivos estáticos do app: o navegador guarda por 1 h (o Spring Security manda "no-store" até no CSS/logo,
+    # e cada arquivo baixado de novo custa uma ida e volta inteira pelo túnel)
+    location ~* \.(css|js|mjs|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|map)\$ {
+        proxy_pass http://127.0.0.1:$portaApp;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$http_x_forwarded_proto;
+        proxy_set_header X-Forwarded-Prefix \$http_x_forwarded_prefix;
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Expires;
+        proxy_hide_header Pragma;
+        expires 1h;
+        error_page 502 503 504 = @java_fora;
+    }
     location / {
         proxy_pass http://127.0.0.1:$portaApp;
         proxy_http_version 1.1;

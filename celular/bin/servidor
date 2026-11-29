@@ -1,4 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
+[ -f "$HOME/.config/servidor-celular.env" ] && . "$HOME/.config/servidor-celular.env"; export TZ="${FUSO_HORARIO:-America/Sao_Paulo}"   # fuso certo mesmo com a tabela velha do Android
 # servidor start|stop|restart|status
 acao="${1:-status}"
 PAD_SSH='^sshd'; PAD_NGINX='nginx: master'; PAD_PHP='php-fpm: master'; PAD_DB='bin/mariadbd( |$)'

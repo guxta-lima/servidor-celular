@@ -86,6 +86,10 @@ function vigiar(): array {
     if ($temp >= 50) $add('temperatura', 'critico', "Celular muito quente ($temp °C)", 'Tire da capinha / do sol. Acima de 55 °C o Android desliga.');
     elseif ($temp >= 45) $add('temperatura', 'aviso', "Celular esquentando ($temp °C)", '');
 
+    $r = rede_atual();
+    if (($r['sinal_dbm'] ?? 0) !== null && ($r['sinal_dbm'] ?? 0) <= -75)
+        $add('wifi-fraco', 'aviso', "Wi-Fi fraco ({$r['sinal_dbm']} dBm)", 'Os sites ficam lentos e instáveis. Aproxime o celular do roteador ou use a rede de 5 GHz.');
+
     // ---- segurança ----
     $falhas = 0; $ips = [];
     $f = DATA . '/acessos.jsonl';
@@ -135,7 +139,7 @@ function rota_alertas(string $acao, array $entrada, string $EU): never {
     $hist = array_reverse(array_slice($e['historico'], -80));
     foreach ($hist as &$h) $h['novo'] = $h['t'] > $lido; unset($h);
     resposta(['ok' => true, 'abertos' => $abertos, 'historico' => $hist, 'nao_lidos' => alertas_nao_lidos($EU),
-        'ultima' => $e['ultima'] ?? null, 'vigia' => rodando('painel/bin/vigia')]);
+        'ultima' => $e['ultima'] ?? null, 'vigia' => rodando('bin/vigia laco')]);
 }
 
 // ---------- checklist de segurança (Segurança → "proteções do servidor") ----------

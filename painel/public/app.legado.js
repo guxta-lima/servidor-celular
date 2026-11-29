@@ -146,7 +146,7 @@ async function carregarStatus() {
   empurra(st.hist.temp, s.bateria.temp);
   $("#pill").classList.add("on");
   $("#pill-txt").textContent = "online \xB7 " + fmtUp(s.uptime);
-  $("#side-ip").textContent = s.rede ? `${s.rede.tipo} \xB7 ${s.ip || "sem IP"}` : s.ip;
+  $("#side-ip").textContent = s.rede ? `${s.rede.tipo}${s.rede.sinal ? ` (${s.rede.sinal}, ${s.rede.sinal_dbm} dBm)` : ""} \xB7 ${s.ip || "sem IP"}` : s.ip;
   avisoTunel(s);
   if (st.view !== "visao") return;
   requestAnimationFrame(() => {

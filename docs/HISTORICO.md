@@ -772,6 +772,45 @@ O usuário também pediu, às 01:06, que o painel publique "qualquer tipo de sit
 - **Lição:** botões com acento (`COMEÇAR`) não casam por texto vindo do Windows; use `.` no lugar da letra acentuada
   na busca (`COME.{1,2}AR`).
 
+## Fase — lag nos sites: medir, achar e corrigir (29/11)
+
+- **Pedido:** "estou sentindo lag no site que hospedei" — melhorar a conexão e arrumar de forma geral.
+- **Medição por etapa (antes):**
+
+| Etapa | Tempo |
+|---|---|
+| Dentro do celular (nginx, arquivo estático) | 2 ms |
+| SIGEBOM dentro do celular | 25–45 ms |
+| VPS → celular pelo túnel | 600–720 ms (conexão nova) · ~440 ms (reaproveitada) |
+| Ping PC (casa) → VPS (Boston) | 136 ms · VPS → casa 134 ms |
+| Wi-Fi do celular | sinal −77 a −80 dBm; ping até o roteador 3–107 ms |
+| `/api?a=status` do painel | 1,4 s de fora · **0,7 s de processamento no celular** (chamado a cada 3 s) |
+
+- **Causas encontradas:**
+  1. **Geografia:** cada pedido vai de casa até Boston e volta para casa (~300 ms de piso físico).
+  2. **Sem cache:** o Spring Security manda `no-store` até no CSS/logo; o painel não tinha cache nos arquivos versionados — cada arquivo pagava a ida e volta inteira.
+  3. **Painel pesado:** o `status` rodava um `pgrep` (processo novo) por serviço → núcleo do celular ocupado com o painel aberto.
+  4. **Wi-Fi fraco** (−80 dBm): picos de 100 ms+ só entre o celular e o roteador.
+  5. ❌ **Relógio 1 h atrasado:** o Android 7 tem tabela de fuso velha (acha que o Brasil tem horário de verão) e estava em "America/Noronha" (UTC−2): ocorrências do SIGEBOM, logs, alertas e validade dos links ficavam 1 h erradas.
+- **Correções:**
+  - `rodando()` lê a lista de processos do `/proc` uma vez por pedido (em vez de 6+ `pgrep`): status de **0,7 s → 0,08 s** no celular.
+  - Cache: estáticos de apps Java e sites com **1 h** (o nginx troca o `no-store` do Spring só para css/js/imagens/fontes; páginas continuam sem cache); arquivos do painel (versionados `?v=N`) com **30 dias**.
+  - nginx `keepalive_timeout 130` / `keepalive_requests 1000` (maior que os 2 min do Caddy: as conexões VPS↔celular são reaproveitadas).
+  - Sinal do Wi-Fi no painel (canto: "Wi-Fi (fraco, −80 dBm)") e alerta do vigia abaixo de −75 dBm.
+  - Fuso: data/hora automática ligada (relógio real acertado via rede) e `TZ=America/Sao_Paulo` (tabela atualizada do Termux) em todos os serviços (`servidor`, `java-app`, `vigia`, `modo-bateria`, `tunel-vps`, `.bashrc`) — Java, MariaDB e logs agora em −03:00 certo. Configurável por `FUSO_HORARIO`.
+  - ❌→✅ Ao reiniciar tudo, o vigia religou o túnel no mesmo segundo que o comando manual → **dois laços do túnel** disputando as portas ("remote port forwarding failed"). `tunel-vps` agora recusa segunda cópia (confere a lista de processos) e o `stop` mata os filhos antes (o `trap` esperava o `sleep` terminar).
+- **Depois:**
+
+| Medida | Antes | Depois |
+|---|---|---|
+| `status` no celular | 0,7 s | 0,08 s |
+| `status` de fora | 1,4 s | 0,41 s (conexão reaproveitada) |
+| CSS/logo do SIGEBOM ao navegar | 458 / 916 ms (toda página) | 36 ms (do cache) |
+| Página do SIGEBOM de fora | ~0,7 s | 0,36 s estável (30 ms celular + ~330 ms distância) |
+| Testes | 60/60 | 60/60 |
+
+- **O que sobra é físico:** ~300 ms de ida e volta casa → EUA → casa. Só cai com servidor de borda no Brasil (VPS em São Paulo ou Cloudflare Tunnel) ou acessando pela rede local em casa (~30 ms).
+
 ## Lições aprendidas
 
 1. **`pkill -f` e `stop` no mesmo comando derrubam a própria sessão SSH.** O padrão casa com a linha de comando do shell remoto que está rodando o próprio comando. Isso aconteceu com o `cloudflared`, o `tunel-vps stop` e o `mariadbd`. Coloque o comando num arquivo de script, ou use `pkill -f "bin/mariadb[d]"`.
@@ -816,3 +855,6 @@ O usuário também pediu, às 01:06, que o painel publique "qualquer tipo de sit
 23. **Verificações de segurança do ambiente** barraram comandos que pareciam remoção ampla e esperas com `sleep` encadeado. Escreva comandos sem ambiguidade.
 24. **O Git Bash converte caminhos tipo `/sdcard/...`** em caminhos do Windows. Use `MSYS_NO_PATHCONV=1` com o `adb pull`.
 25. **Antes de dizer que terminou, rode a bateria de testes.** Ela pegou o nginx sem PID, o 302 do SIGEBOM e as falhas do login mestre.
+26. **Meça por etapa antes de otimizar.** O celular respondia em 2 ms; o lag era distância, cache e o próprio painel.
+27. **Android 7 + Brasil = fuso errado** (tabela velha com horário de verão). Use `TZ=America/Sao_Paulo` nos serviços do Termux e data/hora automática.
+28. **Dois "religadores" (vigia + comando manual) podem duplicar um serviço.** Scripts de laço devem recusar uma segunda cópia pela lista de processos, não só pelo arquivo de PID.

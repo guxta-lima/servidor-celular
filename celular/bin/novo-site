@@ -25,6 +25,7 @@ server {
     root $WEB;
     index index.php index.html;
     location / { try_files \$uri \$uri/ =404; }
+    location ~* \.(css|js|mjs|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|map)\$ { expires 1h; try_files \$uri =404; }
     location ~ \.php\$ {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;

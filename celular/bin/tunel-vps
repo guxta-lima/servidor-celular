@@ -5,12 +5,15 @@
 # para redes que bloqueiam portas. Troca de rota sozinha após 2 falhas seguidas.
 # Também leva o SSH do celular (8022) até a VPS, para "ssh a5-fora" funcionar de qualquer lugar.
 CONF=$HOME/.config/servidor-celular.env; [ -f "$CONF" ] && . "$CONF"
+export TZ="${FUSO_HORARIO:-America/Sao_Paulo}"
 VPS=${VPS_HOST:?configure VPS_HOST em $CONF}; PORTA=${VPS_PORTA:-2222}; USUARIO=${TUNEL_USUARIO:-tunel}; CHAVE=$HOME/.ssh/tunel_vps
 WS=${TUNEL_WS_URL:-}   # rota reserva (SSH dentro de HTTPS). Vazio = sem reserva
 EST=$HOME/.tunel-estado; LOG=$HOME/tunel-vps.log; PIDF=$PREFIX/var/run/tunel-vps.pid
-vivo() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+# vivo = existe algum laço rodando (pelo PID ou pela lista de processos: evita 2 laços disputando as portas)
+vivo() { { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; } || pgrep -f "tunel-vps lac[o]" >/dev/null; }
 case "${1:-start}" in
-  stop)   vivo && kill "$(cat "$PIDF")"; rm -f "$PIDF"; pkill -f "$USUARIO@$VPS"; pkill -f "autossh.*$VPS"
+  stop)   for p in $( { cat "$PIDF" 2>/dev/null; pgrep -f "tunel-vps lac[o]"; } | sort -u); do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done
+          for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "tunel-vps lac[o]" >/dev/null || break; sleep 0.5; done; pkill -9 -f "tunel-vps lac[o]" 2>/dev/null; rm -f "$PIDF"; pkill -f "$USUARIO@$VPS"; pkill -f "autossh.*$VPS"
           echo "modo=desligado" > "$EST"; echo "tunel parado"; exit 0 ;;
   status) if vivo; then echo "tunel: ligado"; cat "$EST" 2>/dev/null; else echo "tunel: desligado"; fi; exit 0 ;;
   start)  vivo && { echo "tunel ja esta ligado"; exit 0; }

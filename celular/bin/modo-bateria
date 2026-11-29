@@ -1,4 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
+[ -f "$HOME/.config/servidor-celular.env" ] && . "$HOME/.config/servidor-celular.env"; export TZ="${FUSO_HORARIO:-America/Sao_Paulo}"   # fuso certo mesmo com a tabela velha do Android
 # modo-bateria: cuida do servidor quando o celular sai da tomada. Uso: modo-bateria [start|stop|status]
 #  - Na tomada: tudo ligado, tela fica acesa (preta) -> reinício pelo painel funciona.
 #  - Na bateria: a tela apaga sozinha (o "manter acesa" só vale na tomada); o servidor continua no ar.

@@ -90,3 +90,17 @@ Medido no A5: painel em cerca de 15–37 s, acesso externo em cerca de 41–80 s
 - MariaDB com buffers pequenos, só em 127.0.0.1.
 - Java com `-Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1` e heap escolhido por site (128 a 384 MB).
 - Medido: PHP caiu de cerca de 30 para 7 MB, e o MariaDB de cerca de 95 para 53 MB.
+- Cache: estáticos dos sites/apps 1 h (o `no-store` do Spring é trocado só para css/js/imagens/fontes); painel 30 dias (arquivos versionados).
+- nginx `keepalive_timeout 130` (> 2 min do Caddy) para reaproveitar as conexões VPS ↔ celular.
+- O painel lê processos direto do `/proc` (status em ~0,08 s no celular).
+
+## Latência (medida em 29/11/2026)
+
+| Trecho | Tempo |
+|---|---|
+| celular processando uma página do SIGEBOM | ~30 ms |
+| casa ↔ VPS (Boston) | ~135–150 ms cada sentido de ida e volta |
+| página vista de fora (conexão reaproveitada) | ~360 ms |
+| arquivo estático já em cache | ~0 (não sai do navegador) |
+
+O piso de ~300 ms é físico (casa → EUA → casa). Para cair para ~50 ms seria preciso uma VPS no Brasil ou Cloudflare Tunnel.

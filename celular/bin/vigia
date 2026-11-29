@@ -1,4 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
+[ -f "$HOME/.config/servidor-celular.env" ] && . "$HOME/.config/servidor-celular.env"; export TZ="${FUSO_HORARIO:-America/Sao_Paulo}"   # fuso certo mesmo com a tabela velha do Android
 # vigia: confere o servidor a cada minuto e gera os alertas do sininho do painel. Uso: vigia [start|stop|status|agora]
 # Liga no boot (~/.termux/boot/60-vigia). Registro: ~/vigia.log. Lógica em ~/painel/api/vigia.php.
 PIDF=$PREFIX/var/run/vigia.pid; LOG=$HOME/vigia.log; API=$HOME/painel/api/index.php

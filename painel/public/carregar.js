@@ -5,7 +5,7 @@
   if (!novo) document.documentElement.className += ' legado';
   ['app', 'extras', 'extras2', 'extras3', 'extras4'].forEach(function (n) {
     var s = document.createElement('script');
-    s.src = n + (novo ? '' : '.legado') + '.js?v=13';
+    s.src = n + (novo ? '' : '.legado') + '.js?v=14';
     s.async = false;
     document.body.appendChild(s);
   });

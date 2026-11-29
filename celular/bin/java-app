@@ -1,4 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
+[ -f "$HOME/.config/servidor-celular.env" ] && . "$HOME/.config/servidor-celular.env"; export TZ="${FUSO_HORARIO:-America/Sao_Paulo}"   # fuso certo mesmo com a tabela velha do Android
 # java-app — roda apps Java (Spring Boot, Javalin, Quarkus, qualquer .jar com servidor HTTP) como sites.
 # Uso: java-app start|stop|restart|status NOME   |   java-app lista   |   java-app iniciar-todos
 # Cada app mora em ~/sites/NOME com: app.jar, java.env (PORTA_APP, XMX, JAVA_OPTS_EXTRA), logs/app.log, app.pid

@@ -26,6 +26,16 @@ O diário completo, com a causa de cada erro, está em [HISTORICO.md](HISTORICO.
 | `Cannot redeclare function` | dois módulos com a mesma função | `php -l` + teste de fumaça antes de recarregar |
 | `nginx: invalid condition` | regex com `{n}` sem aspas | colocar a regex entre aspas |
 
+## Lentidão e horário
+
+| Sintoma | Causa | Solução |
+|---|---|---|
+| Site "com lag" de fora (~0,3–0,4 s por página) | ida e volta casa → VPS (EUA) → casa | em casa use o IP local; para cair de verdade, VPS no Brasil ou Cloudflare Tunnel |
+| Picos de 100 ms+ e instabilidade | Wi-Fi fraco (painel mostra o sinal; vigia avisa abaixo de −75 dBm) | celular perto do roteador ou rede de 5 GHz |
+| Painel deixa o celular lento | `status` a cada 3 s | já otimizado (lê `/proc` uma vez: 0,08 s) |
+| Horários 1 h errados (app, banco, logs, links) | Android 7 com tabela de fuso velha (horário de verão) | data/hora automática + `TZ=America/Sao_Paulo` nos serviços (`FUSO_HORARIO` no `servidor-celular.env`) |
+| `remote port forwarding failed` em loop / túnel instável | dois laços do `tunel-vps` rodando | `tunel-vps stop && tunel-vps start` (a versão atual já recusa cópia dupla) |
+
 ## Apps Java / Spring Boot
 
 | Sintoma | Causa | Solução |
