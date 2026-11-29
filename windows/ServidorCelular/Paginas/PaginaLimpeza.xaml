@@ -1,0 +1,11 @@
+<Page x:Class="ServidorCelular.Paginas.PaginaLimpeza"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}" Title="Limpeza de apps">
+    <StackPanel Style="{StaticResource Pagina}">
+      <TextBlock Text="Limpeza de apps" Style="{StaticResource Titulo}" />
+      <TextBlock Style="{StaticResource Subtitulo}"
+                 Text="Escaneia o aparelho, lista todos os apps e você marca o que sai. Os do sistema ficam guardados e voltam quando quiser; os protegidos nem dá para marcar." />
+      <StackPanel x:Name="Corpo" />
+    </StackPanel>
+</Page>

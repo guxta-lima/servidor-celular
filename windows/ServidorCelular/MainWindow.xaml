@@ -37,6 +37,9 @@
         <ui:NavigationViewItem Content="Tela do celular" TargetPageType="{x:Type p:PaginaTela}">
           <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="ShareScreenStart24" /></ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>
+        <ui:NavigationViewItem Content="Limpeza de apps" TargetPageType="{x:Type p:PaginaLimpeza}">
+          <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Broom24" /></ui:NavigationViewItem.Icon>
+        </ui:NavigationViewItem>
         <ui:NavigationViewItem Content="Ferramentas" TargetPageType="{x:Type p:PaginaFerramentas}">
           <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Wrench24" /></ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>

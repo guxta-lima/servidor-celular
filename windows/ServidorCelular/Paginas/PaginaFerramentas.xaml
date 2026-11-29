@@ -5,6 +5,6 @@
     <StackPanel Style="{StaticResource Pagina}">
       <TextBlock Text="Ferramentas" Style="{StaticResource Titulo}" />
       <TextBlock Style="{StaticResource Subtitulo}" Text="Atalhos para quando precisar ir além do painel." />
-      <UniformGrid x:Name="Grade" Columns="2" />
+      <StackPanel x:Name="Corpo" />
     </StackPanel>
 </Page>

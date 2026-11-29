@@ -74,7 +74,7 @@ public class Instalador(string serial, InfoCelular info)
         return r.Values.OrderBy(a => a.Nivel).ThenBy(a => a.Descricao).ToList();
     }
 
-    static string PastaLimpeza()
+    internal static string PastaLimpeza()
     {
         var empacotada = Path.Combine(Caminhos.Projeto, "limpeza");
         if (Directory.Exists(empacotada)) return empacotada;
@@ -267,5 +267,5 @@ public class Instalador(string serial, InfoCelular info)
         return new string(Enumerable.Range(0, n).Select(_ => c[RandomNumberGenerator.GetInt32(c.Length)]).ToArray());
     }
 
-    static string Seguro(string s) => Regex.Replace(s, @"\W", "_");
+    internal static string Seguro(string s) => Regex.Replace(s, @"\W", "_");
 }

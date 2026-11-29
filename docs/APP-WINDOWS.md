@@ -32,8 +32,21 @@ que qualquer pessoa consiga: baixar um `Setup.exe`, clicar em avançar, plugar o
 | **Instalar** | assistente em etapas: verificação → limpeza (seguro/servidor/nenhuma, com a lista) → apps → ajustes → instalação dentro do Termux (progresso ao vivo) → pronto (endereço e senha) |
 | **Painel** | o painel web do servidor escolhido, dentro da janela (WebView2) |
 | **Tela** | espelhar e controlar o celular pelo cabo ou Wi-Fi (scrcpy) |
-| **Ferramentas** | SSH, reiniciar o celular, pasta de backups e logs |
+| **Limpeza de apps** | escaneia o aparelho e lista **todos** os apps em grupos (recomendado tirar, só para servidor, instalados por você, outros do sistema, protegidos). Você marca app por app, ou usa **Marcar recomendados** / **Marcar tudo que dá para tirar** / **Desmarcar tudo**, com busca e filtro. Também devolve os que saíram antes |
+| **Ferramentas** | a limpeza em destaque; terminal do celular (ADB) e reiniciar; SSH e avisos; pastas de backups, dados e registros |
 | **Dependências** | o que o PC tem e o que falta (ADB, scrcpy, WebView2, cliente SSH, driver USB Samsung) com botão "instalar o que falta" |
+
+**Como a limpeza decide e protege:**
+- *Recomendado* e *só para servidor* vêm das listas `instalador/limpeza/*.txt` (genérica e por marca).
+- *Protegidos* não dá para marcar: tela inicial e teclado em uso, Configurações, SystemUI, telefone, provedores do
+  sistema, Play Store, serviços do Google, WebView, Termux, tela remota, ntfy e o app do servidor.
+- App do sistema sai com `pm uninstall -k --user 0`: fica guardado no aparelho e volta pela seção **Apps removidos
+  antes** (`cmd package install-existing`). App **instalado por você** sai de verdade; a tela avisa em vermelho e pede
+  "Entendi, pode remover".
+- Se o aparelho **parece o celular do dia a dia** (WhatsApp, banco, Instagram… ou 25+ apps seus) e não é servidor,
+  aparece um alerta e nada vem marcado.
+- Antes de remover, guarda no PC a lista completa e a dos removidos (`backups\pacotes-original-*.txt` e `removidos-*.txt`).
+  Se o celular no cabo mudou depois do escaneamento, a remoção é recusada.
 
 Ícone na bandeja: continua vigiando os servidores e mostra notificação do Windows quando um cai e quando volta.
 

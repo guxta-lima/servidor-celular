@@ -21,7 +21,7 @@ public partial class MainWindow
             Type alvo = typeof(PaginaInicio);
             // faltou algo essencial no PC? vai direto para Dependências
             if (Ferramentas.Adb == null || Ferramentas.WebView2Versao() == null) alvo = typeof(PaginaDependencias);
-            // atalho: ServidorCelular.exe --pagina celular|instalar|painel|tela|ferramentas|dependencias|sobre
+            // atalho: ServidorCelular.exe --pagina celular|instalar|painel|tela|limpeza|ferramentas|avisos|dependencias|sobre
             var args = Environment.GetCommandLineArgs();
             var n = Array.IndexOf(args, "--pagina");
             if (n >= 0 && n + 1 < args.Length && Type.GetType($"ServidorCelular.Paginas.Pagina{char.ToUpper(args[n + 1][0])}{args[n + 1][1..].ToLower()}") is { } t)

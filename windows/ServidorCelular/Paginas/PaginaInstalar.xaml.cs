@@ -71,7 +71,8 @@ public partial class PaginaInstalar : Page
 
         // limpeza
         Corpo.Children.Add(B.T("1. Limpeza de apps", "Secao"));
-        Corpo.Children.Add(B.T("Tira propaganda e serviços que gastam memória à toa. Tudo é reversível (Ferramentas → Restaurar apps removidos).", "Rotulo"));
+        Corpo.Children.Add(B.T("Tira propaganda e serviços que gastam memória à toa. Os apps do sistema ficam guardados e voltam pela tela Limpeza de apps.", "Rotulo"));
+        Corpo.Children.Add(B.Botoes(B.Botao("Ver todos os apps e escolher um por um", SymbolRegular.Broom24, PaginaLimpeza.Abrir)));
         var op = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         op.Children.Add(Opcao(NivelLimpeza.Seguro, "Segura (recomendada)", "Só propaganda, telemetria e serviços de fundo. Serve para qualquer celular."));
         op.Children.Add(Opcao(NivelLimpeza.Servidor, "Servidor dedicado", "A segura + câmera, galeria, música, loja… Para um celular que vai ser só servidor."));
