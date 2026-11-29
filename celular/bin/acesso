@@ -1,0 +1,23 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# acesso: liga o caminho de acesso de fora escolhido no painel (Configuração → Acesso) e desliga os outros.
+# Uso: acesso [aplicar|status]
+#   MODO_ACESSO=local       só pela rede Wi-Fi (sem túnel)
+#   MODO_ACESSO=vps         túnel SSH até a sua VPS (tunel-vps: VPS_HOST, TUNEL_WS_URL)
+#   MODO_ACESSO=cloudflare  Cloudflare Tunnel (tunel-cf: CF_TOKEN)
+CONF=$HOME/.config/servidor-celular.env; [ -f "$CONF" ] && . "$CONF"
+MODO=${MODO_ACESSO:-}
+# compatibilidade: instalação antiga sem MODO_ACESSO mas com VPS configurada = vps
+[ -z "$MODO" ] && { [ -n "${VPS_HOST:-}" ] && MODO=vps || MODO=local; }
+case "${1:-aplicar}" in
+  status)
+    echo "modo de acesso: $MODO"
+    tunel-vps status 2>/dev/null | head -2; tunel-cf status 2>/dev/null | head -2; exit 0 ;;
+  aplicar)
+    case "$MODO" in
+      vps)        tunel-cf stop >/dev/null 2>&1; tunel-vps start ;;
+      cloudflare) tunel-vps stop >/dev/null 2>&1; tunel-cf start ;;
+      local)      tunel-vps stop >/dev/null 2>&1; tunel-cf stop >/dev/null 2>&1; echo "modo local: sem túnel (acesso só pela rede Wi-Fi)" ;;
+      *)          echo "MODO_ACESSO inválido: $MODO"; exit 1 ;;
+    esac ;;
+  *) echo "uso: acesso [aplicar|status]"; exit 1 ;;
+esac

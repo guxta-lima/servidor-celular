@@ -34,7 +34,14 @@ import java.net.Socket;
 public class MainActivity extends Activity {
     static final String LOCAL = "http://127.0.0.1:8090/";
     /** Endereço público do painel (vem do compilar.sh: URL_EXTERNA). */
-    static String externo(android.content.Context c) { String u = c.getString(R.string.url_externa); return u.endsWith("/") ? u : u + "/"; }
+    static String externo(android.content.Context c) {
+        // 1º o endereço que a pessoa digitou no app; 2º o que veio na compilação (opcional)
+        String u = c.getSharedPreferences("app", MODE_PRIVATE).getString("servidor", "");
+        if (u.isEmpty()) u = c.getString(R.string.url_externa).trim();
+        if (u.isEmpty()) return "";
+        if (!u.startsWith("http")) u = "https://" + u;
+        return u.endsWith("/") ? u : u + "/";
+    }
     static final int ESCOLHER_ARQUIVO = 1;
 
     private WebView web;
@@ -61,6 +68,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
+                if ("app".equals(u.getScheme())) { pedirEndereco(); return true; }   // link "trocar endereço" da página de erro
                 String h = u.getHost() == null ? "" : u.getHost();
                 if (h.equals("127.0.0.1") || h.equals("localhost") || h.equals(Uri.parse(externo(MainActivity.this)).getHost())
                         || h.startsWith("192.168.") || h.startsWith("10.")) return false;
@@ -126,8 +134,32 @@ public class MainActivity extends Activity {
             try (Socket s = new Socket()) { s.connect(new InetSocketAddress("127.0.0.1", 8090), 500); local = true; }
             catch (Exception e) { local = false; }
             base = local ? LOCAL : externo(this);
-            runOnUiThread(() -> web.loadUrl(base));
+            runOnUiThread(() -> { if (base.isEmpty()) pedirEndereco(); else web.loadUrl(base); });
         }).start();
+    }
+
+    /** Primeira abertura (ou "trocar endereço"): pergunta o endereço do painel e guarda. */
+    private void pedirEndereco() {
+        final android.widget.EditText campo = new android.widget.EditText(this);
+        campo.setHint("painel.seudominio.com.br ou 192.168.0.50:8090");
+        campo.setSingleLine(true);
+        campo.setText(getSharedPreferences("app", MODE_PRIVATE).getString("servidor", ""));
+        int p = (int) (20 * getResources().getDisplayMetrics().density);
+        android.widget.FrameLayout caixa = new android.widget.FrameLayout(this);
+        caixa.setPadding(p, p / 2, p, 0); caixa.addView(campo);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Endereço do servidor")
+            .setMessage("Digite o endereço do painel (o domínio configurado em Acesso, ou o IP do celular-servidor na mesma rede Wi-Fi).")
+            .setView(caixa)
+            .setCancelable(false)
+            .setPositiveButton("abrir", (d, w) -> {
+                String u = campo.getText().toString().trim();
+                if (u.isEmpty()) { pedirEndereco(); return; }
+                if (!u.startsWith("http")) u = (u.matches("^(\\d+\\.){3}\\d+(:\\d+)?$") || u.contains(":") ? "http://" : "https://") + u;
+                getSharedPreferences("app", MODE_PRIVATE).edit().putString("servidor", u).apply();
+                abrir();
+            })
+            .show();
     }
 
     private String paginaErro(String motivo) {
@@ -138,6 +170,7 @@ public class MainActivity extends Activity {
             + "<p style='color:#8b949e;max-width:320px'>Sem resposta do painel (" + motivo.replace("<", "") + ").<br>"
             + "Confira a internet. Se o Wi-Fi tiver página de login, faça o login no navegador.</p>"
             + "<a href='" + base + "' style='display:inline-block;margin-top:14px;padding:10px 22px;border-radius:8px;background:#3fb950;color:#0a0e14;font-weight:700;text-decoration:none'>tentar de novo</a>"
+            + "<br><a href='app://trocar' style='display:inline-block;margin-top:14px;color:#8b949e'>trocar endereço do servidor</a>"
             + "</div></body></html>";
     }
 

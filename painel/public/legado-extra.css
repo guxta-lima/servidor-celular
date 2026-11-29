@@ -31,5 +31,7 @@ html.legado .lc-top>*{margin:0 8px 8px 0}
 html.legado .sino-acts>*+*{margin-left:6px}
 html.legado .al-lista li>*+*{margin-left:10px}
 html.legado .prot li>*+*{margin-left:10px}
+html.legado .passo>*+*{margin-left:12px}
+html.legado .cod-h>*+*{margin-left:8px}
 @media (max-width:820px){html.legado .card-h>*,html.legado .acts-row>*{margin:0 8px 8px 0}html.legado .card-h>*+*{margin-left:0}}
 html.legado .tabbar a>*+*{margin-top:3px}

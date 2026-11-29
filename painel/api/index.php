@@ -25,6 +25,7 @@ require __DIR__ . '/compartilhar.php';
 require __DIR__ . '/mestre.php';
 require __DIR__ . '/rede.php';
 require __DIR__ . '/vigia.php';
+require __DIR__ . '/acesso.php';
 
 // Uso pelo terminal:
 //   php index.php gerar-conf        reescreve o painel.conf do nginx
@@ -458,6 +459,7 @@ if (str_starts_with($acao, 'db_')) rota_bancos($acao, $entrada, $metodo, $EU);
 if (in_array($acao, ['comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar', 'pub_salvar', 'pub_remover'], true)) rota_comp($acao, $entrada, $EU);
 if (str_starts_with($acao, 'mestre_')) rota_mestre($acao, $entrada, $EU, $PAPEL);
 if (str_starts_with($acao, 'rede_')) rota_rede($acao, $entrada, $EU, $PAPEL);
+if (str_starts_with($acao, 'acesso_')) rota_acesso($acao, $entrada, $EU, $PAPEL);
 if (in_array($acao, ['alertas', 'alertas_lidos', 'alertas_vigiar', 'alertas_seguranca'], true)) rota_alertas($acao, $entrada, $EU);
 
 switch ($acao) {
@@ -478,7 +480,12 @@ case 'status': {
     $mi = []; foreach (file('/proc/meminfo') as $ln) if (preg_match('/^(\w+):\s+(\d+)/', $ln, $m)) $mi[$m[1]] = (int)$m[2];
     $memTotal = $mi['MemTotal'] ?? 1; $memLivre = ($mi['MemAvailable'] ?? (($mi['MemFree'] ?? 0) + ($mi['Buffers'] ?? 0) + ($mi['Cached'] ?? 0)));
     $bat = '/sys/class/power_supply/battery/';
-    $rede = rede_atual(); $tunel = tunel_estado();
+    $rede = rede_atual(); $tunel = tunel_estado(); $acesso = acesso_estado();
+    $servTunel = match ($acesso['modo']) {
+        'vps' => ['id' => 'tunel', 'nome' => 'Túnel VPS', 'desc' => ['direto' => 'acesso externo · rota principal (2222)', 'reserva' => 'acesso externo · rota reserva (HTTPS 443)'][$tunel['modo']] ?? 'acesso externo · sem conexão', 'on' => $tunel['on']],
+        'cloudflare' => ['id' => 'tunel', 'nome' => 'Túnel Cloudflare', 'desc' => $acesso['on'] ? 'acesso externo · conectado' : 'acesso externo · ' . $acesso['detalhe'], 'on' => $acesso['on']],
+        default => ['id' => 'tunel', 'nome' => 'Acesso de fora', 'desc' => 'só rede local (sem túnel)', 'on' => true],
+    };
     $vnc = porta_aberta(5800); // porta web do droidVNC: não incomoda o servidor VNC (5900) a cada 3 s
     resposta(['ok' => true,
         'cpu' => $cpu, 'nucleos' => max(1, substr_count((string)@file_get_contents('/proc/cpuinfo'), "\nprocessor") + (str_starts_with((string)@file_get_contents('/proc/cpuinfo'), 'processor') ? 1 : 0)),
@@ -488,12 +495,12 @@ case 'status': {
         'bateria' => ['nivel' => (int)@file_get_contents($bat . 'capacity'), 'temp' => ((int)@file_get_contents($bat . 'temp')) / 10, 'estado' => trim((string)@file_get_contents($bat . 'status'))],
         'uptime' => (int)floatval(file_get_contents('/proc/uptime')),
         'ip' => $rede['ip'],
-        'rede' => $rede, 'tunel' => $tunel, 'energia' => energia_estado(), 'alertas' => alertas_nao_lidos($EU), 'dominio' => DOMINIO, 'dominio' => DOMINIO,
+        'rede' => $rede, 'tunel' => $tunel, 'acesso' => $acesso, 'energia' => energia_estado(), 'alertas' => alertas_nao_lidos($EU), 'dominio' => DOMINIO,
         'servicos' => [
             ['id' => 'nginx',   'nome' => 'Nginx',     'desc' => 'servidor web',        'on' => rodando('nginx: master')],
             ['id' => 'php',     'nome' => 'PHP-FPM',   'desc' => 'PHP ' . PHP_VERSION,  'on' => rodando('php-fpm: master')],
             ['id' => 'mariadb', 'nome' => 'MariaDB',   'desc' => 'banco de dados',      'on' => rodando('bin/mariadbd( |$)')],
-            ['id' => 'tunel',   'nome' => 'Túnel VPS', 'desc' => ['direto' => 'acesso externo · rota principal (2222)', 'reserva' => 'acesso externo · rota reserva (HTTPS 443)'][$tunel['modo']] ?? 'acesso externo · sem conexão', 'on' => $tunel['on']],
+            $servTunel,
             ['id' => 'ssh',     'nome' => 'SSH',       'desc' => 'porta 8022',          'on' => rodando('^sshd')],
             ['id' => 'vnc',     'nome' => 'Tela (VNC)','desc' => 'droidVNC-NG :5900',   'on' => $vnc],
         ],
@@ -507,8 +514,8 @@ case 'servico': {
         'nginx'   => ['restart' => 'nginx -t && nginx -s reload'],
         'php'     => ['restart' => "pkill -f 'php-fpm: master'; sleep 1; php-fpm"],
         'mariadb' => ['start' => 'nohup mariadbd-safe >/dev/null 2>&1 &', 'stop' => "pkill -f mariadbd-safe; pkill -f 'bin/mariadbd'", 'restart' => "pkill -f mariadbd-safe; pkill -f 'bin/mariadbd'; sleep 3; nohup mariadbd-safe >/dev/null 2>&1 &"],
-        'tunel'   => ['start' => 'tunel-vps start', 'stop' => 'tunel-vps stop', 'restart' => 'tunel-vps stop; sleep 2; tunel-vps start'],
-        'tudo'    => ['restart' => 'servidor restart; tunel-vps stop; sleep 2; tunel-vps start'],
+        'tunel'   => ['start' => 'acesso aplicar', 'stop' => 'tunel-vps stop; tunel-cf stop', 'restart' => 'tunel-vps stop; tunel-cf stop; sleep 2; acesso aplicar'],
+        'tudo'    => ['restart' => 'servidor restart; tunel-vps stop; tunel-cf stop; sleep 2; acesso aplicar'],
     ];
     if (!isset($cmds[$id][$op])) erro('ação não permitida');
     if ($id !== 'tudo') marcar_parado($id, $op === 'stop');

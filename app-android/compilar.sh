@@ -9,7 +9,8 @@ BT=$(ls -d "$SDK"/build-tools/* | tail -1); JAR=$SDK/platforms/android-35/androi
 KS=${KEYSTORE:?defina KEYSTORE=/caminho/fora/do/repo/chave.jks (senha em <mesmo-nome>-senha.txt)}; KSPASS_FILE=${KS%.jks}-senha.txt
 rm -rf obj saida; mkdir -p obj/res obj/gen obj/classes obj/dex saida
 # Endereço público e nome do app entram no APK na compilação (nada fixo no código):
-: "${URL_EXTERNA:?defina URL_EXTERNA, ex.: URL_EXTERNA=https://painel.seudominio.com.br ./compilar.sh}"
+# URL_EXTERNA é opcional: sem ela o app pergunta o endereço na primeira abertura (o mesmo APK serve para qualquer servidor)
+URL_EXTERNA=${URL_EXTERNA:-}
 mkdir -p res/values
 cat > res/values/config.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>

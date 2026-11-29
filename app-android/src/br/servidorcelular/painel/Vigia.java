@@ -39,6 +39,7 @@ public class Vigia extends JobService {
     @Override
     public boolean onStartJob(JobParameters p) {
         new Thread(() -> {
+            if (MainActivity.externo(this).isEmpty()) { jobFinished(p, false); return; }   // ainda sem endereço configurado
             boolean ok = false;
             for (int tentativa = 0; tentativa < 2 && !ok; tentativa++) {
                 try {

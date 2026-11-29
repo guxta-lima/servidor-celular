@@ -1,5 +1,8 @@
 # Guia: transformar outro celular em servidor (do zero)
 
+> **Desde a versão 2.0 isso é automático:** use o instalador ([INSTALAR.md](INSTALAR.md)) e o menu **Acesso** do painel
+> ([ACESSO.md](ACESSO.md)). Este guia fica como referência do passo a passo manual, que é o que o instalador faz.
+
 Este é o caminho completo, na ordem certa, já sem os tropeços do primeiro projeto (eles estão no
 [HISTORICO.md](HISTORICO.md)). Tempo estimado: 2 a 3 horas na primeira vez.
 

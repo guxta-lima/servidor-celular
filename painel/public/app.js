@@ -140,7 +140,10 @@ function urlVnc() {
 function avisoTunel(s) {
   const t = s.tunel, el = $('#aviso-tunel'); if (!t || !el) return;
   let msg = '';
-  if (!t.on) msg = t.modo === 'parado' ? '⚠ Túnel desligado: o painel não abre de fora.'
+  const ac = s.acesso || { modo: 'vps' };
+  if (ac.modo === 'local') msg = '';
+  else if (ac.modo === 'cloudflare') { if (!ac.on) msg = ac.ligado ? '⚠ Conectando ao Cloudflare… (sem internet ou Wi-Fi com página de login?)' : '⚠ Túnel do Cloudflare desligado: o painel não abre de fora.'; }
+  else if (!t.on) msg = t.modo === 'parado' ? '⚠ Túnel desligado: o painel não abre de fora.'
     : `⚠ Túnel caiu${t.caiu ? ' às ' + new Date(t.caiu * 1000).toLocaleTimeString('pt-BR') : ''}: tentando reconectar (rota principal e reserva). Se o Wi-Fi tiver página de login, faça o login no celular.`;
   else if (t.modo === 'reserva') msg = 'ℹ Esta rede bloqueia a porta 2222: o acesso de fora está usando a rota reserva (HTTPS 443). Funciona normal.';
   const en = s.energia;

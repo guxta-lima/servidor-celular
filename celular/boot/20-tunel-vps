@@ -1,3 +1,0 @@
-#!/data/data/com.termux/files/usr/bin/sh
-sleep 20
-tunel-vps start

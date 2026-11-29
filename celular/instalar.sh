@@ -17,8 +17,12 @@ aviso() { printf '\033[1;33m[!] %s\033[0m\n' "$*"; }
 [ -d "$PREFIX" ] && command -v pkg >/dev/null || { echo "Rode este script dentro do Termux."; exit 1; }
 
 passo "1/9 Pacotes (nginx, PHP, MariaDB, Java 21, Node, SSH, túnel)"
-pkg update -y >/dev/null
-pkg install -y nginx php php-fpm mariadb nodejs-lts openjdk-21 git rsync openssh autossh websocat \
+# sem perguntas: em conflito de arquivo de configuração fica a versão nova do pacote (o instalador reescreve as nossas depois)
+export DEBIAN_FRONTEND=noninteractive
+APT="-y -o Dpkg::Options::=--force-confnew -o Dpkg::Options::=--force-confdef"
+apt-get update >/dev/null 2>&1 || pkg update -y
+apt-get $APT upgrade >/dev/null
+apt-get $APT install nginx php php-fpm mariadb nodejs-lts openjdk-21 git rsync openssh autossh websocat \
   cloudflared procps net-tools curl unzip termux-api >/dev/null
 echo "ok"
 
@@ -27,6 +31,7 @@ mkdir -p "$HOME/sites" "$HOME/repos" "$HOME/deploys" "$HOME/painel" "$HOME/.term
 
 passo "3/9 Scripts do servidor (servidor, novo-site, java-app, tunel-vps, modo-bateria, vigia)"
 for f in "$REPO"/celular/bin/*; do install -m 755 "$f" "$PREFIX/bin/$(basename "$f")"; done
+rm -f "$HOME/.termux/boot/20-tunel-vps"   # substituído por 20-acesso (versões antigas)
 for f in "$REPO"/celular/boot/*; do install -m 755 "$f" "$HOME/.termux/boot/$(basename "$f")"; done
 echo "ok — scripts de boot em ~/.termux/boot (precisa do app Termux:Boot aberto uma vez)"
 
@@ -93,6 +98,7 @@ servidor restart || servidor start
 nginx -t
 vigia start >/dev/null || true
 modo-bateria start >/dev/null || true
+acesso aplicar || true   # túnel do modo escolhido no painel (padrão: só rede local)
 
 passo "9/9 Pronto"
 IP=$(ifconfig wlan0 2>/dev/null | awk '/inet /{print $2; exit}')
@@ -103,9 +109,8 @@ cat <<EOF
                            (ou, se vazio, gerada no primeiro acesso em ~/painel/data/senha-inicial.txt)
   SSH a partir do PC:      ssh -p 8022 $(whoami)@${IP:-IP-DO-CELULAR}
 
-  Falta (ver docs/GUIA-REPLICAR.md):
-   1. App Termux:Boot (abrir uma vez) e droidVNC-NG (tela remota, interface "lo").
-   2. Na VPS: container tunel-a5 com ESTA chave pública (só publica portas):
-        $(cat "$HOME/.ssh/tunel_vps.pub")
-   3. Caddy na VPS apontando o seu domínio para tunel-a5:8090, e então:  tunel-vps start
+  Próximos passos (ver docs/INSTALAR.md):
+   1. Abra o app Termux:Boot uma vez (é ele que liga tudo quando o celular reinicia).
+   2. Acesso de fora: no painel, menu "Acesso" — escolha só rede local, Cloudflare Tunnel
+      ou VPS própria; ele mostra o passo a passo e os arquivos prontos.
 EOF

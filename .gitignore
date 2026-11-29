@@ -26,3 +26,6 @@ node_modules/
 .vscode/
 .idea/
 *.log
+
+# downloads, backups, logs e credenciais gerados pelo instalador do PC
+instalador/dados/

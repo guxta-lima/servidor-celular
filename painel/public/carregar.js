@@ -3,9 +3,9 @@
 (function () {
   var novo = typeof String.prototype.replaceAll === 'function';
   if (!novo) document.documentElement.className += ' legado';
-  ['app', 'extras', 'extras2', 'extras3', 'extras4'].forEach(function (n) {
+  ['app', 'extras', 'extras2', 'extras3', 'extras4', 'extras5'].forEach(function (n) {
     var s = document.createElement('script');
-    s.src = n + (novo ? '' : '.legado') + '.js?v=15';
+    s.src = n + (novo ? '' : '.legado') + '.js?v=18';
     s.async = false;
     document.body.appendChild(s);
   });

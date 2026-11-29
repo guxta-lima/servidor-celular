@@ -44,8 +44,16 @@ function vigiar(): array {
             if (isset($parados[$id])) { $add("parado:$id", 'info', "$nome parado por você", 'Ligue de novo em Visão geral → serviços.'); continue; }
             $add("servico:$id", 'critico', "$nome caiu", consertar($e, "servico:$id", $cmd) ?? 'Já tentei religar há pouco; veja os logs.');
         }
-        $t = tunel_estado();
-        if ($t['modo'] === 'parado') {
+        $t = tunel_estado(); $ac = acesso_estado();
+        if ($ac['modo'] === 'cloudflare') {
+            if (!$ac['ligado']) {
+                if (isset($parados['tunel'])) $add('parado:tunel', 'info', 'Túnel parado por você', 'Ninguém de fora acessa o painel nem os sites.');
+                else $add('tunel', 'critico', 'Túnel do Cloudflare desligado', consertar($e, 'tunel', 'tunel-cf start') ?? 'Já tentei religar há pouco.');
+            } elseif (!$ac['on'] && $ac['caiu'] && $ac['caiu'] < time() - 120)
+                $add('tunel', 'critico', 'Acesso de fora caiu', 'Sem conexão com o Cloudflare desde ' . date('H:i', $ac['caiu']) . '. Sem internet, ou Wi-Fi com página de login?');
+        } elseif ($ac['modo'] === 'local') {
+            // modo só rede local: não há túnel para vigiar
+        } elseif ($t['modo'] === 'parado') {
             if (isset($parados['tunel'])) $add('parado:tunel', 'info', 'Túnel parado por você', 'Ninguém de fora acessa o painel nem os sites.');
             else $add('tunel', 'critico', 'Túnel até a VPS desligado', consertar($e, 'tunel', 'tunel-vps start') ?? 'Já tentei religar há pouco.');
         } elseif (!$t['on'] && $t['caiu'] && $t['caiu'] < time() - 120) {

@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>a5 · painel</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0e14'/%3E%3Cpath d='M8 11l6 5-6 5' stroke='%233fb950' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='%2339c5cf' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=15" id="css">
-<script>if (typeof String.prototype.replaceAll !== "function") document.getElementById("css").href = "app.legado.css?v=15";</script>
+<link rel="stylesheet" href="app.css?v=18" id="css">
+<script>if (typeof String.prototype.replaceAll !== "function") document.getElementById("css").href = "app.legado.css?v=18";</script>
 </head>
 <body>
 
@@ -45,6 +45,7 @@
       <a data-v="servidor" href="#servidor"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Servidor</span></a>
       <a data-v="sistema" href="#sistema"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Aparelho</span></a>
       <a data-v="seguranca" href="#seguranca"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Segurança</span></a>
+      <a data-v="acesso" href="#acesso" data-papel="admin"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><span>Acesso</span></a>
       <a data-v="usuarios" href="#usuarios" data-papel="admin"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 100-6M22 21c0-3-1.5-5-4-5.6"/></svg><span>Usuários</span></a>
     </nav>
     <div class="side-foot">
@@ -224,6 +225,7 @@ tunel-vps status           # túnel até a VPS</pre>
     </section>
 
     <!-- usuários -->
+    <section class="view" id="v-acesso" hidden><div id="acesso-corpo"></div></section>
     <section class="view" id="v-usuarios" hidden>
       <div class="toolbar"><p class="lead" style="margin:0">Quem pode entrar no painel e o que cada um pode fazer.</p><button class="btn btn-primary" id="btn-novo-user">+ novo usuário</button></div>
       <div class="grid papeis-info">
@@ -256,6 +258,6 @@ tunel-vps status           # túnel até a VPS</pre>
 <div class="palette" id="palette" hidden><div class="pal-box"><input id="pal-in" placeholder="digite um comando…" spellcheck="false"><ul id="pal-list"></ul></div></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="carregar.js?v=15"></script>
+<script src="carregar.js?v=18"></script>
 </body>
 </html>

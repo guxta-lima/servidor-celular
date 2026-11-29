@@ -811,6 +811,62 @@ O usuário também pediu, às 01:06, que o painel publique "qualquer tipo de sit
 
 - **O que sobra é físico:** ~300 ms de ida e volta casa → EUA → casa. Só cai com servidor de borda no Brasil (VPS em São Paulo ou Cloudflare Tunnel) ou acessando pela rede local em casa (~30 ms).
 
+## Fase — versão 2.0: instalável por qualquer pessoa (29/11)
+
+- **Pedidos:**
+  1. Um colega abriu um site compartilhado e teve que passar pelo login do painel antes do login do site. O pedido foi
+     que `dominio/nome-do-site` abra direto no site.
+  2. Transformar tudo num projeto fácil de instalar, com:
+     - script que limpa o celular, instala as dependências e configura a base;
+     - app do painel;
+     - assistente para escolher o acesso (VPS ou Cloudflare Tunnel), com passo a passo e explicação de domínio.
+- **Decisões do usuário:**
+  - instalar pelo PC **e** só pelo celular;
+  - limpeza com **lista segura por marca**;
+  - assistente com **só rede local / VPS / Cloudflare**;
+  - evoluir este mesmo repositório.
+- **Feito:**
+  - **Endereço público fixo** por site (`dominio/palavra`): abre direto no site, sem o login do painel. O `/s/`
+    continua privado. Palavras reservadas são recusadas (api, s, c, tela…). Testado como visitante: `/sigebom` →
+    login do próprio SIGEBOM → painel do sistema.
+  - **Modos de acesso no celular:**
+    - script `acesso` (aplica o modo e liga/desliga os túneis);
+    - `tunel-cf`: Cloudflare Tunnel com token; o token vai por variável de ambiente e não aparece na lista de
+      processos;
+    - boot `20-acesso`;
+    - status, serviços e vigia cientes do modo.
+    - Testado no A5: VPS → só local (o externo para) → VPS (volta em segundos).
+  - **Assistente no painel** (menu Acesso):
+    - 3 cartões com prós e contras;
+    - explicação de domínio, subdomínio e DNS;
+    - passo a passo do Cloudflare (conta, nameservers, túnel, token, public hostname);
+    - VPS com `compose.yml` (Caddy + tunel-a5 + tunel-ws) e `Caddyfile` **gerados com a chave do celular e o domínio**,
+      mais o comando que trava a chave;
+    - botão "testar": DNS e se a VPS responde.
+  - **Instalador do PC** (`instalador/INSTALAR.bat` + PowerShell):
+    - acha ou baixa o ADB e espera a autorização;
+    - backup da lista de apps e limpeza por marca (`limpeza/samsung.txt` e `generica.txt`, níveis seguro/servidor);
+    - baixa Termux, Termux:Boot e droidVNC-NG do GitHub oficial, escolhendo o APK pela arquitetura;
+    - ajusta tela, energia, acessibilidade e captura de tela;
+    - droidVNC já em `lo`, com senha e início automático (`defaults.json` documentado pelo app);
+    - gera as senhas, envia o projeto (`git archive`), digita o comando no Termux e acompanha o log;
+    - mostra o endereço e a senha e grava as credenciais fora do Git.
+    - Modo `-Simular`, testado no A5: detectou o aparelho, montou a limpeza e achou os APKs certos (`armeabi-v7a`)
+      sem mudar nada.
+  - **Instalador do celular** sem perguntas (`apt` com `--force-confnew`) e `iniciar-do-pc.sh`.
+  - **App:** pergunta o endereço do servidor na primeira abertura (o mesmo APK serve para qualquer um), tem a opção
+    "trocar endereço" na tela de erro e está publicado em `/app.apk`.
+  - **Docs:** `INSTALAR.md` (2 caminhos), `ACESSO.md` (3 caminhos + domínio) e README 2.0.
+- ❌ **Erros no caminho:**
+  - o CSS `.passo b{display:block}` quebrava as palavras em negrito no meio do texto; foi trocado por `.passo>div>b`;
+  - o link direto para `#acesso` abria a visão geral, porque o menu carregava antes do assistente;
+  - o painel ficou com o CSS antigo no navegador até subir a versão `?v=`.
+- **Não testado ainda:**
+  - instalação completa num celular zerado (o A5 já está instalado; só a simulação rodou);
+  - Cloudflare Tunnel com conta e domínio reais;
+  - o app novo instalado num aparelho.
+- **Testes:** 60/60.
+
 ## Lições aprendidas
 
 1. **`pkill -f` e `stop` no mesmo comando derrubam a própria sessão SSH.** O padrão casa com a linha de comando do shell remoto que está rodando o próprio comando. Isso aconteceu com o `cloudflared`, o `tunel-vps stop` e o `mariadbd`. Coloque o comando num arquivo de script, ou use `pkill -f "bin/mariadb[d]"`.

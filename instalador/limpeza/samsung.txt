@@ -1,0 +1,64 @@
+# Limpeza para aparelhos Samsung — testada no Galaxy A5 2016 (Android 7) e no Galaxy Tab A8 (Android 14).
+# Formato: pacote | nível | descrição
+#   seguro   = propaganda, telemetria e serviços de fundo sem uso visível (vale para qualquer aparelho)
+#   servidor = só para celular DEDICADO a servidor (tira câmera, galeria, música, loja… que um servidor não usa)
+# Tudo é removido com "pm uninstall -k --user 0" (volta com: adb shell cmd package install-existing PACOTE).
+# NUNCA remover: com.samsung.android.spayfw (no A5 derrubou o USB), launcher, teclado, configurações, com.android.vending
+# (Play Store: atualiza o WebView), com.google.android.gms/gsf (serviços do Google).
+
+com.applovin.array.apphub.samsung | seguro | AppCloud: instala apps de propaganda
+com.samsung.android.app.spage | seguro | Samsung Free / Daily
+com.samsung.android.rubin.app | seguro | Serviço de personalização (coleta de uso)
+com.samsung.android.knox.analytics.uploader | seguro | Telemetria Knox
+com.samsung.android.game.gamehome | seguro | Game Launcher
+com.samsung.android.game.gos | seguro | Game Optimizing Service
+com.samsung.android.game.gametools | seguro | Ferramentas de jogo
+com.samsung.android.app.settings.bixby | seguro | Configurações do Bixby
+com.samsung.android.bixby.agent | seguro | Bixby
+com.samsung.android.bixby.wakeup | seguro | Bixby (palavra de ativação)
+com.samsung.android.visionintelligence | seguro | Bixby Vision
+com.samsung.android.app.appsedge | seguro | Painel Edge de apps
+com.samsung.android.app.clipboardedge | seguro | Painel Edge da área de transferência
+com.samsung.android.app.taskedge | seguro | Painel Edge de tarefas
+com.samsung.android.app.cocktailbarservice | seguro | Serviço dos painéis Edge
+com.samsung.android.kidsinstaller | seguro | Instalador do modo Kids
+com.samsung.android.stickercenter | seguro | Central de figurinhas
+com.samsung.storyservice | seguro | Histórias da Galeria
+com.samsung.android.app.routines | seguro | Modos e Rotinas
+com.samsung.android.forest | seguro | Bem-estar digital
+com.samsung.android.app.parentalcare | seguro | Controle parental
+com.samsung.android.dynamiclock | seguro | Tela de bloqueio dinâmica
+com.samsung.android.smartswitchassistant | seguro | Assistente do Smart Switch
+com.sec.android.easyMover | seguro | Smart Switch
+com.sec.android.easyMover.Agent | seguro | Agente do Smart Switch (fica em segundo plano)
+com.sec.android.usermanual | seguro | Guia do usuário
+com.samsung.android.galaxycontinuity | seguro | Samsung Flow
+com.samsung.android.mdx.kit | seguro | Experiência multi-dispositivo
+com.samsung.android.mdx.quickboard | seguro | Quick board multi-dispositivo
+com.samsung.android.beaconmanager | seguro | Beacons do SmartThings
+com.samsung.android.oneconnect | seguro | SmartThings
+com.sec.android.app.ve.vebgm | seguro | Músicas do editor de vídeo
+com.samsung.android.app.watchmanagerstub | seguro | Galaxy Wearable (atalho)
+com.samsung.android.drivelink.stub | seguro | Modo carro (atalho)
+com.samsung.android.samsungpass | seguro | Samsung Pass
+com.samsung.android.spay | seguro | Samsung Pay (o app; o spayfw fica)
+com.samsung.android.scloud | seguro | Samsung Cloud
+com.samsung.android.themestore | seguro | Loja de temas
+com.samsung.android.voicewakeup | seguro | Ativação por voz
+com.sec.android.app.samsungapps | servidor | Galaxy Store
+com.sec.android.app.sbrowser | servidor | Samsung Internet
+com.sec.android.app.camera | servidor | Câmera
+com.sec.android.gallery3d | servidor | Galeria
+com.sec.android.app.music | servidor | Música
+com.samsung.android.video | servidor | Vídeo
+com.samsung.android.calendar | servidor | Calendário
+com.samsung.android.app.memo | servidor | Memo
+com.sec.android.app.voicenote | servidor | Gravador de voz
+com.sec.android.app.popupcalculator | servidor | Calculadora
+com.sec.android.app.clockpackage | servidor | Relógio
+com.samsung.android.weather | servidor | Clima
+com.samsung.android.email.provider | servidor | E-mail Samsung
+com.sec.android.app.shealth | servidor | Samsung Health
+com.samsung.knox.securefolder | servidor | Pasta segura
+com.samsung.android.app.galaxyfinder | servidor | Busca do sistema
+com.sec.android.app.fm | servidor | Rádio FM

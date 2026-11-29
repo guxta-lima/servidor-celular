@@ -19,7 +19,7 @@ sites estáticos e MariaDB. Ele tem **painel web próprio**, fica **acessível d
 |---|---|
 | **Sites** | Estático, PHP e Java (`.jar` do Spring Boot e outros). Publicação por upload (.zip/.html/.php/.jar), `git push`, importação do GitHub/GitLab, link direto e webhook de deploy automático. |
 | **Painel** | Login com papéis (admin/dev/leitura), visão geral ao vivo, gerenciador de arquivos com editor, logs, bancos (tabelas, editar/excluir, SQL, exportar/importar), aba Servidor (CPU por núcleo, temperatura, RAM, disco, bateria, rede, processos), limpeza de cache e **reinício remoto do celular**. |
-| **Acesso** | De qualquer rede pelo domínio. A rota reserva pela porta 443 entra em ação quando a rede bloqueia a 2222. Tem SSH pela VPS (`ssh celular-fora`) e a tela remota do celular dentro do painel. |
+| **Acesso** | Assistente com 3 caminhos: só rede local, **Cloudflare Tunnel** ou **VPS própria**. De qualquer rede pelo domínio. A rota reserva pela porta 443 entra em ação quando a rede bloqueia a 2222. Tem SSH pela VPS (`ssh celular-fora`) e a tela remota do celular dentro do painel. |
 | **Compartilhar** | Links públicos por site, com validade, senha, contador de acessos e download opcional dos arquivos. Exporta `.zip` do site com o banco. |
 | **Login mestre** | Um admin igual em todos os sistemas hospedados que têm banco de usuários, para você entrar e criar os usuários. |
 | **Vigia + 🔔** | Confere tudo a cada minuto (serviços, apps, túnel, erros 5xx, disco, memória, bateria, temperatura, ataques de login) e mostra no sininho. Religa sozinho o que cair. |
@@ -27,25 +27,35 @@ sites estáticos e MariaDB. Ele tem **painel web próprio**, fica **acessível d
 | **Energia** | Na tomada, tela "preta ligada" (necessária para reiniciar remoto). Na bateria, modo economia: abaixo de 15% desliga tudo e religa ao carregar. |
 | **App Android** | APK leve com o mesmo painel em tela cheia e notificação quando o servidor cai. Funciona até no WebView antigo do Android 7. |
 
-## Começo rápido
+## Começo rápido (versão 2.0 — instalável)
 
-1. **Celular**: instale o Termux e o Termux:Boot (F-Droid/GitHub). Depois, no Termux:
-   ```bash
-   pkg install -y git && git clone https://github.com/<voce>/servidor-celular && cd servidor-celular
-   bash celular/instalar.sh
-   ```
-2. **Configure** `~/painel/config.env` e `~/.config/servidor-celular.env` (modelos comentados no repositório).
-3. **VPS** (opcional, para acesso de fora): suba `vps/tunel-a5`, `vps/tunel-ws` e o trecho do `vps/Caddyfile.exemplo`.
-4. Abra `http://IP-DO-CELULAR:8090` (em casa) ou `https://seu-dominio` (de fora).
+**Pelo PC (recomendado):** ligue a Depuração USB no celular, conecte o cabo e dê dois cliques em
+**`instalador\INSTALAR.bat`**. Ele:
+- limpa os apps inúteis (lista segura por marca, com backup);
+- instala Termux, Termux:Boot e a tela remota;
+- ajusta tela e energia;
+- instala o servidor e mostra o endereço do painel e a senha.
 
-O passo a passo completo, inclusive o preparo do celular (ADB, limpeza de apps, tela remota), está em
-**[docs/GUIA-REPLICAR.md](docs/GUIA-REPLICAR.md)**.
+**Só pelo celular:** instale o Termux e o Termux:Boot (GitHub/F-Droid) e rode:
+```bash
+pkg install -y git && git clone https://github.com/<voce>/servidor-celular && bash servidor-celular/celular/instalar.sh
+```
+
+Depois, no painel, abra o menu **Acesso** e escolha como as pessoas chegam no servidor:
+- **só rede local**;
+- **Cloudflare Tunnel** (grátis, rápido no Brasil);
+- **VPS própria**.
+
+O assistente explica domínio e DNS e entrega os arquivos prontos. O app Android do painel pergunta o endereço na primeira
+abertura. Detalhes em **[docs/INSTALAR.md](docs/INSTALAR.md)** e **[docs/ACESSO.md](docs/ACESSO.md)**.
 
 ## Documentação
 
 | Documento | Conteúdo |
 |---|---|
-| [docs/GUIA-REPLICAR.md](docs/GUIA-REPLICAR.md) | Do zero: preparar o celular, instalar, VPS, domínio, app, testes |
+| [docs/INSTALAR.md](docs/INSTALAR.md) | **Instalar** num celular: pelo PC (automático) ou só pelo celular |
+| [docs/ACESSO.md](docs/ACESSO.md) | **Acesso de fora**: só rede local, Cloudflare Tunnel ou VPS; domínio e DNS |
+| [docs/GUIA-REPLICAR.md](docs/GUIA-REPLICAR.md) | O passo a passo manual (como foi feito à mão no projeto original) |
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Como as peças se encaixam, portas, arquivos, fluxo de cada pedido |
 | [docs/PAINEL.md](docs/PAINEL.md) | Cada aba e recurso do painel, API e papéis |
 | [docs/SEGURANCA.md](docs/SEGURANCA.md) | O que protege o servidor, auditoria e pendências |
@@ -57,7 +67,8 @@ O passo a passo completo, inclusive o preparo do celular (ADB, limpeza de apps, 
 ## Estrutura
 
 ```
-celular/        instalar.sh, scripts do servidor (bin/), boot (Termux:Boot), configs (nginx, PHP, MariaDB)
+instalador/     instalador do PC (INSTALAR.bat + PowerShell) e listas de limpeza por marca
+celular/        instalar.sh, scripts do servidor (bin/: servidor, acesso, tunel-vps, tunel-cf, vigia…), boot, configs
 painel/         painel web: api/ (PHP), public/ (HTML/JS/CSS), bin/ (ferramentas), config.exemplo.env
 app-android/    APK do painel (Java puro, compilado sem Gradle: compilar.sh)
 vps/            container do túnel, rota reserva (websocket) e trecho do Caddyfile

@@ -1,0 +1,38 @@
+# Limpeza genérica (qualquer marca) — apps pré-instalados de terceiros e do Google que um servidor não usa.
+# Formato: pacote | nível | descrição   (ver samsung.txt). Só remove o que estiver instalado.
+# NUNCA remover: com.google.android.gms, com.google.android.gsf, com.android.vending, com.google.android.webview,
+# o launcher, o teclado e as configurações.
+
+com.facebook.appmanager | seguro | Gerenciador do Facebook (pré-instalado)
+com.facebook.system | seguro | Instalador do Facebook (pré-instalado)
+com.facebook.services | seguro | Serviços do Facebook (pré-instalado)
+com.facebook.katana | seguro | Facebook (pré-instalado)
+com.microsoft.skydrive | seguro | OneDrive (pré-instalado)
+com.microsoft.office.officehubrow | seguro | Microsoft Office (pré-instalado)
+com.microsoft.office.word | seguro | Word (pré-instalado)
+com.microsoft.office.excel | seguro | Excel (pré-instalado)
+com.microsoft.office.powerpoint | seguro | PowerPoint (pré-instalado)
+com.microsoft.office.onenote | seguro | OneNote (pré-instalado)
+com.linkedin.android | seguro | LinkedIn (pré-instalado)
+com.netflix.partner.activation | seguro | Ativador do Netflix (pré-instalado)
+com.google.android.feedback | seguro | Feedback do Google
+com.google.ar.core | seguro | Google AR (realidade aumentada)
+com.google.android.videos | seguro | Google TV / Filmes
+com.google.android.apps.tachyon | seguro | Google Meet / Duo
+com.google.android.apps.youtube.music | seguro | YouTube Music
+com.google.android.music | seguro | Google Play Música (antigo)
+com.google.android.talk | seguro | Hangouts (antigo)
+com.google.android.apps.photos | servidor | Google Fotos
+com.google.android.youtube | servidor | YouTube
+com.google.android.apps.maps | servidor | Google Maps
+com.google.android.gm | servidor | Gmail
+com.google.android.apps.docs | servidor | Google Drive
+com.google.android.googlequicksearchbox | servidor | App Google (busca/Assistente — o mais pesado)
+com.android.chrome | servidor | Chrome (o painel abre no app do painel)
+com.android.dreams.basic | servidor | Protetor de tela
+com.android.dreams.phototable | servidor | Protetor de tela (fotos)
+com.android.egg | servidor | Easter egg do Android
+com.android.printspooler | servidor | Impressão
+com.dsi.ant.plugins.antplus | servidor | ANT+ (sensores esportivos)
+com.dsi.ant.server | servidor | ANT+
+com.dsi.ant.service.socket | servidor | ANT+

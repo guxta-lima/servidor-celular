@@ -1,0 +1,32 @@
+#!/data/data/com.termux/files/usr/bin/bash
+[ -f "$HOME/.config/servidor-celular.env" ] && . "$HOME/.config/servidor-celular.env"; export TZ="${FUSO_HORARIO:-America/Sao_Paulo}"
+# tunel-cf: liga o celular ao Cloudflare (Cloudflare Tunnel) com o token criado no painel do Cloudflare.
+# Uso: tunel-cf [start|stop|status]      Configuração: CF_TOKEN em ~/.config/servidor-celular.env
+# O cloudflared abre conexões de SAÍDA até o Cloudflare (servidor mais próximo, ex.: São Paulo) — não precisa de VPS
+# nem de abrir porta no roteador. Os endereços (painel e sites) são definidos no painel do Cloudflare ("Public Hostnames").
+LOG=$HOME/tunel-cf.log; PIDF=$PREFIX/var/run/tunel-cf.pid; EST=$HOME/.tunel-cf-estado
+vivo() { { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; } || pgrep -f "tunel-cf lac[o]" >/dev/null; }
+case "${1:-start}" in
+  stop)   for p in $( { cat "$PIDF" 2>/dev/null; pgrep -f "tunel-cf lac[o]"; } | sort -u); do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done
+          pkill -f "cloudflared tunnel.*ru[n]" 2>/dev/null; rm -f "$PIDF"; echo "modo=desligado" > "$EST"; echo "tunel cloudflare parado"; exit 0 ;;
+  status) if vivo; then echo "tunel cloudflare: ligado"; cat "$EST" 2>/dev/null; else echo "tunel cloudflare: desligado"; fi; exit 0 ;;
+  start)  [ -n "${CF_TOKEN:-}" ] || { echo "falta CF_TOKEN em ~/.config/servidor-celular.env (painel → Acesso → Cloudflare)"; exit 1; }
+          command -v cloudflared >/dev/null || pkg install -y cloudflared >/dev/null 2>&1
+          vivo && { echo "tunel cloudflare ja esta ligado"; exit 0; }
+          mkdir -p "$(dirname "$PIDF")"; nohup "$0" laco >> "$LOG" 2>&1 < /dev/null & echo $! > "$PIDF"; echo "tunel cloudflare ligado"; exit 0 ;;
+  laco)   ;;
+  *)      echo "uso: tunel-cf [start|stop|status]"; exit 1 ;;
+esac
+trap 'pkill -P $$; exit 0' TERM INT
+while :; do
+  [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 524288 ] && tail -c 131072 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+  echo "modo=conectando desde=$(date +%s)" > "$EST"
+  # o token vai pela variável de ambiente (não aparece na lista de processos)
+  TUNNEL_TOKEN="$CF_TOKEN" cloudflared tunnel --no-autoupdate --protocol http2 run 2>&1 | while IFS= read -r l; do
+    echo "$l"
+    case "$l" in *"Registered tunnel connection"*) echo "modo=cloudflare desde=$(date +%s)" > "$EST" ;; esac
+  done
+  echo "$(date '+%F %T') cloudflared saiu; tentando de novo em 10 s"
+  echo "modo=desligado caiu=$(date +%s)" > "$EST"
+  sleep 10
+done
