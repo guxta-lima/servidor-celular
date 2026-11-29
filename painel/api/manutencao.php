@@ -209,7 +209,7 @@ function rota_manutencao(string $acao, array $entrada, string $EU, string $PAPEL
         @unlink(DATA . '/atualizacao.json');
         rodar_solto('REPO_GITHUB=' . escapeshellarg(REPO_GITHUB) . ' atualizar-servidor ' . escapeshellarg($tag));
         registrar_acesso($EU, true, "atualizou o servidor para $tag");
-        resposta(['ok' => true, 'msg' => "Atualizando para $tag…"]);
+        resposta(['ok' => true, 'msg' => "Atualizando para {$tag}…"]);
     }
     case 'atualizar_estado': resposta(['ok' => true, 'estado' => ler_json(DATA . '/atualizacao.json', [])]);
 
