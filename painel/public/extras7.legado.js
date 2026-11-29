@@ -55,7 +55,7 @@ function envPreAnalise(lista) {
     }
   }
   const unico = uteis.length === 1 ? uteis[0].caminho.toLowerCase() : "";
-  const rot = unico.endsWith(".zip") ? "Arquivo .zip (o servidor abre e analisa)" : /\.(jar|war)$/.test(unico) ? "Arquivo .jar" : tem("package.json") ? "Projeto Node (c\xF3digo-fonte)" : tem("index.html") || tem("index.php") || tem("index.htm") ? `Site com p\xE1gina inicial (${uteis.length} arquivos)` : `${uteis.length} arquivo(s)`;
+  const rot = unico.endsWith(".zip") ? "Arquivo .zip (o servidor abre e analisa)" : /\.(jar|war)$/.test(unico) ? "Arquivo .jar" : tem("package.json") ? "Projeto Node (c\xF3digo-fonte)" : tem("pom.xml") ? "Projeto Java (Maven) \u2014 c\xF3digo-fonte" : tem("build.gradle") || tem("build.gradle.kts") ? "Projeto Java (Gradle) \u2014 c\xF3digo-fonte" : tem("index.html") || tem("index.php") || tem("index.htm") ? `Site com p\xE1gina inicial (${uteis.length} arquivos)` : `${uteis.length} arquivo(s)`;
   return { enviar: uteis, rotulo: rot, deixados: ignorados, bytes: total(uteis) };
 }
 function envParte(id, i, pos, blob, onProg) {
@@ -279,7 +279,7 @@ function envAcompanhar(id, site) {
   const fim = $("#env-fim");
   fim.innerHTML = `<p class="hint" id="env-mt">montando no celular\u2026</p><pre class="code log env-log" id="env-log"></pre>`;
   const t = setInterval(async () => {
-    var _a, _b;
+    var _a, _b, _c;
     if (!document.body.contains(fim)) return clearInterval(t);
     try {
       const r = await api("envio_estado", { query: `&id=${id}` });
@@ -291,8 +291,19 @@ function envAcompanhar(id, site) {
         envPronto(site, r.estado.msg);
       } else if (f === "erro") {
         clearInterval(t);
-        $("#env-mt").innerHTML = `<b class="c-red">${esc(r.estado.msg)}</b> O site continua como estava.`;
-      } else $("#env-mt").textContent = `montando no celular\u2026 (${Math.round((Date.now() - Date.parse(((_b = r.estado) == null ? void 0 : _b.inicio) || Date.now())) / 1e3)} s)`;
+        $("#env-mt").innerHTML = `<b class="c-red">${esc(r.estado.msg)}</b> O site continua como estava. <button class="btn btn-sm" id="env-remontar">tentar de novo</button>`;
+        $("#env-remontar").onclick = async () => {
+          try {
+            await api("envio_remontar", { method: "POST", body: { id } });
+            envAcompanhar(id, site);
+          } catch (x) {
+            toast(x.message, "err");
+          }
+        };
+      } else {
+        const s = Math.round((Date.now() - Date.parse(((_b = r.estado) == null ? void 0 : _b.inicio) || Date.now())) / 1e3);
+        $("#env-mt").textContent = `montando no celular\u2026 ${Math.floor(s / 60)} min ${s % 60} s` + (((_c = r.estado) == null ? void 0 : _c.limite) ? ` (limite ${Math.round(r.estado.limite / 60)} min)` : "");
+      }
     } catch (e) {
     }
   }, 2500);

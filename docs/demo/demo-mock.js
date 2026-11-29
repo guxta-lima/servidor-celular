@@ -700,6 +700,7 @@
     envio_estado: ({ q }) => { const e = envioDe(q.get('id') || ''); return { ok: true, estado: e.estado || {}, log: e.log || '' }; },
     envio_cancelar: ({ b }) => { delete ENVIOS[String(b.id || '')]; return { ok: true }; },
     envio_voltar: ({ b }) => envioVoltar(b),
+    envio_remontar: ({ b }) => { const e = envioDe(String(b.id || '')); e.estado = { fase: 'montando', inicio: agoraISO() }; setTimeout(() => { e.estado = { fase: 'publicado', msg: 'Site publicado (montado no celular).' }; }, 5000); return { ok: true, montando: true }; },
     envio_versoes: ({ q }) => ({ ok: true, anterior: (S.versoes || {})[q.get('site') || ''] ? { quando: agoraISO() } : null }),
     site_upload: async ({ fd }) => ({ ok: true, msg: await publicarArquivo(String(fd.get('nome') || ''), fd.get('arquivo')) }),
     bancos: ({ metodo, b }) => bancos(metodo, b),

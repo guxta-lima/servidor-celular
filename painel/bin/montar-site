@@ -1,15 +1,24 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # montar-site FERRAMENTA PASTA — monta um projeto enviado pelo painel (envio inteligente), dentro da área de espera.
 #   npm      npm ci (ou npm install) + npm run build   → depois o painel procura dist/, build/, out/…
-#   mvnw     ./mvnw package sem testes                  → depois procura o .jar em target/
-#   gradlew  ./gradlew bootJar (ou build) sem testes    → depois procura o .jar em build/libs/
-# Quem chama (envio.php) já limita o tempo (20 min) e a prioridade (nice). A saída vai para o registro do envio.
+#   mvnw     sh mvnw package sem testes                 → depois procura o .jar em target/
+#   gradlew  sh gradlew bootJar (ou build) sem testes   → depois procura o .jar em build/libs/
+# Quem chama (envio.php) já limita o tempo (npm 20 min, Java 45 min) e a prioridade (nice). A saída vai para o registro do envio.
 set -uo pipefail
 FERRAMENTA="${1:-}"; PASTA="${2:-}"
 [ -d "$PASTA" ] || { echo "pasta não encontrada: $PASTA"; exit 2; }
 cd "$PASTA" || exit 2
 echo "=== $(date '+%d/%m %H:%M:%S') montando com $FERRAMENTA em $(basename "$PASTA") ==="
-echo "Memória livre: $(awk '/MemAvailable/{printf "%d MB", $2/1024}' /proc/meminfo) · disco livre: $(df -h . | awk 'NR==2{print $4}')"
+echo "Memória livre: $(free -m 2>/dev/null | awk 'NR==2{print $NF" MB"}') · disco livre: $(df -h . | awk 'NR==2{print $4}')"
+# Scripts que vêm de projetos feitos no Windows: tira o fim de linha do Windows (\r) e roda com o sh do Termux
+# (o "#!/bin/sh" deles não existe no Android: dava "bad interpreter").
+sem_cr() { [ -f "$1" ] && sed -i 's/\r$//' "$1"; }
+# Dentro do app Termux os scripts com "#!/bin/sh" funcionam porque ele pré-carrega o termux-exec (que troca /bin/sh
+# pelo sh do Termux). Os trabalhos do painel rodam sem isso: carrega aqui, para valer também nos scripts que o
+# Maven, o Gradle e o npm chamam por dentro (ex.: o bin/mvn baixado pelo mvnw).
+for lib in "$PREFIX/lib/libtermux-exec-ld-preload.so" "$PREFIX/lib/libtermux-exec.so"; do
+  [ -f "$lib" ] && { export LD_PRELOAD="$lib"; break; }
+done
 
 case "$FERRAMENTA" in
   npm)
@@ -21,14 +30,14 @@ case "$FERRAMENTA" in
     echo "> npm run build"; npm run build || exit $?
     ;;
   mvnw)
-    chmod +x mvnw
-    echo "> ./mvnw package (sem testes)"
-    MAVEN_OPTS="-Xmx512m" ./mvnw -B -q -DskipTests package || exit $?
+    sem_cr mvnw; sem_cr .mvn/wrapper/maven-wrapper.properties
+    echo "> sh mvnw package (sem testes) — a primeira vez baixa o Maven e as dependências, pode demorar"
+    MAVEN_OPTS="-Xmx512m" sh ./mvnw -B -ntp -DskipTests package || exit $?
     ;;
   gradlew)
-    chmod +x gradlew
-    echo "> ./gradlew bootJar (sem testes)"
-    GRADLE_OPTS="-Xmx512m" ./gradlew --no-daemon -q bootJar -x test || GRADLE_OPTS="-Xmx512m" ./gradlew --no-daemon -q build -x test || exit $?
+    sem_cr gradlew; sem_cr gradle/wrapper/gradle-wrapper.properties
+    echo "> sh gradlew bootJar (sem testes) — a primeira vez baixa o Gradle e as dependências, pode demorar"
+    GRADLE_OPTS="-Xmx512m" sh ./gradlew --no-daemon bootJar -x test || GRADLE_OPTS="-Xmx512m" sh ./gradlew --no-daemon build -x test || exit $?
     ;;
   *) echo "ferramenta desconhecida: $FERRAMENTA"; exit 2 ;;
 esac

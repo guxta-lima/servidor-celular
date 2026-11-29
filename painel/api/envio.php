@@ -393,7 +393,9 @@ function iniciar_montagem(string $id, array $dec, string $por): void {
     envio_estado_gravar($id, ['fase' => 'montando', 'msg' => 'Montando o projeto no celular…', 'inicio' => date('c')]);
     $pasta = juntar("$d/conteudo", $an['raiz']);
     $script = HOME_DIR . '/painel/bin/montar-site';
-    rodar_solto('timeout 1200 nice -n 19 bash ' . escapeshellarg($script) . ' ' . escapeshellarg($an['montar']) . ' ' . escapeshellarg($pasta)
+    $limite = $an['montar'] === 'npm' ? 1200 : 2700;   // Java: a primeira montagem baixa o Maven/Gradle e as dependências
+    envio_estado_gravar($id, ['limite' => $limite]);
+    rodar_solto("timeout $limite nice -n 19 bash " . escapeshellarg($script) . ' ' . escapeshellarg($an['montar']) . ' ' . escapeshellarg($pasta)
         . ' >> ' . escapeshellarg("$d/montagem.log") . ' 2>&1; php ' . escapeshellarg(__DIR__ . '/index.php') . ' envio-finalizar ' . escapeshellarg($id) . ' $?');
 }
 
@@ -401,7 +403,8 @@ function iniciar_montagem(string $id, array $dec, string $por): void {
 function finalizar_montagem(string $id, int $codigo): void {
     $d = ENVIOS . "/$id"; $dec = ler_json("$d/decisao.json");
     try {
-        if ($codigo !== 0) falha($codigo === 124 ? 'A montagem passou de 20 minutos e foi parada.' : "A montagem falhou (código $codigo). Veja o registro.");
+        $lim = (int)(ler_json("$d/estado.json")['limite'] ?? 1200);
+        if ($codigo !== 0) falha($codigo === 124 ? 'A montagem passou de ' . intdiv($lim, 60) . ' minutos e foi parada.' : "A montagem falhou (código $codigo). Veja o registro.");
         $an = detectar("$d/conteudo");
         if ($an['montar']) falha('Montou, mas não achei o resultado (pasta dist/build/out com index.html, ou o .jar).');
         gravar_json("$d/analise.json", $an);
@@ -478,6 +481,15 @@ function rota_envio(string $acao, array $entrada, string $EU): never {
             envio_estado_gravar($id, ['fase' => 'publicado', 'msg' => $msg]); envio_liberar($id);
             registrar_acesso($EU, true, "publicou {$dec['site']} ({$an['rotulo']})");
             resposta(['ok' => true, 'site' => $dec['site'], 'msg' => $msg]);
+        }
+        case 'envio_remontar': {   // montagem falhou: tenta de novo com os mesmos arquivos e o mesmo destino
+            $id = (string)($entrada['id'] ?? ''); $d = envio_dir($id); $info = envio_info($id);
+            if (($info['usuario'] ?? '') !== $EU) falha('Este envio é de outro usuário.');
+            if ((ler_json("$d/estado.json")['fase'] ?? '') !== 'erro') falha('Só dá para tentar de novo uma montagem que falhou.');
+            $dec = ler_json("$d/decisao.json"); if (!$dec) falha('Não achei a escolha do destino; envie de novo.');
+            file_put_contents("$d/montagem.log", "\n--- tentando de novo ---\n", FILE_APPEND);
+            iniciar_montagem($id, $dec, $EU);
+            resposta(['ok' => true, 'montando' => true, 'site' => $dec['site']]);
         }
         case 'envio_estado': {
             $id = (string)($_GET['id'] ?? $entrada['id'] ?? ''); $d = envio_dir($id);

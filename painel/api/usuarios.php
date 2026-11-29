@@ -6,7 +6,7 @@ const PAPEIS = ['admin' => 'Administrador', 'dev' => 'Desenvolvedor', 'leitura' 
 // O que cada papel pode fazer. admin pode tudo.
 const PERMISSOES = [
     'dev' => ['status', 'sites', 'info', 'logs', 'bancos', 'site_criar', 'site_excluir', 'site_upload', 'site_arquivos', 'java',
-              'envio_iniciar', 'envio_parte', 'envio_analisar', 'envio_publicar', 'envio_estado', 'envio_cancelar', 'envio_voltar', 'envio_versoes',
+              'envio_iniciar', 'envio_parte', 'envio_analisar', 'envio_publicar', 'envio_estado', 'envio_cancelar', 'envio_voltar', 'envio_versoes', 'envio_remontar',
               'arq_listar', 'arq_ler', 'arq_salvar', 'arq_pasta', 'arq_renomear', 'arq_excluir', 'arq_enviar', 'arq_baixar',
               'deploy_info', 'git_importar', 'git_atualizar', 'url_importar', 'webhook_gerar', 'servidor',
               'db_tabelas', 'db_dados', 'db_linha_salvar', 'db_linha_excluir', 'db_sql', 'db_excluir', 'db_tabela_excluir', 'db_exportar', 'db_importar',

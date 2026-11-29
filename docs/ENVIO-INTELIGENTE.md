@@ -68,7 +68,9 @@ instantâneo). A versão anterior fica guardada em `painel/data/versoes/<site>/`
 "Voltar à versão anterior". Java: o `.jar` anterior vira `app.jar.anterior`.
 
 **Montar no celular** é possível mas pesado (o A5 tem 1,8 GB de RAM): roda em segundo plano, com prioridade
-baixa, tempo máximo de 20 min e registro ao vivo; o painel avisa que o recomendado é mandar pronto.
+baixa, tempo máximo de 20 min (npm) ou 45 min (Java: a primeira vez baixa o Maven/Gradle e as dependências) e
+registro ao vivo. Os scripts `mvnw`/`gradlew` rodam com o `sh` do Termux (o `#!/bin/sh` deles não existe no Android)
+e sem o fim de linha do Windows; o painel avisa que o recomendado é mandar pronto.
 
 **O gerenciador de arquivos** (aba Arquivos do site) passa a usar o mesmo envio em partes, no modo "juntar"
 (acrescenta/substitui só os arquivos enviados, não apaga o resto).

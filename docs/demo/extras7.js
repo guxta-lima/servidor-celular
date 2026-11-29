@@ -52,7 +52,7 @@ function envPreAnalise(lista) {
     }
   }
   const unico = uteis.length === 1 ? uteis[0].caminho.toLowerCase() : '';
-  const rot = unico.endsWith('.zip') ? 'Arquivo .zip (o servidor abre e analisa)' : /\.(jar|war)$/.test(unico) ? 'Arquivo .jar' : tem('package.json') ? 'Projeto Node (código-fonte)' : (tem('index.html') || tem('index.php') || tem('index.htm')) ? `Site com página inicial (${uteis.length} arquivos)` : `${uteis.length} arquivo(s)`;
+  const rot = unico.endsWith('.zip') ? 'Arquivo .zip (o servidor abre e analisa)' : /\.(jar|war)$/.test(unico) ? 'Arquivo .jar' : tem('package.json') ? 'Projeto Node (código-fonte)' : tem('pom.xml') ? 'Projeto Java (Maven) — código-fonte' : (tem('build.gradle') || tem('build.gradle.kts')) ? 'Projeto Java (Gradle) — código-fonte' : (tem('index.html') || tem('index.php') || tem('index.htm')) ? `Site com página inicial (${uteis.length} arquivos)` : `${uteis.length} arquivo(s)`;
   return { enviar: uteis, rotulo: rot, deixados: ignorados, bytes: total(uteis) };
 }
 
@@ -214,8 +214,15 @@ function envAcompanhar(id, site) {
       $('#env-log').textContent = r.log || '…'; $('#env-log').scrollTop = 1e9;
       const f = r.estado?.fase;
       if (f === 'publicado') { clearInterval(t); envPronto(site, r.estado.msg); }
-      else if (f === 'erro') { clearInterval(t); $('#env-mt').innerHTML = `<b class="c-red">${esc(r.estado.msg)}</b> O site continua como estava.`; }
-      else $('#env-mt').textContent = `montando no celular… (${Math.round((Date.now() - Date.parse(r.estado?.inicio || Date.now())) / 1000)} s)`;
+      else if (f === 'erro') {
+        clearInterval(t);
+        $('#env-mt').innerHTML = `<b class="c-red">${esc(r.estado.msg)}</b> O site continua como estava. <button class="btn btn-sm" id="env-remontar">tentar de novo</button>`;
+        $('#env-remontar').onclick = async () => {
+          try { await api('envio_remontar', { method: 'POST', body: { id } }); envAcompanhar(id, site); } catch (x) { toast(x.message, 'err'); }
+        };
+      }
+      else { const s = Math.round((Date.now() - Date.parse(r.estado?.inicio || Date.now())) / 1000);
+        $('#env-mt').textContent = `montando no celular… ${Math.floor(s / 60)} min ${s % 60} s` + (r.estado?.limite ? ` (limite ${Math.round(r.estado.limite / 60)} min)` : ''); }
     } catch { /* tenta de novo no próximo ciclo */ }
   }, 2500);
 }

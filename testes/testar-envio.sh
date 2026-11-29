@@ -69,6 +69,10 @@ mk laravel/.env 'APP_KEY=x'
 mk pagina/promo.html 'pagina-ok'
 mk npm/package.json '{"name":"t","version":"1.0.0","scripts":{"build":"node build.js"}}'
 mk npm/build.js "require('fs').mkdirSync('dist',{recursive:true});require('fs').writeFileSync('dist/index.html','npm-montado-ok')"
+mkdir -p "$W/maven/src/main/java" "$W/maven/.mvn/wrapper"; mk maven/pom.xml '<project/>'; mk maven/src/main/java/A.java 'class A{}'
+printf '#!/bin/sh\r\n# mvnw de teste\r\nsh .mvn/wrapper/mvn-interno "$@"\r\n' > "$W/maven/mvnw"
+printf '#!/bin/sh\nmkdir -p target && cp .mvn/wrapper/ola.jar target/app-1.0.jar && echo BUILD SUCCESS\n' > "$W/maven/.mvn/wrapper/mvn-interno"
+cp "$AQUI/amostras/ola.jar" "$W/maven/.mvn/wrapper/ola.jar"
 dd if=/dev/urandom of="$W/grande.bin" bs=1M count=20 2>/dev/null; mkdir -p "$W/grande"; mv "$W/grande.bin" "$W/grande/arquivo.bin"; mk grande/index.html 'grande-ok'
 
 publica() {   # publica ID NOVO_SITE [json extra]
@@ -137,6 +141,15 @@ t "começa a montar" "publica $ID teste-env-npm | grep -q montando"; SITES+=(tes
 fase=""; for i in $(seq 1 60); do fase=$(api envio_estado -G --data-urlencode "id=$ID" | campo estado.fase); [ "$fase" = publicado ] || [ "$fase" = erro ] && break; sleep 3; done
 t "montagem terminou e publicou ($fase)" "[ '$fase' = publicado ]"
 t "página gerada pela montagem" "pagina teste-env-npm | grep -q npm-montado-ok"
+
+echo "== 9b. código-fonte Java com mvnw (#!/bin/sh + fim de linha do Windows): monta e publica"
+ID=$(enviar "$W/maven"); A=$(post envio_analisar "{\"id\":\"$ID\"}")
+t "análise: Maven, precisa montar" "printf '%s' '$A' | grep -q 'Maven'"
+t "começa a montar" "publica $ID teste-env-mvn | grep -q montando"; SITES+=(teste-env-mvn)
+fase=""; for i in $(seq 1 60); do fase=$(api envio_estado -G --data-urlencode "id=$ID" | campo estado.fase); [ "$fase" = publicado ] || [ "$fase" = erro ] && break; sleep 3; done
+t "mvnw rodou e publicou ($fase)" "[ '$fase' = publicado ]"
+ok=0; for i in $(seq 1 30); do pagina teste-env-mvn | grep -q java-ok && { ok=1; break; }; sleep 4; done
+t "app montado responde" "[ $ok = 1 ]"
 
 echo "== 10. gerenciador de arquivos (juntar numa pasta, sem abrir zip)"
 ID=$(enviar "$W/zipado/site.zip"); post envio_analisar "{\"id\":\"$ID\",\"bruto\":true}" >/dev/null
