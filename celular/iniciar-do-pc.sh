@@ -21,7 +21,7 @@ SENHA_INICIAL=""; VNC_SENHA=""
 [ -f "$SRC/valores.env" ] && . "$SRC/valores.env"
 rm -f "$SRC/valores.env"
 if [ ! -f "$HOME/painel/config.env" ]; then
-  REDE=$(ifconfig wlan0 2>/dev/null | awk '/inet /{split($2,a,"."); print a[1]"."a[2]"."a[3]".0/24"; exit}')
+  REDE=$(bash "$HOME/servidor-celular/celular/bin/ip-local" --rede 2>/dev/null || true)   # vazio no 1º uso: o instalar.sh corrige no fim
   cat > "$HOME/painel/config.env" <<EOF
 ; Configuração local do painel (NÃO vai para o Git). Ajuste pelo painel: Acesso.
 DOMINIO=localhost
@@ -37,7 +37,7 @@ chmod 600 "$HOME/.config/servidor-celular.env"
 set +e
 bash "$HOME/servidor-celular/celular/instalar.sh"
 R=$?
-IP=$(ifconfig wlan0 2>/dev/null | awk '/inet /{print $2; exit}')
+IP=$(bash "$HOME/servidor-celular/celular/bin/ip-local" 2>/dev/null || true)
 {
   echo "resultado=$R"
   echo "ip=$IP"

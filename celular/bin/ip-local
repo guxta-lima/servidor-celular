@@ -1,0 +1,10 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# ip-local [--rede] — IP do celular na rede (Wi-Fi ou dados). Com --rede, a faixa /24 dele (ex.: 192.168.18.0/24).
+# No Android 11 ou mais novo o Termux não pode usar ifconfig/ip ("Permission denied"): aí pergunta ao sistema por
+# qual endereço sairia um pacote para a internet (UDP; nada é enviado de verdade).
+IP=$(ifconfig wlan0 2>/dev/null | awk '/inet /{print $2; exit}')
+if [ -z "$IP" ] && command -v php >/dev/null 2>&1; then
+  IP=$(php -r '$s=@stream_socket_client("udp://8.8.8.8:53",$e,$m,2); if($s){$n=stream_socket_get_name($s,false); echo substr($n,0,strrpos($n,":"));}' 2>/dev/null)
+fi
+case "$IP" in ""|127.*|0.*) exit 1 ;; esac
+if [ "${1:-}" = "--rede" ]; then echo "${IP%.*}.0/24"; else echo "$IP"; fi

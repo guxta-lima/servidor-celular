@@ -83,7 +83,7 @@ rsync -a --delete --exclude data --exclude tela --exclude config.env --exclude "
 mkdir -p "$HOME/painel/data"; chmod 700 "$HOME/painel/data"
 if [ ! -f "$HOME/painel/config.env" ]; then
   cp "$REPO/painel/config.exemplo.env" "$HOME/painel/config.env"; chmod 600 "$HOME/painel/config.env"
-  REDE=$(ifconfig wlan0 2>/dev/null | awk '/inet /{split($2,a,"."); print a[1]"."a[2]"."a[3]".0/24"; exit}')
+  REDE=$(ip-local --rede 2>/dev/null || true)   # ifconfig não funciona no Android 11+
   [ -n "$REDE" ] && sed -i "s|^REDE_CASA=.*|REDE_CASA=$REDE|" "$HOME/painel/config.env"
   aviso "Edite ~/painel/config.env (DOMINIO, VNC_SENHA, SENHA_INICIAL)."
 fi
@@ -107,7 +107,14 @@ modo-bateria start >/dev/null || true
 acesso aplicar || true   # túnel do modo escolhido no painel (padrão: só rede local)
 
 passo "9/9 Pronto"
-IP=$(ifconfig wlan0 2>/dev/null | awk '/inet /{print $2; exit}')
+IP=$(ip-local 2>/dev/null || true)   # no Android 11+ o ifconfig é bloqueado (antes isto parava a instalação com código 1)
+# rede de casa gravada com o palpite padrão (o IP não pôde ser lido antes do PHP existir): corrige e reaplica a proteção
+REDE=$(ip-local --rede 2>/dev/null || true)
+if [ -n "$REDE" ] && grep -q '^REDE_CASA=192\.168\.0\.0/24$' "$HOME/painel/config.env" && [ "$REDE" != "192.168.0.0/24" ] && [ ! -f "$HOME/painel/data/redes.json" ]; then
+  sed -i "s|^REDE_CASA=.*|REDE_CASA=$REDE|" "$HOME/painel/config.env"
+  php "$HOME/painel/api/index.php" aplicar-redes >/dev/null 2>&1 || true
+  echo "rede de casa: $REDE"
+fi
 cat <<EOF
 
   Painel na rede de casa:  http://${IP:-IP-DO-CELULAR}:8090   (usuário root; no primeiro acesso você cria a sua conta)

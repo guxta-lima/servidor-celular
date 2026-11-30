@@ -138,6 +138,11 @@ function rede_atual(): array {
         if (preg_match('/^(\S+?):? /', $l, $m)) $atual = $m[1];
         elseif (preg_match('/inet (?:addr:)?([\d.]+)/', $l, $m) && $atual !== 'lo') $ifs[$atual] = $m[1];
     }
+    if (!$ifs) {   // Android 11+: o ifconfig não enxerga as placas; pergunta ao sistema por qual IP sairia um pacote
+        $s = @stream_socket_client('udp://8.8.8.8:53', $en, $em, 2);
+        if ($s) { $n = (string)stream_socket_get_name($s, false); fclose($s); $ip = substr($n, 0, (int)strrpos($n, ':'));
+                  if ($ip && !str_starts_with($ip, '127.')) $ifs['wlan0'] = $ip; }
+    }
     $nome = isset($ifs['wlan0']) ? 'wlan0' : (array_key_first($ifs) ?? '');
     // sinal do Wi-Fi (dBm) direto do kernel: abaixo de -70 a rede fica instável (lag, picos de 100 ms+)
     $dbm = null; foreach (@file('/proc/net/wireless') ?: [] as $l) if (preg_match('/^\s*wlan0:\s+\S+\s+([\d.]+)\s+(-?[\d.]+)/', $l, $w)) $dbm = (int)$w[2];

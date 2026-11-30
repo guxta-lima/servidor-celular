@@ -73,7 +73,7 @@ function rota_servidor(string $acao, array $entrada, string $EU): never {
             'bateria' => ['nivel' => (int)ler($b . 'capacity'), 'temp' => ((int)ler($b . 'temp')) / 10, 'estado' => ler($b . 'status'), 'saude' => ler($b . 'health'),
                           'tensao' => round(((int)ler($b . 'voltage_now')) / 1000000, 2), 'corrente_ma' => (int)ler($b . 'current_now'), 'tipo' => ler($b . 'technology'),
                           'carga' => ler($b . 'charge_type'), 'ciclos' => ler($b . 'battery_cycle') !== '' ? (int)ler($b . 'battery_cycle') : null],
-            'rede' => ['ip' => trim((string)rodar("ifconfig wlan0 2>/dev/null | awk '/inet /{print \$2; exit}'", 3)[1]), 'rx_total' => $rede['rx'], 'tx_total' => $rede['tx'],
+            'rede' => ['ip' => rede_atual()['ip'], 'rx_total' => $rede['rx'], 'tx_total' => $rede['tx'],
                        'rx_s' => round($taxa['rx']), 'tx_s' => round($taxa['tx'])],
             'portas' => array_map(fn($p) => ['porta' => (int)$p, 'desc' => $desc[(int)$p] ?? ''], array_filter(explode(' ', trim($portas)))),
             'processos' => array_slice($procs, 0, 20),
