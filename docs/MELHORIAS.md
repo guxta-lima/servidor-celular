@@ -67,7 +67,7 @@ Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para ca
 | Notificações de coisas que se resolvem sozinhas em segundos | vigia avisava na primeira conferida | resolvido (2.6.0): só avisa o que se confirma na conferida seguinte |
 | App Android dizia "servidor fora do ar" quando o problema era a internet do próprio celular | não conferia a própria conexão | resolvido (app 2.6.0) |
 | Termux:API instalado à mão ficou fora da economia de bateria (tablet) | instalação manual pulou o passo | resolvido em 30/11 pelo "Consertar o que faltar" do Diagnóstico (testado) |
-| Diagnóstico não confere DNS/HTTPS dos servidores salvos pelo IP de casa | o app só olha o endereço salvo no cartão | **pendente**: ler o domínio do servidor pelo SSH (`DOMINIO` do config.env) e conferir ele |
+| Diagnóstico não confere DNS/HTTPS dos servidores salvos pelo IP de casa | o app só olha o endereço salvo no cartão | resolvido (2.6.1): o Diagnóstico lê o `DOMINIO` do servidor pelo SSH e confere DNS e HTTPS |
 | Diagnóstico leu uma vez "Termux:API não instalado" no A5 com ele instalado | não reproduziu em 3 conferidas seguidas | **observar**; o conserto só reinstala por cima (`install -r`), sem dano |
 | ADB "unauthorized" depois de reiniciar o servidor do ADB no PC | o aparelho pede autorização de novo na tela | aviso claro no app; sem como resolver sem tocar no aparelho |
 | App Java em loop de reinício | banco e credenciais do PC | resolvido: banco automático + diagnóstico (2.5.2) |
