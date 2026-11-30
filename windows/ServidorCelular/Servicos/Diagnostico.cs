@@ -64,6 +64,7 @@ public static partial class Diagnostico
         echo "VNCSENHA=$(grep -c '^VNC_SENHA=..*' ~/painel/config.env 2>/dev/null)"
         echo "VNC=$(php -r '$a=@fsockopen("127.0.0.1",5900,$e,$m,2); $b=@fsockopen("127.0.0.1",5800,$e,$m,2); echo ($a?1:0).($b?1:0);' 2>/dev/null)"
         echo "TAPI=$(command -v termux-battery-status >/dev/null 2>&1 && echo 1 || echo 0)"
+        echo "DOMINIO=$(grep '^DOMINIO=' ~/painel/config.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '[:space:]')"
         echo "FIM=1"
         """;
 
@@ -76,16 +77,17 @@ public static partial class Diagnostico
     {
         var itens = new List<ItemDiagnostico>();
         progresso?.Report("Conferindo o servidor pelo SSH…");
-        var vnc = await ConferirSsh(sv, itens, ct);
+        var extra = new Dictionary<string, string>();
+        var vnc = await ConferirSsh(sv, itens, extra, ct);
         progresso?.Report("Conferindo os apps e as permissões pelo cabo…");
         await ConferirAdb(sv, itens, vnc, ct);
         progresso?.Report("Conferindo o domínio e o HTTPS…");
-        await ConferirRede(sv, itens, ct);
+        await ConferirRede(sv, itens, extra.GetValueOrDefault("dominio"), ct);
         return itens;
     }
 
     /// <summary>Devolve se a tela remota está ligada (null = não deu para saber).</summary>
-    static async Task<bool?> ConferirSsh(Servidor sv, List<ItemDiagnostico> itens, CancellationToken ct)
+    static async Task<bool?> ConferirSsh(Servidor sv, List<ItemDiagnostico> itens, Dictionary<string, string> extra, CancellationToken ct)
     {
         const string G = "Servidor";
         if (!sv.TemAcessoSsh)
@@ -96,6 +98,7 @@ public static partial class Diagnostico
         string s;
         try { s = await SshTexto(sv, ScriptConferir, 60_000, ct); }
         catch (Exception e) { itens.Add(new(G, "Acesso SSH", EstadoItem.Falha, e.Message)); return null; }
+        if (Valor(s, "DOMINIO") is { Length: > 3 } dom && dom.Contains('.')) extra["dominio"] = dom;   // o domínio público do servidor (config.env)
         if (Valor(s, "FIM") != "1") { itens.Add(new(G, "Acesso SSH", EstadoItem.Falha, "Conectou, mas o servidor não respondeu direito: " + Resumo(s))); return null; }
         itens.Add(new(G, "Acesso SSH", EstadoItem.Ok, "conectado"));
 
@@ -322,12 +325,15 @@ public static partial class Diagnostico
 
     // ------------------------------------------------------------------ internet
 
-    static async Task ConferirRede(Servidor sv, List<ItemDiagnostico> itens, CancellationToken ct)
+    static async Task ConferirRede(Servidor sv, List<ItemDiagnostico> itens, string? dominio, CancellationToken ct)
     {
         const string G = "Internet";
         if (!Uri.TryCreate(sv.Url, UriKind.Absolute, out var u)) return;
-        var host = u.Host;
-        if (IPAddress.TryParse(host, out _) || !host.Contains('.') || host.EndsWith(".local")) return;   // endereço da rede de casa: sem DNS
+        // servidor salvo pelo endereço de casa (192.168.x): confere o domínio público que o próprio servidor informa
+        static bool Local(string h) => IPAddress.TryParse(h, out _) || !h.Contains('.') || h.EndsWith(".local");
+        if (Local(u.Host) && dominio != null && !Local(dominio)) u = new Uri($"https://{dominio}/");
+        var host = u.Host; var url = u.ToString();
+        if (Local(host)) return;   // sem domínio conhecido: nada a conferir na internet
 
         IPAddress[] ips = [];
         try { ips = (await Dns.GetHostAddressesAsync(host, ct)).Where(i => i.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToArray(); } catch { }
@@ -346,6 +352,9 @@ public static partial class Diagnostico
                 }
                 catch { }
             }
+            // sem outro servidor com domínio salvo: o domínio "pai" (ex.: lab.savix.ia.br) costuma apontar para a mesma VPS
+            if (ipVps == null && host.Count(c => c == '.') >= 2)
+                try { ipVps = (await Dns.GetHostAddressesAsync(host[(host.IndexOf('.') + 1)..], ct)).FirstOrDefault(i => i.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.ToString(); } catch { }
             var dom = host.Split('.');
             var raiz = dom.Length >= 3 && dom[^2].Length <= 3 ? string.Join('.', dom[^3..]) : string.Join('.', dom[^2..]);   // ex.: savix.ia.br, exemplo.com
             var nome = host.EndsWith("." + raiz) ? host[..^(raiz.Length + 1)] : host;
@@ -360,7 +369,7 @@ public static partial class Diagnostico
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct); cts.CancelAfter(TimeSpan.FromSeconds(20));
-            using var r = await Rede.Http.GetAsync(sv.Url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            using var r = await Rede.Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
             var cod = (int)r.StatusCode;
             itens.Add(cod < 500
                 ? new(G, "HTTPS", EstadoItem.Ok, $"responde ({cod}) com certificado válido")
