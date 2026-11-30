@@ -21,12 +21,30 @@ case "${1:-start}" in
 esac
 log() { echo "$(date '+%F %T') $*"; }
 na_tomada() { [ "$(cat $PS/ac/online 2>/dev/null)" = 1 ] || [ "$(cat $PS/usb/online 2>/dev/null)" = 1 ] || [ "$(cat $PS/wireless/online 2>/dev/null)" = 1 ]; }
+# Android 10+ esconde /sys/class/power_supply dos apps: aí a bateria vem do app Termux:API. O resultado vai também
+# para o painel (que roda sem as variáveis do Android que o Termux:API precisa e por isso não consegue chamar sozinho).
+BAPI=$HOME/painel/data/bateria-api.json
+campo() { echo "$1" | sed -n "s/.*\"$2\": *\"\{0,1\}\([^\",]*\).*/\1/p" | head -1; }
+bateria_api() {
+  command -v termux-battery-status >/dev/null 2>&1 || return 1
+  j=$(timeout 10 termux-battery-status 2>/dev/null) || return 1
+  nivel=$(campo "$j" percentage); [ -n "$nivel" ] || return 1
+  plug=$(campo "$j" plugged); temp=$(campo "$j" temperature); st=$(campo "$j" status)
+  case "$st" in CHARGING) st=Charging ;; DISCHARGING) st=Discharging ;; FULL) st=Full ;; NOT_CHARGING) st=Not\ charging ;; esac
+  [ -d "$(dirname "$BAPI")" ] && printf '{"t":%s,"ok":true,"nivel":%s,"temp":%s,"estado":"%s","plugged":"%s"}\n' "$(date +%s)" "$nivel" "${temp:-0}" "$st" "$plug" > "$BAPI.tmp" && mv "$BAPI.tmp" "$BAPI"
+  return 0
+}
 desligado=0; anterior=""
 [ -f "$EST" ] && grep -q '^economia=1' "$EST" && desligado=1
 while :; do
   LIMITE=15; . "$CONF" 2>/dev/null
-  nivel=$(cat $PS/battery/capacity 2>/dev/null || echo 100)
-  if na_tomada; then fonte=tomada; else fonte=bateria; fi
+  if nivel=$(cat $PS/battery/capacity 2>/dev/null) && [ -n "$nivel" ]; then
+    if na_tomada; then fonte=tomada; else fonte=bateria; fi
+  elif bateria_api; then
+    if [ "$plug" = UNPLUGGED ]; then fonte=bateria; else fonte=tomada; fi
+  else
+    nivel=100; fonte=desconhecida   # sem como saber: não desliga nada nem avisa (instale o Termux:API)
+  fi
   [ "$fonte" != "$anterior" ] && log "energia: $fonte ($nivel%)"
   if [ $fonte = bateria ] && [ "$nivel" -lt "$LIMITE" ] && [ $desligado = 0 ]; then
     log "bateria em $nivel% (< $LIMITE%): desligando o servidor para poupar energia"

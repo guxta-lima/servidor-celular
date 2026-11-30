@@ -156,23 +156,15 @@ function energia_estado(): array {
 function ler_sistema(string $f): ?string { $s = @file_get_contents($f); return $s === false || trim($s) === '' ? null : $s; }
 function uptime_seg(): int { $u = ler_sistema('/proc/uptime'); return $u !== null ? (int)floatval($u) : (int)(hrtime(true) / 1e9); }
 function carga_media(): ?array { $l = ler_sistema('/proc/loadavg'); return $l === null ? null : array_map('floatval', array_slice(explode(' ', $l), 0, 3)); }
-// bateria: /sys quando o Android deixa; senão o Termux:API (com tempo curto e cache de 1 min, porque sem o app ele trava)
+// bateria: /sys quando o Android deixa; senão o que o modo-bateria leu pelo app Termux:API (fica em bateria-api.json)
 function bateria_estado(): array {
     $b = '/sys/class/power_supply/battery/';
     if (($n = ler_sistema($b . 'capacity')) !== null)
         return ['nivel' => (int)$n, 'temp' => ((int)ler_sistema($b . 'temp')) / 10, 'estado' => trim((string)ler_sistema($b . 'status')), 'fonte' => 'sys'];
-    $c = ler_json(DATA . '/bateria-api.json');
-    if (($c['t'] ?? 0) < time() - (($c['ok'] ?? false) ? 60 : 600)) {   // sem o Termux:API, tenta de novo só a cada 10 min
-        $c = ['t' => time(), 'ok' => false];
-        if (is_executable(PREFIX . '/bin/termux-battery-status')) {
-            [, $o] = rodar('timeout 4 termux-battery-status 2>/dev/null', 6);
-            $j = json_decode((string)$o, true);
-            if (isset($j['percentage'])) $c = ['t' => time(), 'ok' => true, 'nivel' => (int)$j['percentage'], 'temp' => round((float)($j['temperature'] ?? 0), 1),
-                'estado' => ['CHARGING' => 'Charging', 'DISCHARGING' => 'Discharging', 'FULL' => 'Full', 'NOT_CHARGING' => 'Not charging'][$j['status'] ?? ''] ?? ''];
-        }
-        gravar_json(DATA . '/bateria-api.json', $c);
-    }
-    return $c['ok'] ? ['nivel' => $c['nivel'], 'temp' => $c['temp'], 'estado' => $c['estado'], 'fonte' => 'termux-api'] : ['nivel' => null, 'temp' => null, 'estado' => '', 'fonte' => null];
+    $c = ler_json(DATA . '/bateria-api.json');   // o modo-bateria regrava a cada 30 s; mais velho que 3 min = parado
+    return !empty($c['ok']) && ($c['t'] ?? 0) > time() - 180
+        ? ['nivel' => (int)$c['nivel'], 'temp' => round((float)$c['temp'], 1), 'estado' => (string)($c['estado'] ?? ''), 'fonte' => 'termux-api']
+        : ['nivel' => null, 'temp' => null, 'estado' => '', 'fonte' => null];
 }
 // CPU: do aparelho todo (/proc/stat) ou, quando o Android esconde, só a dos programas do servidor (os processos do Termux)
 function cpu_uso(int $nucleos): array {
