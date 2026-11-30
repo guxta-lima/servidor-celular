@@ -67,7 +67,18 @@ function vigiar(): array {
         if (!is_file(HOME_DIR . '/painel/tela/vnc.html') && porta_aberta(5800) && ($e['tentativas']['tela-espelho'] ?? 0) < time() - 3600) {
             $e['tentativas']['tela-espelho'] = time(); rodar_solto('php ' . escapeshellarg(HOME_DIR . '/painel/bin/tela-espelho.php') . ' >> ' . escapeshellarg(HOME_DIR . '/vigia.log') . ' 2>&1');
         }
-        if (!porta_aberta(5800)) $add('vnc', 'aviso', 'Tela remota (droidVNC) fora do ar', 'Sem ela o painel não consegue reiniciar o celular. No app do Windows, o botão Diagnóstico instala e configura a tela remota.');
+        if (!porta_aberta(5900)) {
+            // o Android às vezes mata o droidVNC (bateria, memória): com a chave dele, o próprio servidor liga de novo
+            $det = 'Sem ela o painel não consegue mostrar a tela nem reiniciar o celular.';
+            if (VNC_CHAVE !== '') {
+                $X = 'net.christianbeier.droidvnc_ng.EXTRA_';
+                $r = consertar($e, 'vnc', 'am startservice -n net.christianbeier.droidvnc_ng/.MainService -a net.christianbeier.droidvnc_ng.ACTION_START'
+                    . " --es {$X}ACCESS_KEY " . escapeshellarg(VNC_CHAVE) . " --es {$X}PASSWORD " . escapeshellarg(VNC_SENHA)
+                    . " --ei {$X}PORT 5900 --es {$X}INTERFACE lo --ez {$X}FALLBACK_SCREEN_CAPTURE true");
+                $det .= ' ' . ($r ?? 'Já tentei religar há pouco.');
+            } else $det .= ' No app do Windows, com o aparelho no cabo, o botão Diagnóstico configura a tela para o servidor conseguir religar sozinho.';
+            $add('vnc', 'aviso', 'Tela remota (droidVNC) fora do ar', $det);
+        }
         // apps Java: tem app.pid mas o processo morreu = caiu (parar pelo painel apaga o app.pid)
         foreach (glob(HOME_DIR . '/sites/*/java.env') ?: [] as $env) {
             $n = basename(dirname($env)); $pidf = dirname($env) . '/app.pid';

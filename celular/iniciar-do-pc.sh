@@ -17,7 +17,7 @@ if [ -f "$SRC/chave-pc.pub" ]; then
   tr -d '\r' < "$SRC/chave-pc.pub" >> "$HOME/.ssh/authorized_keys"; sort -u -o "$HOME/.ssh/authorized_keys" "$HOME/.ssh/authorized_keys"; chmod 600 "$HOME/.ssh/authorized_keys"
 fi
 # valores gerados no PC (senha inicial do painel e do VNC); o arquivo é apagado logo depois
-SENHA_INICIAL=""; VNC_SENHA=""
+SENHA_INICIAL=""; VNC_SENHA=""; VNC_CHAVE=""
 [ -f "$SRC/valores.env" ] && . "$SRC/valores.env"
 rm -f "$SRC/valores.env"
 if [ ! -f "$HOME/painel/config.env" ]; then
@@ -26,12 +26,18 @@ if [ ! -f "$HOME/painel/config.env" ]; then
 ; Configuração local do painel (NÃO vai para o Git). Ajuste pelo painel: Acesso.
 DOMINIO=localhost
 VNC_SENHA=$VNC_SENHA
+VNC_CHAVE=$VNC_CHAVE
 SENHA_INICIAL=$SENHA_INICIAL
 REDE_CASA=${REDE:-192.168.0.0/24}
 NOME_APARELHO=$(getprop ro.product.model | tr ' ' '-')
 EOF
   chmod 600 "$HOME/painel/config.env"
 fi
+# instalou de novo por cima: o PC reconfigurou o droidVNC com senha e chave novas; o painel passa a usar as novas
+for par in "VNC_SENHA:$VNC_SENHA" "VNC_CHAVE:$VNC_CHAVE"; do
+  k=${par%%:*}; v=${par#*:}; [ -n "$v" ] || continue
+  if grep -q "^$k=" "$HOME/painel/config.env"; then sed -i "s|^$k=.*|$k=$v|" "$HOME/painel/config.env"; else echo "$k=$v" >> "$HOME/painel/config.env"; fi
+done
 [ -f "$HOME/.config/servidor-celular.env" ] || printf '# Túnel e acesso de fora (painel → Acesso)\nMODO_ACESSO=local\n' > "$HOME/.config/servidor-celular.env"
 chmod 600 "$HOME/.config/servidor-celular.env"
 set +e

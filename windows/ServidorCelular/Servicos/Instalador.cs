@@ -197,7 +197,7 @@ public class Instalador(string serial, InfoCelular info)
             await Adb.Push(serial, pacote, $"{D}/servidor-celular.tar.gz", ct);
             await Adb.Push(serial, iniciar, $"{D}/iniciar.sh", ct);
             var val = Path.Combine(Caminhos.Downloads, "valores.env");
-            await File.WriteAllTextAsync(val, $"SENHA_INICIAL={res.SenhaInicial}\nVNC_SENHA={res.VncSenha}\n", ct);
+            await File.WriteAllTextAsync(val, $"SENHA_INICIAL={res.SenhaInicial}\nVNC_SENHA={res.VncSenha}\nVNC_CHAVE={vncChave}\n", ct);
             await Adb.Push(serial, val, $"{D}/valores.env", ct); File.Delete(val);
             if (op.ChaveSsh)
             {

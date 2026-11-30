@@ -16,6 +16,7 @@ function cfg(string $chave, string $padrao = ''): string {
 define('DOMINIO', cfg('DOMINIO', 'localhost'));            // ex.: celular.lab.seudominio.com.br (sem https://)
 define('URL_EXTERNA', 'https://' . DOMINIO);
 define('VNC_SENHA', cfg('VNC_SENHA'));                     // senha configurada no droidVNC-NG
+define('VNC_CHAVE', cfg('VNC_CHAVE'));                     // chave de acesso do droidVNC-NG: com ela o vigia religa a tela sozinho
 define('SENHA_INICIAL', cfg('SENHA_INICIAL'));             // senha do primeiro admin; o painel avisa enquanto ela estiver em uso
 define('REDE_CASA', cfg('REDE_CASA', '192.168.0.0/24'));   // rede local confiável padrão (firewall da rede local)
 define('NOME_APARELHO', cfg('NOME_APARELHO', 'celular-servidor'));

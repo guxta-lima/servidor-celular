@@ -998,13 +998,15 @@ case 'bancos': {
 
 case 'info': {
     $cache = ler_json(DATA . '/versoes.json');
-    if (($cache['t'] ?? 0) < time() - 3600) { // versões mudam raramente: guarda por 1 h
+    if (($cache['t'] ?? 0) < time() - 3600 || !isset($cache['aparelho'])) { // versões mudam raramente: guarda por 1 h
         [, $ng] = rodar('nginx -v 2>&1 | cut -d/ -f2', 5); [, $nd] = rodar('node -v 2>/dev/null', 5);
         [, $jv] = rodar("java -version 2>&1 | head -1 | cut -d'\"' -f2", 15); [, $db] = rodar("mariadb --version | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -1", 5);
-        $cache = ['t' => time(), 'v' => ['php' => PHP_VERSION, 'nginx' => $ng, 'node' => $nd, 'java' => $jv, 'mariadb' => $db]];
+        [, $marca] = rodar('getprop ro.product.manufacturer', 5); [, $modelo] = rodar('getprop ro.product.model', 5); [, $andr] = rodar('getprop ro.build.version.release', 5);
+        $cache = ['t' => time(), 'v' => ['php' => PHP_VERSION, 'nginx' => $ng, 'node' => $nd, 'java' => $jv, 'mariadb' => $db],
+                  'aparelho' => trim(ucfirst(trim((string)$marca)) . ' ' . trim((string)$modelo)) . ($andr !== '' ? ' · Android ' . trim((string)$andr) : '')];
         gravar_json(DATA . '/versoes.json', $cache);
     }
-    resposta(['ok' => true, 'versoes' => $cache['v'], 'aparelho' => 'Galaxy A5 2016 (SM-A510M) · Android 7.0']);
+    resposta(['ok' => true, 'versoes' => $cache['v'], 'aparelho' => $cache['aparelho'] ?: 'Android']);
 }
 
 default:

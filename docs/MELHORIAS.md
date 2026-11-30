@@ -73,5 +73,8 @@ Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para ca
 | Senha da tela remota do painel não abria o droidVNC do tablet | sobra da instalação cortada (o droidVNC ficou com a senha antiga) | resolvido em 30/11; o Diagnóstico (2.6.2) confere a senha e o conserto ajusta |
 | Conserto da tela remota parava no Android 14 | depois do `pm clear`, o droidVNC perde a permissão de notificação e fica pedindo na tela | resolvido (2.6.2): o conserto devolve a permissão |
 | Aba Servidor no Android 14: núcleos em "…%", bateria com 0 V / 0 mA | dados escondidos pelo Android | resolvido (2.6.2): mostra "–" com explicação; saúde, tensão e corrente vêm do Termux:API |
+| Aba Aparelho do tablet mostrava "Galaxy A5 2016 · Android 7.0" | o modelo estava escrito no código | resolvido (2.6.3): lê o aparelho de verdade |
+| Tela remota "Falha ao conectar" fora de casa | o Android desligou o droidVNC; nada religava sem o cabo | 2.6.3: o servidor guarda a chave do droidVNC e o vigia religa sozinho. **Falta**: rodar o Diagnóstico com cabo no tablet e no A5 para guardar a chave |
+| Rede que bloqueia a porta 2222 | — | já funcionava: o túnel passa pela rota reserva (443), painel e tela inclusive |
 | ADB "unauthorized" depois de reiniciar o servidor do ADB no PC | o aparelho pede autorização de novo na tela | aviso claro no app; sem como resolver sem tocar no aparelho |
 | App Java em loop de reinício | banco e credenciais do PC | resolvido: banco automático + diagnóstico (2.5.2) |
