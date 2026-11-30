@@ -13,14 +13,14 @@ function rota_servidor(string $acao, array $entrada, string $EU): never {
     switch ($acao) {
     case 'servidor': {
         // CPU: uso por núcleo (diferença desde a última leitura) + frequência + temperatura
-        $agora = []; foreach (file('/proc/stat') as $l) if (preg_match('/^(cpu\d*)\s+(.*)$/', $l, $m)) {
+        $agora = []; foreach (@file('/proc/stat') ?: [] as $l) if (preg_match('/^(cpu\d*)\s+(.*)$/', $l, $m)) {
             $v = array_map('intval', preg_split('/\s+/', trim($m[2]))); $agora[$m[1]] = [array_sum(array_slice($v, 0, 8)), $v[3] + ($v[4] ?? 0)];
         }
         $ant = ler_json(DATA . '/cpu_nucleos.json'); gravar_json(DATA . '/cpu_nucleos.json', $agora);
         $nucleos = [];
         for ($i = 0; $i < 16; $i++) {
             if (!is_dir("/sys/devices/system/cpu/cpu$i")) break;
-            $id = "cpu$i"; $on = isset($agora[$id]); $uso = null;
+            $id = "cpu$i"; $on = $agora ? isset($agora[$id]) : ler("/sys/devices/system/cpu/cpu$i/online") !== '0'; $uso = null;
             if ($on && isset($ant[$id])) { $dt = max(1, $agora[$id][0] - $ant[$id][0]); $uso = max(0, min(100, round(100 * (1 - ($agora[$id][1] - $ant[$id][1]) / $dt)))); }
             $nucleos[] = ['id' => $i, 'online' => $on, 'uso' => $uso, 'mhz' => $on ? (int)(((int)ler("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")) / 1000) : null,
                           'max_mhz' => (int)(((int)ler("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq")) / 1000) ?: null];
@@ -28,10 +28,10 @@ function rota_servidor(string $acao, array $entrada, string $EU): never {
         $temps = [];
         foreach (glob('/sys/class/thermal/thermal_zone*') ?: [] as $z) { $t = ler("$z/temp"); if ($t !== '' && is_numeric($t)) $temps[] = ['nome' => ler("$z/type"), 'c' => round(((int)$t) / ($t > 1000 ? 1000 : 1), 1)]; }
 
-        $mi = []; foreach (file('/proc/meminfo') as $l) if (preg_match('/^(\w+):\s+(\d+)/', $l, $m)) $mi[$m[1]] = (int)$m[2];
+        $mi = []; foreach (@file('/proc/meminfo') ?: [] as $l) if (preg_match('/^(\w+):\s+(\d+)/', $l, $m)) $mi[$m[1]] = (int)$m[2];
         $b = '/sys/class/power_supply/battery/';
         $rede = ['rx' => 0, 'tx' => 0];
-        foreach (file('/proc/net/dev') as $l) if (preg_match('/^\s*wlan0:\s*(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+(\d+)/', $l, $m)) $rede = ['rx' => (float)$m[1], 'tx' => (float)$m[2]];
+        foreach (@file('/proc/net/dev') ?: [] as $l) if (preg_match('/^\s*wlan0:\s*(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+(\d+)/', $l, $m)) $rede = ['rx' => (float)$m[1], 'tx' => (float)$m[2]];
         $redeAnt = ler_json(DATA . '/rede.json'); gravar_json(DATA . '/rede.json', $rede + ['t' => microtime(true)]);
         $dtR = max(0.5, microtime(true) - ($redeAnt['t'] ?? microtime(true) - 1));
         $taxa = isset($redeAnt['rx']) && $rede['rx'] >= $redeAnt['rx'] ? ['rx' => ($rede['rx'] - $redeAnt['rx']) / $dtR, 'tx' => ($rede['tx'] - $redeAnt['tx']) / $dtR] : ['rx' => 0, 'tx' => 0];
@@ -61,16 +61,18 @@ function rota_servidor(string $acao, array $entrada, string $EU): never {
             gravar_json(DATA . '/disco.json', $cache);
         }
         [, $kernel] = rodar('uname -r', 3); [, $android] = rodar('getprop ro.build.version.release', 3);
-        $up = (int)floatval(ler('/proc/uptime'));
+        [, $marca] = rodar('getprop ro.product.manufacturer', 3); [, $modelo] = rodar('getprop ro.product.model', 3);
+        $bs = bateria_estado();
+        $up = uptime_seg();
         resposta(['ok' => true,
-            'aparelho' => ['modelo' => 'Galaxy A5 2016 (SM-A510M)', 'android' => $android, 'kernel' => $kernel, 'uptime' => $up, 'ligado_desde' => date('c', time() - $up),
-                           'load' => array_map('floatval', array_slice(explode(' ', ler('/proc/loadavg')), 0, 3))],
+            'aparelho' => ['modelo' => trim(ucfirst(trim((string)$marca)) . ' ' . trim((string)$modelo)) ?: 'Android', 'android' => $android, 'kernel' => $kernel, 'uptime' => $up, 'ligado_desde' => date('c', time() - $up),
+                           'load' => carga_media()],
             'cpu' => ['nucleos' => $nucleos, 'temps' => $temps],
             'memoria' => ['total' => $mi['MemTotal'] ?? 0, 'livre' => $mi['MemFree'] ?? 0, 'cache' => ($mi['Cached'] ?? 0) + ($mi['Buffers'] ?? 0),
                           'disponivel' => $mi['MemAvailable'] ?? (($mi['MemFree'] ?? 0) + ($mi['Cached'] ?? 0) + ($mi['Buffers'] ?? 0)),
                           'swap_total' => $mi['SwapTotal'] ?? 0, 'swap_livre' => $mi['SwapFree'] ?? 0],
             'disco' => ['dados' => df_kb(HOME_DIR), 'sistema' => df_kb('/system'), 'pastas' => $cache['pastas'], 'calculado' => date('c', $cache['t'])],
-            'bateria' => ['nivel' => (int)ler($b . 'capacity'), 'temp' => ((int)ler($b . 'temp')) / 10, 'estado' => ler($b . 'status'), 'saude' => ler($b . 'health'),
+            'bateria' => ['nivel' => $bs['nivel'], 'temp' => $bs['temp'], 'estado' => $bs['estado'], 'saude' => ler($b . 'health'),
                           'tensao' => round(((int)ler($b . 'voltage_now')) / 1000000, 2), 'corrente_ma' => (int)ler($b . 'current_now'), 'tipo' => ler($b . 'technology'),
                           'carga' => ler($b . 'charge_type'), 'ciclos' => ler($b . 'battery_cycle') !== '' ? (int)ler($b . 'battery_cycle') : null],
             'rede' => ['ip' => rede_atual()['ip'], 'rx_total' => $rede['rx'], 'tx_total' => $rede['tx'],

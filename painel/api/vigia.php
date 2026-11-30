@@ -103,7 +103,7 @@ function vigiar(): array {
     $livre = (float)disk_free_space(HOME_DIR);
     if ($livre < 300 * 1048576) $add('disco', 'critico', 'Armazenamento quase cheio', round($livre / 1048576) . ' MB livres. Use Servidor → limpar caches.');
     elseif ($livre < 1024 * 1048576) $add('disco', 'aviso', 'Pouco espaço livre', round($livre / 1048576) . ' MB livres.');
-    $mi = []; foreach (file('/proc/meminfo') as $l) if (preg_match('/^(\w+):\s+(\d+)/', $l, $m)) $mi[$m[1]] = (int)$m[2];
+    $mi = []; foreach (@file('/proc/meminfo') ?: [] as $l) if (preg_match('/^(\w+):\s+(\d+)/', $l, $m)) $mi[$m[1]] = (int)$m[2];
     $swapUso = ($mi['SwapTotal'] ?? 0) ? 1 - ($mi['SwapFree'] ?? 0) / $mi['SwapTotal'] : 0;
     if (($mi['MemAvailable'] ?? 1e9) < 40 * 1024 && $swapUso > 0.85) $add('memoria', 'aviso', 'Memória esgotando', 'RAM e swap quase cheias: apps podem cair. Pare apps Java que não estiver usando.');
     $b = '/sys/class/power_supply/battery/'; $nivel = (int)@file_get_contents($b . 'capacity'); $temp = ((int)@file_get_contents($b . 'temp')) / 10;

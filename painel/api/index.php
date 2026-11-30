@@ -44,6 +44,12 @@ if (PHP_SAPI === 'cli') {
             if (!empty($env['PORTA_APP']) && $s['porta']) { escrever_conf_java($n, (int)$s['porta'], (int)$env['PORTA_APP']); echo "$n.conf (java) gerado\n"; }
         }
     }
+    elseif ($cmd === 'metricas') {   // o que o painel consegue ler deste Android (diagnóstico)
+        $ci = (string)@file_get_contents('/proc/cpuinfo'); $n = max(1, substr_count($ci, "
+processor") + (str_starts_with($ci, 'processor') ? 1 : 0));
+        echo json_encode(['cpu' => cpu_uso($n), 'nucleos' => $n, 'load' => carga_media(), 'uptime' => uptime_seg(), 'bateria' => bateria_estado()], JSON_UNESCAPED_UNICODE), "
+";
+    }
     elseif ($cmd === 'vigiar') { $r = vigiar(); foreach ($r['novos'] as $a) echo date('Y-m-d H:i:s') . " [{$a['nivel']}] {$a['titulo']}\n"; }
     elseif ($cmd === 'aplicar-redes') { [$ok, $log] = aplicar_redes(redes_config()); echo $ok ? "redes aplicadas\n" : $log; }
     elseif ($cmd === 'senha-inicial') {
@@ -146,6 +152,50 @@ function energia_estado(): array {
     parse_str(str_replace(' ', '&', trim((string)@file_get_contents(HOME_DIR . '/.modo-bateria'))), $e);
     return ['fonte' => $e['fonte'] ?? 'tomada', 'limite' => (int)($e['limite'] ?? 15), 'economia' => ($e['economia'] ?? '0') === '1', 'monitor' => rodando('modo-bateria laco')];
 }
+// Android 10+ esconde dos apps /proc/stat, /proc/loadavg, /proc/uptime e a bateria em /sys: lê o que der, sem quebrar
+function ler_sistema(string $f): ?string { $s = @file_get_contents($f); return $s === false || trim($s) === '' ? null : $s; }
+function uptime_seg(): int { $u = ler_sistema('/proc/uptime'); return $u !== null ? (int)floatval($u) : (int)(hrtime(true) / 1e9); }
+function carga_media(): ?array { $l = ler_sistema('/proc/loadavg'); return $l === null ? null : array_map('floatval', array_slice(explode(' ', $l), 0, 3)); }
+// bateria: /sys quando o Android deixa; senão o Termux:API (com tempo curto e cache de 1 min, porque sem o app ele trava)
+function bateria_estado(): array {
+    $b = '/sys/class/power_supply/battery/';
+    if (($n = ler_sistema($b . 'capacity')) !== null)
+        return ['nivel' => (int)$n, 'temp' => ((int)ler_sistema($b . 'temp')) / 10, 'estado' => trim((string)ler_sistema($b . 'status')), 'fonte' => 'sys'];
+    $c = ler_json(DATA . '/bateria-api.json');
+    if (($c['t'] ?? 0) < time() - (($c['ok'] ?? false) ? 60 : 600)) {   // sem o Termux:API, tenta de novo só a cada 10 min
+        $c = ['t' => time(), 'ok' => false];
+        if (is_executable(PREFIX . '/bin/termux-battery-status')) {
+            [, $o] = rodar('timeout 4 termux-battery-status 2>/dev/null', 6);
+            $j = json_decode((string)$o, true);
+            if (isset($j['percentage'])) $c = ['t' => time(), 'ok' => true, 'nivel' => (int)$j['percentage'], 'temp' => round((float)($j['temperature'] ?? 0), 1),
+                'estado' => ['CHARGING' => 'Charging', 'DISCHARGING' => 'Discharging', 'FULL' => 'Full', 'NOT_CHARGING' => 'Not charging'][$j['status'] ?? ''] ?? ''];
+        }
+        gravar_json(DATA . '/bateria-api.json', $c);
+    }
+    return $c['ok'] ? ['nivel' => $c['nivel'], 'temp' => $c['temp'], 'estado' => $c['estado'], 'fonte' => 'termux-api'] : ['nivel' => null, 'temp' => null, 'estado' => '', 'fonte' => null];
+}
+// CPU: do aparelho todo (/proc/stat) ou, quando o Android esconde, só a dos programas do servidor (os processos do Termux)
+function cpu_uso(int $nucleos): array {
+    if (($st = ler_sistema('/proc/stat')) !== null) {
+        $l = explode(' ', preg_replace('/\s+/', ' ', trim((string)strtok($st, "\n"))));
+        $vals = array_map('intval', array_slice($l, 1, 8)); $total = array_sum($vals); $ocioso = ($vals[3] ?? 0) + ($vals[4] ?? 0);
+        $ant = ler_json(DATA . '/cpu.json', ['t' => $total, 'o' => $ocioso]);
+        $dt = max(1, $total - ($ant['t'] ?? $total)); gravar_json(DATA . '/cpu.json', ['t' => $total, 'o' => $ocioso]);
+        return ['uso' => max(0, min(100, round(100 * (1 - ($ocioso - ($ant['o'] ?? $ocioso)) / $dt), 1))), 'escopo' => 'aparelho'];
+    }
+    $ticks = 0;
+    foreach (glob('/proc/[0-9]*/stat') ?: [] as $f) {
+        $s = @file_get_contents($f); if (!$s || ($p = strrpos($s, ')')) === false) continue;
+        $c = explode(' ', substr($s, $p + 2)); $ticks += (int)($c[11] ?? 0) + (int)($c[12] ?? 0);
+    }
+    $agora = microtime(true); $ant = ler_json(DATA . '/cpu-proprio.json');
+    gravar_json(DATA . '/cpu-proprio.json', ['k' => $ticks, 't' => $agora]);
+    $uso = 0.0;
+    if (isset($ant['k'], $ant['t']) && $agora > $ant['t'] && $ticks >= $ant['k'])
+        $uso = max(0, min(100, round(($ticks - $ant['k']) / 100 / ($agora - $ant['t']) / max(1, $nucleos) * 100, 1)));
+    return ['uso' => $uso, 'escopo' => 'servidor'];
+}
+
 // Rede atual: Wi-Fi (wlan0) ou dados móveis (rmnet*/ccmni*) e o IP local
 function rede_atual(): array {
     [, $o] = rodar('ifconfig 2>/dev/null', 5); $ifs = []; $atual = '';
@@ -565,16 +615,12 @@ case 'logout':
     resposta(['ok' => true]);
 
 case 'status': {
-    // CPU: diferença entre duas leituras de /proc/stat (a anterior fica guardada)
-    $l = explode(' ', preg_replace('/\s+/', ' ', trim(strtok(file_get_contents('/proc/stat'), "\n"))));
-    $vals = array_map('intval', array_slice($l, 1, 8)); $total = array_sum($vals); $ocioso = $vals[3] + $vals[4];
-    $ant = ler_json(DATA . '/cpu.json', ['t' => $total, 'o' => $ocioso]);
-    $dt = max(1, $total - $ant['t']); $cpu = max(0, min(100, round(100 * (1 - ($ocioso - $ant['o']) / $dt), 1)));
-    gravar_json(DATA . '/cpu.json', ['t' => $total, 'o' => $ocioso]);
+    $ci = (string)@file_get_contents('/proc/cpuinfo');
+    $nucleos = max(1, substr_count($ci, "\nprocessor") + (str_starts_with($ci, 'processor') ? 1 : 0));
+    $cpuInfo = cpu_uso($nucleos); $cpu = $cpuInfo['uso'];
 
-    $mi = []; foreach (file('/proc/meminfo') as $ln) if (preg_match('/^(\w+):\s+(\d+)/', $ln, $m)) $mi[$m[1]] = (int)$m[2];
+    $mi = []; foreach (@file('/proc/meminfo') ?: [] as $ln) if (preg_match('/^(\w+):\s+(\d+)/', $ln, $m)) $mi[$m[1]] = (int)$m[2];
     $memTotal = $mi['MemTotal'] ?? 1; $memLivre = ($mi['MemAvailable'] ?? (($mi['MemFree'] ?? 0) + ($mi['Buffers'] ?? 0) + ($mi['Cached'] ?? 0)));
-    $bat = '/sys/class/power_supply/battery/';
     $rede = rede_atual(); $tunel = tunel_estado(); $acesso = acesso_estado();
     $servTunel = match ($acesso['modo']) {
         'vps' => ['id' => 'tunel', 'nome' => 'Túnel VPS', 'desc' => ['direto' => 'acesso externo · rota principal (2222)', 'reserva' => 'acesso externo · rota reserva (HTTPS 443)'][$tunel['modo']] ?? 'acesso externo · sem conexão', 'on' => $tunel['on']],
@@ -583,12 +629,12 @@ case 'status': {
     };
     $vnc = porta_aberta(5800); // porta web do droidVNC: não incomoda o servidor VNC (5900) a cada 3 s
     resposta(['ok' => true,
-        'cpu' => $cpu, 'nucleos' => max(1, substr_count((string)@file_get_contents('/proc/cpuinfo'), "\nprocessor") + (str_starts_with((string)@file_get_contents('/proc/cpuinfo'), 'processor') ? 1 : 0)),
-        'load' => array_map('floatval', array_slice(explode(' ', file_get_contents('/proc/loadavg')), 0, 3)),
+        'cpu' => $cpu, 'cpu_escopo' => $cpuInfo['escopo'], 'nucleos' => $nucleos,
+        'load' => carga_media(),
         'mem' => ['total' => $memTotal, 'livre' => $memLivre],
         'disco' => ['total' => (float)disk_total_space(HOME_DIR), 'livre' => (float)disk_free_space(HOME_DIR)],
-        'bateria' => ['nivel' => (int)@file_get_contents($bat . 'capacity'), 'temp' => ((int)@file_get_contents($bat . 'temp')) / 10, 'estado' => trim((string)@file_get_contents($bat . 'status'))],
-        'uptime' => (int)floatval(file_get_contents('/proc/uptime')),
+        'bateria' => bateria_estado(),
+        'uptime' => uptime_seg(),
         'ip' => $rede['ip'],
         'rede' => $rede, 'tunel' => $tunel, 'acesso' => $acesso, 'energia' => energia_estado(), 'alertas' => alertas_nao_lidos($EU), 'dominio' => DOMINIO, 'nome' => NOME_APARELHO,
         'servicos' => [

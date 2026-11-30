@@ -91,26 +91,27 @@ async function carregarStatus() {
   try { s = await api('status'); } catch (x) { $('#pill').classList.remove('on'); $('#pill-txt').textContent = 'offline'; return; }
   st.status = s;
   const memUso = 100 * (1 - s.mem.livre / s.mem.total), discoUso = 100 * (1 - s.disco.livre / s.disco.total);
-  empurra(st.hist.cpu, s.cpu); empurra(st.hist.mem, memUso); empurra(st.hist.temp, s.bateria.temp);
+  const bat = s.bateria || {}, temBat = bat.nivel != null;
+  empurra(st.hist.cpu, s.cpu ?? 0); empurra(st.hist.mem, memUso); if (temBat) empurra(st.hist.temp, bat.temp ?? 0);
   $('#pill').classList.add('on'); $('#pill-txt').textContent = 'online · ' + fmtUp(s.uptime);
   if (s.nome && $('#side-nome').textContent !== s.nome) { $('#side-nome').textContent = s.nome; document.title = `painel · ${s.nome}`; }
   $('#side-ip').textContent = s.rede ? `${s.rede.tipo}${s.rede.sinal ? ` (${s.rede.sinal}, ${s.rede.sinal_dbm} dBm)` : ''} · ${s.ip || 'sem IP'}` : s.ip;
   avisoTunel(s);
   if (st.view !== 'visao') return;
   requestAnimationFrame(() => {
-    $('#m-cpu').textContent = s.cpu.toFixed(0) + '%';
-    $('#m-load').textContent = `load ${s.load.join(' · ')} · ${s.nucleos} núcleos`;
+    $('#m-cpu').textContent = (s.cpu ?? 0).toFixed(0) + '%';
+    $('#m-load').textContent = s.cpu_escopo === 'servidor' ? `só os programas do servidor · ${s.nucleos} núcleos` : `load ${(s.load || []).join(' · ')} · ${s.nucleos} núcleos`;
     $('#m-mem').textContent = memUso.toFixed(0) + '%';
     $('#m-mem2').textContent = `${fmtB(s.mem.total - s.mem.livre)} de ${fmtB(s.mem.total)}`;
     $('#m-disco').textContent = discoUso.toFixed(0) + '%';
     $('#b-disco').style.transform = `scaleX(${discoUso / 100})`;
     $('#m-disco2').textContent = `${fmtB(s.disco.livre / 1024 | 0)} livres`;
-    $('#m-bat').textContent = s.bateria.nivel + '%';
-    $('#m-bat2').textContent = `${s.bateria.temp.toFixed(1)} °C · ${traduzBat(s.bateria.estado)}`;
+    $('#m-bat').textContent = temBat ? bat.nivel + '%' : '–';
+    $('#m-bat2').textContent = temBat ? `${(bat.temp ?? 0).toFixed(1)} °C · ${traduzBat(bat.estado)}` : 'o Android não deixa ler (instale o Termux:API)';
     $('#uptime').textContent = 'up ' + fmtUp(s.uptime);
     grafico($('#g-cpu'), st.hist.cpu, '#3fb950', 100);
     grafico($('#g-mem'), st.hist.mem, '#39c5cf', 100);
-    grafico($('#g-temp'), st.hist.temp, s.bateria.temp > 40 ? '#f85149' : '#d29922', 50);
+    grafico($('#g-temp'), st.hist.temp, (bat.temp ?? 0) > 40 ? '#f85149' : '#d29922', 50);
     desenharServicos(s.servicos); desenharLinks(s);
   });
 }
@@ -152,7 +153,7 @@ function avisoTunel(s) {
     : `⚠ Túnel caiu${t.caiu ? ' às ' + new Date(t.caiu * 1000).toLocaleTimeString('pt-BR') : ''}: tentando reconectar (rota principal e reserva). Se o Wi-Fi tiver página de login, faça o login no celular.`;
   else if (t.modo === 'reserva') msg = 'ℹ Esta rede bloqueia a porta 2222: o acesso de fora está usando a rota reserva (HTTPS 443). Funciona normal.';
   const en = s.energia;
-  if (en && en.fonte === 'bateria') msg = `🔋 Na bateria (${s.bateria.nivel}%): a tela pode apagar e o reinício pelo painel não funciona. Abaixo de ${en.limite}% o servidor desliga sozinho e religa ao voltar para a tomada.` + (msg ? '  ' + msg : '');
+  if (en && en.fonte === 'bateria' && s.bateria?.nivel != null) msg = `🔋 Na bateria (${s.bateria.nivel}%): a tela pode apagar e o reinício pelo painel não funciona. Abaixo de ${en.limite}% o servidor desliga sozinho e religa ao voltar para a tomada.` + (msg ? '  ' + msg : '');
   if (el.dataset.m !== msg) { el.textContent = msg; el.hidden = !msg; el.dataset.m = msg; }
 }
 // endereço público do painel (domínio configurado no config.env do celular)
@@ -396,7 +397,7 @@ async function carregarInfo() {
   try {
     const j = await api('info'), s = st.status;
     $('#info').innerHTML = [['aparelho', j.aparelho], ['php', j.versoes.php], ['nginx', j.versoes.nginx], ['node', j.versoes.node || '–'],
-      ['ip', ip], ['ligado há', s ? fmtUp(s.uptime) : '–'], ['bateria', s ? `${s.bateria.nivel}% · ${s.bateria.temp} °C` : '–']]
+      ['ip', ip], ['ligado há', s ? fmtUp(s.uptime) : '–'], ['bateria', s && s.bateria?.nivel != null ? `${s.bateria.nivel}% · ${s.bateria.temp} °C` : '–']]
       .map(([k, v]) => `<li><span>${k}</span><b>${esc(v)}</b></li>`).join('');
   } catch {}
 }

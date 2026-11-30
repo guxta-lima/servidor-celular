@@ -20,7 +20,7 @@ async function carregarServidor(silencioso) {
     <article class="card"><header class="card-h"><h2>aparelho</h2><span class="tag">ligado h\xE1 ${fmtUp(d.aparelho.uptime)}</span></header>
       <ul class="kv"><li><span>modelo</span><b>${esc(d.aparelho.modelo)}</b></li><li><span>android</span><b>${esc(d.aparelho.android)}</b></li>
       <li><span>kernel</span><b class="mono">${esc(d.aparelho.kernel)}</b></li><li><span>ligado desde</span><b>${new Date(d.aparelho.ligado_desde).toLocaleString("pt-BR")}</b></li>
-      <li><span>carga (1 \xB7 5 \xB7 15 min)</span><b class="mono">${d.aparelho.load.join(" \xB7 ")}</b></li></ul></article>
+      <li><span>carga (1 \xB7 5 \xB7 15 min)</span><b class="mono">${d.aparelho.load ? d.aparelho.load.join(" \xB7 ") : "o Android n\xE3o mostra"}</b></li></ul></article>
 
     <article class="card"><header class="card-h"><h2>processador</h2><span class="tag" style="color:${tempMax > 60 ? "var(--red)" : tempMax > 48 ? "var(--yellow)" : "var(--green)"}">${tempMax ? tempMax + " \xB0C" : "\u2013"}</span></header>
       <div class="nucleos">${d.cpu.nucleos.map((n) => {
@@ -36,8 +36,8 @@ async function carregarServidor(silencioso) {
       <li><span>livre agora</span><b>${kb(m.livre)}</b></li><li><span>total</span><b>${kb(m.total)}</b></li>
       <li><span>swap (zram)</span><b>${kb(m.swap_total - m.swap_livre)} de ${kb(m.swap_total)}</b></li></ul></article>
 
-    <article class="card"><header class="card-h"><h2>bateria</h2><b class="mono">${b.nivel}%</b></header>
-      ${barra(b.nivel, b.nivel < 20 ? "var(--red)" : "var(--green)")}
+    <article class="card"><header class="card-h"><h2>bateria</h2><b class="mono">${b.nivel != null ? b.nivel + "%" : "\u2013"}</b></header>
+      ${b.nivel != null ? barra(b.nivel, b.nivel < 20 ? "var(--red)" : "var(--green)") : '<p class="hint">Este Android n\xE3o deixa o servidor ler a bateria. Instale o app Termux:API (da mesma fonte do Termux) para ver n\xEDvel e temperatura.</p>'}
       <ul class="kv"><li><span>estado</span><b>${traduzBat(b.estado)}${b.carga ? " \xB7 " + esc(b.carga) : ""}</b></li>
       <li><span>temperatura</span><b style="color:${b.temp > 42 ? "var(--red)" : "inherit"}">${b.temp} \xB0C</b></li>
       <li><span>sa\xFAde</span><b>${b.saude === "Good" ? "boa" : esc(b.saude)}</b></li><li><span>tens\xE3o</span><b>${b.tensao} V</b></li>

@@ -142,6 +142,7 @@ function empurra(a, v, max = 40) {
   if (a.length > max) a.shift();
 }
 async function carregarStatus() {
+  var _a, _b;
   let s;
   try {
     s = await api("status");
@@ -152,9 +153,10 @@ async function carregarStatus() {
   }
   st.status = s;
   const memUso = 100 * (1 - s.mem.livre / s.mem.total), discoUso = 100 * (1 - s.disco.livre / s.disco.total);
-  empurra(st.hist.cpu, s.cpu);
+  const bat = s.bateria || {}, temBat = bat.nivel != null;
+  empurra(st.hist.cpu, (_a = s.cpu) != null ? _a : 0);
   empurra(st.hist.mem, memUso);
-  empurra(st.hist.temp, s.bateria.temp);
+  if (temBat) empurra(st.hist.temp, (_b = bat.temp) != null ? _b : 0);
   $("#pill").classList.add("on");
   $("#pill-txt").textContent = "online \xB7 " + fmtUp(s.uptime);
   if (s.nome && $("#side-nome").textContent !== s.nome) {
@@ -165,19 +167,20 @@ async function carregarStatus() {
   avisoTunel(s);
   if (st.view !== "visao") return;
   requestAnimationFrame(() => {
-    $("#m-cpu").textContent = s.cpu.toFixed(0) + "%";
-    $("#m-load").textContent = `load ${s.load.join(" \xB7 ")} \xB7 ${s.nucleos} n\xFAcleos`;
+    var _a2, _b2, _c;
+    $("#m-cpu").textContent = ((_a2 = s.cpu) != null ? _a2 : 0).toFixed(0) + "%";
+    $("#m-load").textContent = s.cpu_escopo === "servidor" ? `s\xF3 os programas do servidor \xB7 ${s.nucleos} n\xFAcleos` : `load ${(s.load || []).join(" \xB7 ")} \xB7 ${s.nucleos} n\xFAcleos`;
     $("#m-mem").textContent = memUso.toFixed(0) + "%";
     $("#m-mem2").textContent = `${fmtB(s.mem.total - s.mem.livre)} de ${fmtB(s.mem.total)}`;
     $("#m-disco").textContent = discoUso.toFixed(0) + "%";
     $("#b-disco").style.transform = `scaleX(${discoUso / 100})`;
     $("#m-disco2").textContent = `${fmtB(s.disco.livre / 1024 | 0)} livres`;
-    $("#m-bat").textContent = s.bateria.nivel + "%";
-    $("#m-bat2").textContent = `${s.bateria.temp.toFixed(1)} \xB0C \xB7 ${traduzBat(s.bateria.estado)}`;
+    $("#m-bat").textContent = temBat ? bat.nivel + "%" : "\u2013";
+    $("#m-bat2").textContent = temBat ? `${((_b2 = bat.temp) != null ? _b2 : 0).toFixed(1)} \xB0C \xB7 ${traduzBat(bat.estado)}` : "o Android n\xE3o deixa ler (instale o Termux:API)";
     $("#uptime").textContent = "up " + fmtUp(s.uptime);
     grafico($("#g-cpu"), st.hist.cpu, "#3fb950", 100);
     grafico($("#g-mem"), st.hist.mem, "#39c5cf", 100);
-    grafico($("#g-temp"), st.hist.temp, s.bateria.temp > 40 ? "#f85149" : "#d29922", 50);
+    grafico($("#g-temp"), st.hist.temp, ((_c = bat.temp) != null ? _c : 0) > 40 ? "#f85149" : "#d29922", 50);
     desenharServicos(s.servicos);
     desenharLinks(s);
   });
@@ -223,6 +226,7 @@ function urlVnc() {
   return `/tela/vnc.html?autoconnect=true&resize=scale&reconnect=true&host=${location.hostname}&port=${porta}&encrypt=${https ? 1 : 0}&path=tela-ws`;
 }
 function avisoTunel(s) {
+  var _a;
   const t = s.tunel, el = $("#aviso-tunel");
   if (!t || !el) return;
   let msg = "";
@@ -233,7 +237,7 @@ function avisoTunel(s) {
   } else if (!t.on) msg = t.modo === "parado" ? "\u26A0 T\xFAnel desligado: o painel n\xE3o abre de fora." : `\u26A0 T\xFAnel caiu${t.caiu ? " \xE0s " + new Date(t.caiu * 1e3).toLocaleTimeString("pt-BR") : ""}: tentando reconectar (rota principal e reserva). Se o Wi-Fi tiver p\xE1gina de login, fa\xE7a o login no celular.`;
   else if (t.modo === "reserva") msg = "\u2139 Esta rede bloqueia a porta 2222: o acesso de fora est\xE1 usando a rota reserva (HTTPS 443). Funciona normal.";
   const en = s.energia;
-  if (en && en.fonte === "bateria") msg = `\u{1F50B} Na bateria (${s.bateria.nivel}%): a tela pode apagar e o rein\xEDcio pelo painel n\xE3o funciona. Abaixo de ${en.limite}% o servidor desliga sozinho e religa ao voltar para a tomada.` + (msg ? "  " + msg : "");
+  if (en && en.fonte === "bateria" && ((_a = s.bateria) == null ? void 0 : _a.nivel) != null) msg = `\u{1F50B} Na bateria (${s.bateria.nivel}%): a tela pode apagar e o rein\xEDcio pelo painel n\xE3o funciona. Abaixo de ${en.limite}% o servidor desliga sozinho e religa ao voltar para a tomada.` + (msg ? "  " + msg : "");
   if (el.dataset.m !== msg) {
     el.textContent = msg;
     el.hidden = !msg;
@@ -610,7 +614,7 @@ $("#tabs-log").addEventListener("click", (e) => {
   carregarLog();
 });
 async function carregarInfo() {
-  var _a;
+  var _a, _b;
   const ip = ((_a = st.status) == null ? void 0 : _a.ip) || "\u2013";
   $("#btn-vnc").href = urlVnc();
   $("#vnc-hint").textContent = "Funciona de qualquer rede (s\xF3 administradores). Senha da tela: a mesma do painel.";
@@ -623,7 +627,7 @@ async function carregarInfo() {
       ["node", j.versoes.node || "\u2013"],
       ["ip", ip],
       ["ligado h\xE1", s ? fmtUp(s.uptime) : "\u2013"],
-      ["bateria", s ? `${s.bateria.nivel}% \xB7 ${s.bateria.temp} \xB0C` : "\u2013"]
+      ["bateria", s && ((_b = s.bateria) == null ? void 0 : _b.nivel) != null ? `${s.bateria.nivel}% \xB7 ${s.bateria.temp} \xB0C` : "\u2013"]
     ].map(([k, v]) => `<li><span>${k}</span><b>${esc(v)}</b></li>`).join("");
   } catch (e) {
   }

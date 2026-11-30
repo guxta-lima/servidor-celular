@@ -16,7 +16,7 @@ async function carregarServidor(silencioso) {
     <article class="card"><header class="card-h"><h2>aparelho</h2><span class="tag">ligado há ${fmtUp(d.aparelho.uptime)}</span></header>
       <ul class="kv"><li><span>modelo</span><b>${esc(d.aparelho.modelo)}</b></li><li><span>android</span><b>${esc(d.aparelho.android)}</b></li>
       <li><span>kernel</span><b class="mono">${esc(d.aparelho.kernel)}</b></li><li><span>ligado desde</span><b>${new Date(d.aparelho.ligado_desde).toLocaleString('pt-BR')}</b></li>
-      <li><span>carga (1 · 5 · 15 min)</span><b class="mono">${d.aparelho.load.join(' · ')}</b></li></ul></article>
+      <li><span>carga (1 · 5 · 15 min)</span><b class="mono">${d.aparelho.load ? d.aparelho.load.join(' · ') : 'o Android não mostra'}</b></li></ul></article>
 
     <article class="card"><header class="card-h"><h2>processador</h2><span class="tag" style="color:${tempMax > 60 ? 'var(--red)' : tempMax > 48 ? 'var(--yellow)' : 'var(--green)'}">${tempMax ? tempMax + ' °C' : '–'}</span></header>
       <div class="nucleos">${d.cpu.nucleos.map(n => `<div class="nucleo ${n.online ? '' : 'off'}"><small>núcleo ${n.id}</small>
@@ -29,8 +29,8 @@ async function carregarServidor(silencioso) {
       <li><span>livre agora</span><b>${kb(m.livre)}</b></li><li><span>total</span><b>${kb(m.total)}</b></li>
       <li><span>swap (zram)</span><b>${kb(m.swap_total - m.swap_livre)} de ${kb(m.swap_total)}</b></li></ul></article>
 
-    <article class="card"><header class="card-h"><h2>bateria</h2><b class="mono">${b.nivel}%</b></header>
-      ${barra(b.nivel, b.nivel < 20 ? 'var(--red)' : 'var(--green)')}
+    <article class="card"><header class="card-h"><h2>bateria</h2><b class="mono">${b.nivel != null ? b.nivel + '%' : '–'}</b></header>
+      ${b.nivel != null ? barra(b.nivel, b.nivel < 20 ? 'var(--red)' : 'var(--green)') : '<p class="hint">Este Android não deixa o servidor ler a bateria. Instale o app Termux:API (da mesma fonte do Termux) para ver nível e temperatura.</p>'}
       <ul class="kv"><li><span>estado</span><b>${traduzBat(b.estado)}${b.carga ? ' · ' + esc(b.carga) : ''}</b></li>
       <li><span>temperatura</span><b style="color:${b.temp > 42 ? 'var(--red)' : 'inherit'}">${b.temp} °C</b></li>
       <li><span>saúde</span><b>${b.saude === 'Good' ? 'boa' : esc(b.saude)}</b></li><li><span>tensão</span><b>${b.tensao} V</b></li>
