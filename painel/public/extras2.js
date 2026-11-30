@@ -59,8 +59,18 @@ setInterval(() => { if (st.view === 'servidor' && !document.hidden && $('#reboot
 
 // ---------- ações do servidor ----------
 async function reiniciarServicos() {
-  if (!confirm('Reiniciar todos os serviços (Nginx, PHP, MariaDB, túnel)? O painel e os sites ficam fora por ~10 segundos.')) return;
-  try { await post('servico', { id: 'tudo', op: 'restart' }); esperarVolta('reiniciando os serviços…', 10); } catch (x) { toast(x.message, 'err'); }
+  if (!confirm('Reiniciar o servidor (Nginx, PHP, MariaDB, túnel e apps Java)? O painel e os sites ficam fora por uns 20 segundos.')) return;
+  try { await post('energia', { op: 'reiniciar' }); esperarVolta('reiniciando o servidor…', 20); } catch (x) { toast(x.message, 'err'); }
+}
+// Ligar / desligar o servidor sem desligar o celular: desligado, o painel, o SSH e o túnel continuam no ar.
+async function ligarDesligarServidor() {
+  const pausado = !!st.status?.pausado;
+  if (!pausado && !confirm('Desligar o servidor?\n\nOs sites, os apps Java e o banco de dados param. O painel continua no ar (de casa e de fora) para você ligar de novo, e o celular continua ligado. Também dá para ligar pela notificação no próprio aparelho.')) return;
+  try { const r = await post('energia', { op: pausado ? 'ligar' : 'desligar' }); toast(r.msg); setTimeout(carregarStatus, 4000); setTimeout(carregarStatus, 12000); }
+  catch (x) { toast(x.message, 'err'); }
+}
+function marcarEnergia(s) {
+  document.querySelectorAll('[data-srv="energia"]').forEach(b => { b.textContent = s.pausado ? '⏻ ligar servidor' : '⏻ desligar servidor'; });
 }
 function reiniciarCelular() {
   gaveta('reiniciar o celular', `
@@ -97,6 +107,7 @@ async function esperarVolta(titulo, minimo) {
 }
 document.addEventListener('click', e => {
   if (e.target.closest('[data-srv="restart"]')) reiniciarServicos();
+  if (e.target.closest('[data-srv="energia"]')) ligarDesligarServidor();
   if (e.target.closest('[data-srv="reboot"]')) reiniciarCelular();
   if (e.target.closest('[data-srv="limpar"]')) (async () => { if (!confirm('Limpar caches, temporários e logs?')) return; try { toast((await post('limpar', {})).msg); carregarServidor(); } catch (x) { toast(x.message, 'err'); } })();
   if (e.target.closest('[data-srv="recalc"]')) api('servidor', { query: '&recalcular=1' }).then(() => carregarServidor()).catch(() => {});

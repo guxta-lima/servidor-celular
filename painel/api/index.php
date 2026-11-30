@@ -43,6 +43,12 @@ if (PHP_SAPI === 'cli') {
             $env = @parse_ini_file(HOME_DIR . "/sites/$n/java.env") ?: [];
             if (!empty($env['PORTA_APP']) && $s['porta']) { escrever_conf_java($n, (int)$s['porta'], (int)$env['PORTA_APP']); echo "$n.conf (java) gerado\n"; }
         }
+        // servidor desligado de propósito: os sites continuam fora do nginx até alguém ligar de novo
+        if (is_file(HOME_DIR . '/.servidor-pausado')) {
+            @mkdir(PREFIX . '/etc/nginx/sites-pausados', 0755, true);
+            foreach (glob(SITES_CONF . '/*.conf') ?: [] as $f) if (basename($f) !== 'painel.conf') rename($f, PREFIX . '/etc/nginx/sites-pausados/' . basename($f));
+            echo "servidor desligado: sites continuam pausados\n";
+        }
     }
     elseif ($cmd === 'metricas') {   // o que o painel consegue ler deste Android (diagnóstico)
         $ci = (string)@file_get_contents('/proc/cpuinfo'); $n = max(1, substr_count($ci, "
@@ -189,7 +195,15 @@ function cpu_uso(int $nucleos): array {
 }
 
 // Rede atual: Wi-Fi (wlan0) ou dados móveis (rmnet*/ccmni*) e o IP local
+// Rede: o painel pergunta a cada 3 s e ler a rede custa ~90 ms (abre o ifconfig); a resposta vale 15 s
 function rede_atual(): array {
+    static $r = null; if ($r !== null) return $r;
+    $c = ler_json(DATA . '/rede-cache.json');
+    if (($c['t'] ?? 0) > time() - 15 && isset($c['r'])) return $r = $c['r'];
+    $r = rede_atual_ler(); @gravar_json(DATA . '/rede-cache.json', ['t' => time(), 'r' => $r]);
+    return $r;
+}
+function rede_atual_ler(): array {
     [, $o] = rodar('ifconfig 2>/dev/null', 5); $ifs = []; $atual = '';
     foreach (explode("\n", $o) as $l) {
         if (preg_match('/^(\S+?):? /', $l, $m)) $atual = $m[1];
@@ -350,7 +364,8 @@ $entrada = $metodo === 'POST' && str_contains($_SERVER['CONTENT_TYPE'] ?? '', 'a
 // ---------- sites ----------
 function listar_confs(): array {
     $r = [];
-    foreach (glob(SITES_CONF . '/*.conf') ?: [] as $f) {
+    // com o servidor desligado (servidor-energia), as configurações dos sites ficam em sites-pausados: continuam na lista
+    foreach (array_merge(glob(SITES_CONF . '/*.conf') ?: [], glob(PREFIX . '/etc/nginx/sites-pausados/*.conf') ?: []) as $f) {
         $nome = basename($f, '.conf');
         if ($nome === 'painel') continue;
         $c = file_get_contents($f);
@@ -626,7 +641,7 @@ case 'status': {
         'mem' => ['total' => $memTotal, 'livre' => $memLivre],
         'disco' => ['total' => (float)disk_total_space(HOME_DIR), 'livre' => (float)disk_free_space(HOME_DIR)],
         'bateria' => bateria_estado(),
-        'uptime' => uptime_seg(),
+        'uptime' => uptime_seg(), 'pausado' => is_file(HOME_DIR . '/.servidor-pausado'),
         'ip' => $rede['ip'],
         'rede' => $rede, 'tunel' => $tunel, 'acesso' => $acesso, 'energia' => energia_estado(), 'alertas' => alertas_nao_lidos($EU), 'dominio' => DOMINIO, 'nome' => NOME_APARELHO,
         'servicos' => [
@@ -654,6 +669,13 @@ case 'servico': {
     if ($id !== 'tudo') marcar_parado($id, $op === 'stop');
     rodar_solto($cmds[$id][$op]); // solto: algumas ações derrubam a própria conexão
     resposta(['ok' => true, 'msg' => "$id: $op enviado"]);
+}
+
+case 'energia': {   // ligar / desligar / reiniciar o servidor sem desligar o celular (script servidor-energia)
+    $op = (string)($entrada['op'] ?? '');
+    if (!in_array($op, ['ligar', 'desligar', 'reiniciar'], true)) erro('ação não permitida');
+    rodar_solto('QUEM=' . escapeshellarg('painel:' . $EU) . ' servidor-energia ' . $op);   // solto: reiniciar derruba a própria conexão
+    resposta(['ok' => true, 'msg' => ['ligar' => 'Ligando o servidor…', 'desligar' => 'Desligando o servidor…', 'reiniciar' => 'Reiniciando o servidor…'][$op]]);
 }
 
 case 'sites': {

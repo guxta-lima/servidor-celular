@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Servidor">
-<link rel="stylesheet" href="app.css?v=29" id="css">
-<script>if (typeof String.prototype.replaceAll !== "function") document.getElementById("css").href = "app.legado.css?v=29";</script>
+<link rel="stylesheet" href="app.css?v=30" id="css">
+<script>if (typeof String.prototype.replaceAll !== "function") document.getElementById("css").href = "app.legado.css?v=30";</script>
 </head>
 <body>
 
@@ -112,7 +112,7 @@
 
       <div class="grid two">
         <article class="card">
-          <header class="card-h"><h2>serviços</h2><div class="acts-row" data-papel="admin"><button class="btn btn-sm" data-srv="restart">reiniciar serviços</button><button class="btn btn-sm btn-danger" data-srv="reboot">⏻ celular</button></div></header>
+          <header class="card-h"><h2>serviços</h2><div class="acts-row" data-papel="admin"><button class="btn btn-sm" data-srv="energia">⏻ desligar servidor</button><button class="btn btn-sm" data-srv="restart">reiniciar serviços</button><button class="btn btn-sm btn-danger" data-srv="reboot">⏻ celular</button></div></header>
           <ul class="svc" id="svc"></ul>
         </article>
         <article class="card">
@@ -174,6 +174,7 @@
         <div class="acts-row">
           <button class="btn" data-srv="recalc">recalcular pastas</button>
           <button class="btn" data-srv="limpar" data-papel="admin">🧹 limpar caches e logs</button>
+          <button class="btn" data-srv="energia" data-papel="admin">⏻ desligar servidor</button>
           <button class="btn" data-srv="restart" data-papel="admin">⟳ reiniciar serviços</button>
           <button class="btn btn-danger" data-srv="reboot" data-papel="admin">⏻ reiniciar celular</button>
         </div>
@@ -285,6 +286,6 @@ tunel-vps status           # túnel até a VPS</pre>
 <div class="palette" id="palette" hidden><div class="pal-box"><input id="pal-in" placeholder="digite um comando…" spellcheck="false"><ul id="pal-list"></ul></div></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="carregar.js?v=29"></script>
+<script src="carregar.js?v=30"></script>
 </body>
 </html>

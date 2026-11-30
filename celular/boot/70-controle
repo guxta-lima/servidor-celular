@@ -1,0 +1,6 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Notificação fixa no aparelho com os botões Ligar / Desligar / Reiniciar o servidor (precisa do app Termux:API).
+# Se o servidor foi desligado de propósito antes de o celular reiniciar, ele continua desligado.
+sleep 60
+if [ -f "$HOME/.servidor-pausado" ]; then rm -f "$HOME/.servidor-pausado"; servidor-energia desligar >/dev/null 2>&1; fi
+servidor-energia notificacao

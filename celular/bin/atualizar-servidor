@@ -91,3 +91,4 @@ API=$(curl -s -m 10 'http://127.0.0.1:8090/api?a=me')
 
 printf '{"versao":"%s","quando":"%s"}\n' "$TAG" "$(date -Iseconds)" > "$VER"
 ETAPA=7; passo 7 "atualizado para $TAG" ok
+( servidor-energia notificacao >/dev/null 2>&1 & )   # notificação com os botões ligar/desligar/reiniciar

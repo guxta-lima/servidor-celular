@@ -1,0 +1,71 @@
+#!/data/data/com.termux/files/usr/bin/bash
+[ -f "$HOME/.config/servidor-celular.env" ] && . "$HOME/.config/servidor-celular.env"; export TZ="${FUSO_HORARIO:-America/Sao_Paulo}"
+# servidor-energia: liga, desliga e reinicia o servidor sem desligar o celular. Uso:
+#   servidor-energia desligar     para os sites, os apps Java e o banco. O painel, o SSH e o túnel continuam no ar
+#                                 (é por eles que você liga de novo, de casa ou de fora).
+#   servidor-energia ligar        volta tudo como estava.
+#   servidor-energia reiniciar    reinicia tudo (serviços, túnel e apps Java). Fica uns 20 s fora do ar.
+#   servidor-energia estado       mostra se está ligado ou desligado.
+#   servidor-energia notificacao  mostra (ou atualiza) a notificação fixa no aparelho, com os botões.
+# Usado pelo painel (Servidor → ligar/desligar), pela notificação do aparelho e pelo app do Windows.
+MARCA=$HOME/.servidor-pausado
+SITES=$PREFIX/etc/nginx/sites; PAUSADOS=$PREFIX/etc/nginx/sites-pausados
+LOG=$HOME/servidor-energia.log
+log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+rodando() { pgrep -f "$1" >/dev/null 2>&1; }
+eu=$(command -v servidor-energia || echo "$0")
+
+notificacao() {
+  command -v termux-notification >/dev/null 2>&1 || return 0
+  if [ -f "$MARCA" ]; then
+    titulo="Servidor desligado"; texto="Desligado desde $(date -r "$MARCA" '+%d/%m %H:%M'). Toque em Ligar para voltar."
+  else
+    n=0; for f in "$SITES"/*.conf; do [ -e "$f" ] && [ "$(basename "$f")" != painel.conf ] && n=$((n + 1)); done
+    titulo="Servidor ligado"; texto="$n site(s) no ar. Painel na porta 8090."
+  fi
+  timeout 15 termux-notification --id servidor-celular --ongoing --priority low --alert-once \
+    --title "$titulo" --content "$texto" \
+    --button1 "Ligar" --button1-action "$eu ligar" \
+    --button2 "Desligar" --button2-action "$eu desligar" \
+    --button3 "Reiniciar" --button3-action "$eu reiniciar" >/dev/null 2>&1 || true
+}
+
+desligar() {
+  [ -f "$MARCA" ] && { echo "O servidor já está desligado."; return 0; }
+  log "desligar (pedido por ${QUEM:-aparelho})"
+  touch "$MARCA"
+  for e in "$HOME"/sites/*/java.env; do [ -f "$e" ] && java-app stop "$(basename "$(dirname "$e")")" >/dev/null 2>&1; done
+  mkdir -p "$PAUSADOS"
+  for f in "$SITES"/*.conf; do [ -e "$f" ] && [ "$(basename "$f")" != painel.conf ] && mv "$f" "$PAUSADOS/"; done
+  nginx -t >/dev/null 2>&1 && nginx -s reload 2>/dev/null
+  pkill -f 'mariadbd-safe' 2>/dev/null; pkill -f 'bin/mariadbd( |$)' 2>/dev/null
+  echo "Servidor desligado. O painel continua no ar para ligar de novo."
+}
+
+ligar() {
+  log "ligar (pedido por ${QUEM:-aparelho})"
+  if [ -d "$PAUSADOS" ]; then for f in "$PAUSADOS"/*.conf; do [ -e "$f" ] && mv "$f" "$SITES/"; done; fi
+  rm -f "$MARCA"
+  servidor start >/dev/null 2>&1
+  java-app iniciar-todos >/dev/null 2>&1
+  echo "Servidor ligado."
+}
+
+reiniciar() {
+  log "reiniciar (pedido por ${QUEM:-aparelho})"
+  [ -f "$MARCA" ] && ligar >/dev/null
+  for e in "$HOME"/sites/*/java.env; do [ -f "$e" ] && java-app stop "$(basename "$(dirname "$e")")" >/dev/null 2>&1; done
+  servidor restart >/dev/null 2>&1
+  tunel-vps stop >/dev/null 2>&1; tunel-cf stop >/dev/null 2>&1; sleep 2; acesso aplicar >/dev/null 2>&1
+  java-app iniciar-todos >/dev/null 2>&1
+  echo "Servidor reiniciado."
+}
+
+case "${1:-estado}" in
+  desligar)    desligar; notificacao ;;
+  ligar)       ligar; notificacao ;;
+  reiniciar)   reiniciar; notificacao ;;
+  estado)      [ -f "$MARCA" ] && echo "desligado" || echo "ligado" ;;
+  notificacao) notificacao ;;
+  *) echo "uso: servidor-energia desligar|ligar|reiniciar|estado|notificacao"; exit 1 ;;
+esac

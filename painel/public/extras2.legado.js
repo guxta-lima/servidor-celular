@@ -70,13 +70,31 @@ setInterval(() => {
   if (st.view === "servidor" && !document.hidden && $("#reboot").hidden) carregarServidor(true);
 }, 4e3);
 async function reiniciarServicos() {
-  if (!confirm("Reiniciar todos os servi\xE7os (Nginx, PHP, MariaDB, t\xFAnel)? O painel e os sites ficam fora por ~10 segundos.")) return;
+  if (!confirm("Reiniciar o servidor (Nginx, PHP, MariaDB, t\xFAnel e apps Java)? O painel e os sites ficam fora por uns 20 segundos.")) return;
   try {
-    await post("servico", { id: "tudo", op: "restart" });
-    esperarVolta("reiniciando os servi\xE7os\u2026", 10);
+    await post("energia", { op: "reiniciar" });
+    esperarVolta("reiniciando o servidor\u2026", 20);
   } catch (x) {
     toast(x.message, "err");
   }
+}
+async function ligarDesligarServidor() {
+  var _a2;
+  const pausado = !!((_a2 = st.status) == null ? void 0 : _a2.pausado);
+  if (!pausado && !confirm("Desligar o servidor?\n\nOs sites, os apps Java e o banco de dados param. O painel continua no ar (de casa e de fora) para voc\xEA ligar de novo, e o celular continua ligado. Tamb\xE9m d\xE1 para ligar pela notifica\xE7\xE3o no pr\xF3prio aparelho.")) return;
+  try {
+    const r = await post("energia", { op: pausado ? "ligar" : "desligar" });
+    toast(r.msg);
+    setTimeout(carregarStatus, 4e3);
+    setTimeout(carregarStatus, 12e3);
+  } catch (x) {
+    toast(x.message, "err");
+  }
+}
+function marcarEnergia(s) {
+  document.querySelectorAll('[data-srv="energia"]').forEach((b) => {
+    b.textContent = s.pausado ? "\u23FB ligar servidor" : "\u23FB desligar servidor";
+  });
 }
 function reiniciarCelular() {
   gaveta("reiniciar o celular", `
@@ -136,6 +154,7 @@ async function esperarVolta(titulo, minimo) {
 }
 document.addEventListener("click", (e) => {
   if (e.target.closest('[data-srv="restart"]')) reiniciarServicos();
+  if (e.target.closest('[data-srv="energia"]')) ligarDesligarServidor();
   if (e.target.closest('[data-srv="reboot"]')) reiniciarCelular();
   if (e.target.closest('[data-srv="limpar"]')) (async () => {
     if (!confirm("Limpar caches, tempor\xE1rios e logs?")) return;

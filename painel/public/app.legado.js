@@ -158,7 +158,8 @@ async function carregarStatus() {
   empurra(st.hist.mem, memUso);
   if (temBat) empurra(st.hist.temp, (_b = bat.temp) != null ? _b : 0);
   $("#pill").classList.add("on");
-  $("#pill-txt").textContent = "online \xB7 " + fmtUp(s.uptime);
+  $("#pill-txt").textContent = (s.pausado ? "servidor desligado \xB7 " : "online \xB7 ") + fmtUp(s.uptime);
+  if (typeof marcarEnergia === "function") marcarEnergia(s);
   if (s.nome && $("#side-nome").textContent !== s.nome) {
     $("#side-nome").textContent = s.nome;
     document.title = `painel \xB7 ${s.nome}`;

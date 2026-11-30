@@ -13,7 +13,14 @@ Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para ca
 2. **Consertar:** num aparelho que já está com o problema, o app do Windows (ou o painel) detecta e resolve com
    um clique, sem acesso manual ao aparelho. Um "diagnóstico do aparelho" que passa por toda a lista e conserta o que achar.
 
-## Para 30/11/2026
+## Feito em 30/11/2026 (2.6.0)
+
+- **Diagnóstico do aparelho** no app do Windows (cartão do servidor → Diagnóstico): confere e conserta tela remota, Termux:API, permissões, login travado, versão, DNS e HTTPS.
+- Instalador põe também o **Termux:API**.
+- **Ligar, desligar e reiniciar o servidor** sem desligar o celular: no painel (Servidor) e na notificação fixa do próprio aparelho.
+- Notificações mais precisas (vigia e app Android) e `status` do painel mais leve.
+
+## Lista original de 30/11/2026
 
 ### 1. Testes gerais em todos os aparelhos
 - Rodar `testes/testar-servidor.sh --completo` no A5 e no tablet (Tab A8, Android 14).
@@ -52,7 +59,12 @@ Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para ca
 | Senha inicial não valia depois de "Tentar de novo" | instalar de novo gerava outra senha | resolvido: `senha-inicial` (2.5.3) |
 | "Muitas tentativas" travando o login | bloqueio por tentativas erradas | resolvido: "Novo login" destrava (2.5.4) |
 | Painel do tablet "offline" | Android 14 esconde /proc e a bateria | resolvido (2.5.4) |
-| Bateria sem leitura; modo-bateria achava 100% e fora da tomada | idem | resolvido com Termux:API (2.5.4), **falta o instalador pôr o Termux:API** |
-| Tela remota 502 no tablet | droidVNC-NG não instalado | **pendente** (item 2) |
-| `tablet.lab.savix.ia.br` sem DNS | registro não salvo no Registro.br | DNS publicado em 29/11 à noite; **conferir o HTTPS** (ainda sem certificado logo depois). O app poderia conferir o DNS e explicar o passo |
+| Bateria sem leitura; modo-bateria achava 100% e fora da tomada | idem | resolvido: Termux:API (2.5.4); o instalador e o Diagnóstico instalam o app (2.6.0) |
+| Tela remota 502 no tablet | droidVNC-NG não instalado | 2.6.0: o Diagnóstico do app do Windows instala e configura. **Falta rodar no tablet** (precisa do cabo e de autorizar o ADB na tela) |
+| `tablet.lab.savix.ia.br` sem DNS | registro não salvo no Registro.br | resolvido em 30/11. O Diagnóstico confere DNS e HTTPS e explica o passo |
+| HTTPS do tablet sem certificado mesmo com o DNS certo | a VPS tentou o certificado antes de o DNS existir e entrou em espera | resolvido em 30/11 com `caddy reload --force`. **Melhoria:** o `tunel-hub` forçar nova tentativa quando o DNS aparecer |
+| Alarme falso de bateria em Android 10+ | vigia lia /sys direto (dava 0%) | resolvido (2.6.0): só alerta com leitura de verdade |
+| Notificações de coisas que se resolvem sozinhas em segundos | vigia avisava na primeira conferida | resolvido (2.6.0): só avisa o que se confirma na conferida seguinte |
+| App Android dizia "servidor fora do ar" quando o problema era a internet do próprio celular | não conferia a própria conexão | resolvido (app 2.6.0) |
+| ADB "unauthorized" depois de reiniciar o servidor do ADB no PC | o aparelho pede autorização de novo na tela | aviso claro no app; sem como resolver sem tocar no aparelho |
 | App Java em loop de reinício | banco e credenciais do PC | resolvido: banco automático + diagnóstico (2.5.2) |

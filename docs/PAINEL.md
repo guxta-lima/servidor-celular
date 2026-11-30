@@ -12,7 +12,7 @@ HTML/CSS/JS puro sem framework, API em PHP puro e dados em JSON. Pensado para ro
 | **Acoplar** | criar site: estático, PHP ou Spring Boot/Java (heap 128–384 MB) |
 | **Bancos** | bancos e tabelas: ver/editar/excluir registros, console SQL (comandos perigosos bloqueados), exportar/importar `.sql` |
 | **Logs** | nginx, acessos, MariaDB, túnel, apps Java (ao vivo) |
-| **Servidor** | aparelho, CPU por núcleo + temperatura, memória/swap, disco por pasta, bateria, rede, portas, processos; limpar caches; **reiniciar o celular** |
+| **Servidor** | aparelho, CPU por núcleo + temperatura, memória/swap, disco por pasta, bateria, rede, portas, processos; limpar caches; **desligar / ligar o servidor** (sem desligar o celular); **reiniciar o celular** |
 | **Aparelho** | dados do aparelho e tela remota (noVNC pelo próprio painel, só admin) |
 | **Segurança** | sessões ativas, histórico de acessos, bloqueios, IPs bloqueados, política de senhas, **proteções do servidor** (checklist), **firewall da rede local** |
 | **Sistema → manutenção** | **backups** (todo dia na hora escolhida, guarda N, baixar/apagar, fazer agora); **atualizar o servidor** (versão instalada × publicada, aplica com cópia de segurança e volta sozinho se falhar); **avisos no seu celular** (ntfy e/ou Telegram, nível, avisar quando resolver, testar; todo servidor novo já vem com um tópico ntfy aleatório — botões **assinar com um toque**, copiar e ver no navegador) |
@@ -45,7 +45,7 @@ HTML/CSS/JS puro sem framework, API em PHP puro e dados em JSON. Pensado para ro
 Todas as chamadas são `GET/POST /api?a=AÇÃO` com JSON. Escrita exige o cabeçalho `X-CSRF` da sessão.
 
 - **Sessão**: `login`, `me`, `logout`, `senha`, `sessoes`, `sessao_encerrar`, `sessoes_encerrar_todas`
-- **Sistema**: `status`, `info`, `servico`, `servidor`, `limpar`, `reiniciar_celular`, `logs`
+- **Sistema**: `status`, `info`, `servico`, `energia` (ligar/desligar/reiniciar), `servidor`, `limpar`, `reiniciar_celular`, `logs`
 - **Sites**: `sites`, `site_criar`, `site_excluir`, `site_upload`, `site_arquivos`, `java`, `site_exportar`
 - **Arquivos**: `arq_listar|ler|salvar|pasta|renomear|excluir|enviar|baixar`
 - **Deploy**: `deploy_info`, `git_importar`, `git_atualizar`, `url_importar`, `webhook_gerar`, `hook` (público, com token)
@@ -73,6 +73,12 @@ php ~/painel/api/index.php deploy NOME           # atualizar do repositório (us
 ```
 
 ## Como funcionam algumas partes
+
+**Ligar e desligar o servidor.** O script `servidor-energia` (no celular) faz o trabalho e é usado pelo painel, pela
+notificação fixa do aparelho (botões Ligar / Desligar / Reiniciar, com o app Termux:API) e pode ser chamado pelo SSH.
+Desligar para os apps Java e o MariaDB e tira os sites do nginx (as configurações vão para `sites-pausados`); o painel,
+o SSH e o túnel continuam no ar. A marca `~/.servidor-pausado` faz o servidor continuar desligado depois de reiniciar o
+celular e avisa o vigia para não religar o banco.
 
 - **Reiniciar o celular**:
   1. O painel confirma que a tela remota responde.

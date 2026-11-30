@@ -33,14 +33,17 @@ function vigiar(): array {
     $parados = ler_json(PARADOS_JSON, []);
     parse_str(str_replace(' ', '&', trim((string)@file_get_contents(HOME_DIR . '/.modo-bateria'))), $bat);
     $economia = ($bat['economia'] ?? '0') === '1';
+    $pausado = is_file(HOME_DIR . '/.servidor-pausado');   // desligado pelo painel ou pela notificação do aparelho
 
     // ---- serviços ----
+    if ($pausado && !$economia) $add('pausado', 'info', 'Servidor desligado por você', 'Sites, apps Java e banco parados. O painel continua no ar: ligue em Servidor → ligar o servidor, ou pela notificação no aparelho.');
     if ($economia) $add('economia', 'aviso', 'Modo economia: servidor desligado pela bateria baixa', 'Sites, banco e túnel voltam sozinhos quando o celular for ligado na tomada.');
     else {
         $serv = ['nginx' => ['nginx: master', 'Nginx (sites e painel)', 'nginx'], 'php' => ['php-fpm: master', 'PHP-FPM', 'php-fpm'],
                  'mariadb' => ['bin/mariadbd( |$)', 'MariaDB (banco de dados)', 'nohup mariadbd-safe >/dev/null 2>&1 &'], 'ssh' => ['^sshd', 'SSH', 'sshd']];
         foreach ($serv as $id => [$pad, $nome, $cmd]) {
             if (rodando($pad)) continue;
+            if ($pausado && $id === 'mariadb') continue;
             if (isset($parados[$id])) { $add("parado:$id", 'info', "$nome parado por você", 'Ligue de novo em Visão geral → serviços.'); continue; }
             $add("servico:$id", 'critico', "$nome caiu", consertar($e, "servico:$id", $cmd) ?? 'Já tentei religar há pouco; veja os logs.');
         }
@@ -59,7 +62,7 @@ function vigiar(): array {
         } elseif (!$t['on'] && $t['caiu'] && $t['caiu'] < time() - 120) {
             $add('tunel', 'critico', 'Acesso de fora caiu', 'Sem conexão com a VPS desde ' . date('H:i', $t['caiu']) . '. Sem internet, ou Wi-Fi com página de login?');
         } elseif ($t['modo'] === 'reserva') $add('tunel-reserva', 'info', 'Túnel na rota reserva (443)', 'Esta rede bloqueia a porta 2222. Funciona normal.');
-        if (!porta_aberta(5800)) $add('vnc', 'aviso', 'Tela remota (droidVNC) fora do ar', 'Sem ela o painel não consegue reiniciar o celular.');
+        if (!porta_aberta(5800)) $add('vnc', 'aviso', 'Tela remota (droidVNC) fora do ar', 'Sem ela o painel não consegue reiniciar o celular. No app do Windows, o botão Diagnóstico instala e configura a tela remota.');
         // apps Java: tem app.pid mas o processo morreu = caiu (parar pelo painel apaga o app.pid)
         foreach (glob(HOME_DIR . '/sites/*/java.env') ?: [] as $env) {
             $n = basename(dirname($env)); $pidf = dirname($env) . '/app.pid';
@@ -106,8 +109,10 @@ function vigiar(): array {
     $mi = []; foreach (@file('/proc/meminfo') ?: [] as $l) if (preg_match('/^(\w+):\s+(\d+)/', $l, $m)) $mi[$m[1]] = (int)$m[2];
     $swapUso = ($mi['SwapTotal'] ?? 0) ? 1 - ($mi['SwapFree'] ?? 0) / $mi['SwapTotal'] : 0;
     if (($mi['MemAvailable'] ?? 1e9) < 40 * 1024 && $swapUso > 0.85) $add('memoria', 'aviso', 'Memória esgotando', 'RAM e swap quase cheias: apps podem cair. Pare apps Java que não estiver usando.');
-    $b = '/sys/class/power_supply/battery/'; $nivel = (int)@file_get_contents($b . 'capacity'); $temp = ((int)@file_get_contents($b . 'temp')) / 10;
-    if (($bat['fonte'] ?? 'tomada') === 'bateria') $add('bateria-fora', $nivel < 20 ? 'critico' : 'aviso', "Fora da tomada ($nivel%)", 'Reiniciar pelo painel não funciona na bateria. Abaixo de ' . ($bat['limite'] ?? 15) . '% o servidor desliga sozinho.');
+    // bateria: só alerta com leitura de verdade (Android 10+ sem o Termux:API não deixa ler: nada de alarme falso)
+    $be = bateria_estado(); $nivel = $be['nivel']; $temp = (float)($be['temp'] ?? 0);
+    if ($nivel !== null && ($bat['fonte'] ?? 'tomada') === 'bateria') $add('bateria-fora', $nivel < 20 ? 'critico' : 'aviso', "Fora da tomada ($nivel%)", 'Reiniciar pelo painel não funciona na bateria. Abaixo de ' . ($bat['limite'] ?? 15) . '% o servidor desliga sozinho.');
+    if ($nivel === null && is_file(HOME_DIR . '/.modo-bateria')) $add('bateria-sem-leitura', 'info', 'Este Android não informa a bateria', 'Instale o app Termux:API (o Diagnóstico do app do Windows faz isso) para o servidor se proteger quando a bateria acabar.');
     if ($temp >= 50) $add('temperatura', 'critico', "Celular muito quente ($temp °C)", 'Tire da capinha / do sol. Acima de 55 °C o Android desliga.');
     elseif ($temp >= 45) $add('temperatura', 'aviso', "Celular esquentando ($temp °C)", '');
 
@@ -135,14 +140,24 @@ function vigiar(): array {
     backup_vigiar($e, $add);
 
     // ---- abre / fecha / histórico ----
+    // Precisão: um problema só vira notificação quando aparece em duas conferidas seguidas (~1 min). O que o
+    // vigia conserta sozinho na hora, ou uma oscilação de rede, não gera aviso nem "resolvido" no celular.
+    // Exceções: o que já é uma contagem do último minuto ou uma decisão (erros 5xx, logins errados, app que não sobe).
+    $imediato = fn(string $k) => in_array($k, ['erros-5xx', 'login-falhas', 'economia', 'pausado', 'disco'], true) || str_starts_with($k, 'parado:');
     $agora = time(); $novos = []; $resolvidos = [];
     foreach ($achados as $k => $a) {
-        if (isset($e['abertos'][$k])) { $e['abertos'][$k] = array_merge($e['abertos'][$k], ['det' => $a['det'], 'nivel' => $a['nivel'], 'titulo' => $a['titulo'], 'visto' => $agora]); continue; }
-        $novo = $a + ['chave' => $k, 't' => $agora, 'visto' => $agora, 'id' => bin2hex(random_bytes(5))];
-        $e['abertos'][$k] = $novo; $e['historico'][] = $novo; $novos[] = $novo;
+        if (isset($e['abertos'][$k])) {
+            $e['abertos'][$k] = array_merge($e['abertos'][$k], ['det' => $a['det'], 'nivel' => $a['nivel'], 'titulo' => $a['titulo'], 'visto' => $agora]);
+            if (empty($e['abertos'][$k]['conf'])) { $e['abertos'][$k]['conf'] = true; $e['historico'][] = $e['abertos'][$k]; $novos[] = $e['abertos'][$k]; }
+            continue;
+        }
+        $novo = $a + ['chave' => $k, 't' => $agora, 'visto' => $agora, 'id' => bin2hex(random_bytes(5)), 'conf' => $imediato($k) || str_contains($a['titulo'], 'não sobe')];
+        $e['abertos'][$k] = $novo;
+        if ($novo['conf']) { $e['historico'][] = $novo; $novos[] = $novo; }
     }
     foreach ($e['abertos'] as $k => $a) if (!isset($achados[$k])) {
         unset($e['abertos'][$k]);
+        if (array_key_exists('conf', $a) && !$a['conf']) continue;   // sumiu antes de confirmar: ninguém foi avisado, nada a fechar
         foreach ($e['historico'] as &$h) if ($h['id'] === $a['id']) $h['resolvido'] = $agora; unset($h);
         if ($a['nivel'] === 'critico') $resolvidos[] = $a;
         if ($a['nivel'] === 'critico') $e['historico'][] = ['chave' => "ok:$k", 'nivel' => 'info', 'titulo' => 'Resolvido: ' . $a['titulo'], 'det' => '', 't' => $agora, 'id' => bin2hex(random_bytes(5)), 'resolvido' => $agora];
@@ -165,7 +180,7 @@ function rota_alertas(string $acao, array $entrada, string $EU): never {
     if ($acao === 'alertas_seguranca') resposta(['ok' => true] + seguranca_checklist());
     $e = alertas_estado(); $lido = (int)(ler_json(LIDOS_JSON, [])[$EU] ?? 0);
     $ordem = ['critico' => 0, 'aviso' => 1, 'info' => 2];
-    $abertos = array_values($e['abertos']); usort($abertos, fn($a, $b) => [$ordem[$a['nivel']], -$a['t']] <=> [$ordem[$b['nivel']], -$b['t']]);
+    $abertos = array_values(array_filter($e['abertos'], fn($a) => $a['conf'] ?? true)); usort($abertos, fn($a, $b) => [$ordem[$a['nivel']], -$a['t']] <=> [$ordem[$b['nivel']], -$b['t']]);
     $hist = array_reverse(array_slice($e['historico'], -80));
     foreach ($hist as &$h) $h['novo'] = $h['t'] > $lido; unset($h);
     resposta(['ok' => true, 'abertos' => $abertos, 'historico' => $hist, 'nao_lidos' => alertas_nao_lidos($EU),
