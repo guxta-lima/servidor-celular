@@ -302,7 +302,12 @@ public static partial class Diagnostico
                 continue;
             }
             if (a.Pacote == Vnc) continue;   // a tela remota tem item próprio, logo abaixo (instala e configura junto)
-            var por = a.Pacote == "com.termux.api" ? "Sem ele, Android 10 ou mais novo não deixa o servidor ler a bateria." : "Sem ele, o servidor não liga sozinho quando o aparelho reinicia.";
+            var por = a.Pacote switch
+            {
+                "com.termux.api" => "Sem ele, Android 10 ou mais novo não deixa o servidor ler a bateria.",
+                "br.servidorcelular.painel" => "É o app do painel: abre o painel no próprio aparelho, como um app, e avisa se o servidor cair.",
+                _ => "Sem ele, o servidor não liga sozinho quando o aparelho reinicia.",
+            };
             var app = a;
             itens.Add(new(G, a.Nome, EstadoItem.Falha, "Não está instalado. " + por, $"instalar o {a.Nome}", async c =>
             {

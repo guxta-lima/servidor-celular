@@ -99,7 +99,7 @@ public partial class PaginaInstalar : Page
         Corpo.Children.Add(B.T("3. O que vai acontecer", "Secao"));
         Corpo.Children.Add(B.Cartao(B.Passos(
             "Guarda a lista de apps do celular (backup) e faz a limpeza escolhida.",
-            "Baixa do GitHub oficial e instala Termux, Termux:Boot, Termux:API (bateria nos Androids novos) e droidVNC-NG (tela remota).",
+            "Baixa do GitHub oficial e instala Termux, Termux:Boot, Termux:API (bateria nos Androids novos), droidVNC-NG (tela remota) e o app do painel.",
             "Ajusta o celular para ficar ligado como servidor.",
             "Envia o servidor e instala dentro do Termux: nginx, PHP, MariaDB, Java e o painel (10 a 30 min).",
             "Mostra o endereço do painel e a senha inicial, e adiciona o servidor na sua lista.")));

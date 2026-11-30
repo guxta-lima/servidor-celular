@@ -89,6 +89,8 @@ public class Instalador(string serial, InfoCelular info)
         new("com.termux.boot", "Termux:Boot", "termux/termux-boot", n => n.EndsWith(".apk")),
         new("com.termux.api", "Termux:API", "termux/termux-api", n => n.EndsWith(".apk") && n.Contains("github")),
         new("net.christianbeier.droidvnc_ng", "droidVNC-NG", "bk138/droidVNC-NG", n => n.EndsWith(".apk")),
+        // o app do painel deste projeto: abre o painel no próprio aparelho, como um app, e avisa se o servidor cair
+        new("br.servidorcelular.painel", "App do painel", "guxta-lima/servidor-celular", n => n == "ServidorCelular-Painel.apk"),
     ];
 
     /// <summary>Baixa a última versão do app (se ainda não está no PC) e instala pelo ADB. Erra com uma dica clara.</summary>

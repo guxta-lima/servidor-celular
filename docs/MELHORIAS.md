@@ -79,5 +79,6 @@ Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para ca
 | Tablet sumiu do túnel depois de abrir o ADB no Termux | "phantom process killer" do Android 12+ matou processos do Termux | 2.6.4: o instalador e o Diagnóstico desligam essa limpeza para o servidor. Aplicado no tablet em 30/11 (sem cabo) |
 | Consertar aparelho longe do PC (sem cabo) | — | 2.6.5: botão "Conectar sem cabo" no Diagnóstico (Android 11+): o Termux do aparelho pareia com a depuração sem fio e o app confere e conserta como no cabo; desliga o ADB no fim. Testado no tablet |
 | Atualização do app falhava (código 5) com um celular no cabo | o ADB que o app deixa rodando segura o adb.exe da pasta | 2.6.6: o instalador desliga os ADBs do próprio app (kill-server) antes de copiar |
+| Tablet sem o app do painel | o instalador não instalava o app do painel (no A5 foi à mão) | 2.6.8: o instalador instala e o Diagnóstico confere/instala; no tablet instalado em 30/11 sem cabo |
 | ADB "unauthorized" depois de reiniciar o servidor do ADB no PC | o aparelho pede autorização de novo na tela | aviso claro no app; sem como resolver sem tocar no aparelho |
 | App Java em loop de reinício | banco e credenciais do PC | resolvido: banco automático + diagnóstico (2.5.2) |
