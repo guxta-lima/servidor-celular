@@ -152,6 +152,15 @@ async function carregarStatus() {
     return;
   }
   st.status = s;
+  if (st.papel === "admin" && st.vncSenha === void 0) {
+    st.vncSenha = null;
+    api("tela_senha").then((j) => {
+      st.vncSenha = j.senha || "";
+      if ($("#btn-vnc")) $("#btn-vnc").href = urlVnc();
+    }).catch(() => {
+      st.vncSenha = void 0;
+    });
+  }
   const memUso = 100 * (1 - s.mem.livre / s.mem.total), discoUso = 100 * (1 - s.disco.livre / s.disco.total);
   const bat = s.bateria || {}, temBat = bat.nivel != null;
   empurra(st.hist.cpu, (_a = s.cpu) != null ? _a : 0);
@@ -224,7 +233,7 @@ function desenharServicos(lista) {
 }
 function urlVnc() {
   const https = location.protocol === "https:", porta = location.port || (https ? 443 : 80);
-  return `/tela/vnc.html?autoconnect=true&resize=scale&reconnect=true&host=${location.hostname}&port=${porta}&encrypt=${https ? 1 : 0}&path=tela-ws`;
+  return `/tela/vnc.html?autoconnect=true&resize=scale&reconnect=true&host=${location.hostname}&port=${porta}&encrypt=${https ? 1 : 0}&path=tela-ws` + (st.vncSenha ? "#password=" + encodeURIComponent(st.vncSenha) : "");
 }
 function avisoTunel(s) {
   var _a;

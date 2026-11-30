@@ -90,6 +90,9 @@ async function carregarStatus() {
   let s;
   try { s = await api('status'); } catch (x) { $('#pill').classList.remove('on'); $('#pill-txt').textContent = 'offline'; return; }
   st.status = s;
+  if (st.papel === 'admin' && st.vncSenha === undefined) {   // uma vez por sessão: a tela remota abre sem pedir senha
+    st.vncSenha = null; api('tela_senha').then(j => { st.vncSenha = j.senha || ''; if ($('#btn-vnc')) $('#btn-vnc').href = urlVnc(); }).catch(() => { st.vncSenha = undefined; });
+  }
   const memUso = 100 * (1 - s.mem.livre / s.mem.total), discoUso = 100 * (1 - s.disco.livre / s.disco.total);
   const bat = s.bateria || {}, temBat = bat.nivel != null;
   empurra(st.hist.cpu, s.cpu ?? 0); empurra(st.hist.mem, memUso); if (temBat) empurra(st.hist.temp, bat.temp ?? 0);
@@ -139,9 +142,11 @@ function desenharServicos(lista) {
   if ($('#svc').dataset.h !== html) { $('#svc').innerHTML = html; $('#svc').dataset.h = html; }
 }
 // Tela remota passa pelo próprio painel (/tela/ + websocket /tela-ws): funciona em casa, fora e no app.
+// A senha do droidVNC vai depois do "#": o noVNC lê dali, e essa parte do endereço não sai do navegador (não fica em log).
 function urlVnc() {
   const https = location.protocol === 'https:', porta = location.port || (https ? 443 : 80);
-  return `/tela/vnc.html?autoconnect=true&resize=scale&reconnect=true&host=${location.hostname}&port=${porta}&encrypt=${https ? 1 : 0}&path=tela-ws`;
+  return `/tela/vnc.html?autoconnect=true&resize=scale&reconnect=true&host=${location.hostname}&port=${porta}&encrypt=${https ? 1 : 0}&path=tela-ws`
+    + (st.vncSenha ? '#password=' + encodeURIComponent(st.vncSenha) : '');
 }
 // Aviso no topo quando o túnel até a VPS cai (o acesso de fora para de funcionar)
 function avisoTunel(s) {

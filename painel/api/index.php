@@ -691,6 +691,10 @@ case 'servico': {
     resposta(['ok' => true, 'msg' => "$id: $op enviado"]);
 }
 
+case 'tela_senha': {   // só administrador (papéis): a tela remota abre sem pedir a senha do droidVNC
+    resposta(['ok' => true, 'senha' => VNC_SENHA]);
+}
+
 case 'energia': {   // ligar / desligar / reiniciar o servidor sem desligar o celular (script servidor-energia)
     $op = (string)($entrada['op'] ?? '');
     if (!in_array($op, ['ligar', 'desligar', 'reiniciar'], true)) erro('ação não permitida');
