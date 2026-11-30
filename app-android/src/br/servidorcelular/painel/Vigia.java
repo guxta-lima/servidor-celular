@@ -21,6 +21,8 @@ import java.net.URL;
  * Vigia: a cada ~15 min (com internet) confere se o servidor responde no endereço público do painel.
  * Avisa por notificação quando o acesso externo cai (túnel parado, Wi-Fi com página de login,
  * celular desligado...) e quando volta. Só avisa na mudança, para não encher de notificações.
+ * Precisão: antes de dizer "fora do ar", confere se ESTE celular tem internet (senão o problema é aqui,
+ * não no servidor) e exige duas conferidas seguidas com falha (~15 min) para descartar oscilação.
  */
 public class Vigia extends JobService {
     static final int JOB = 5012;
@@ -42,16 +44,18 @@ public class Vigia extends JobService {
             if (MainActivity.externo(this).isEmpty()) { jobFinished(p, false); return; }   // ainda sem endereço configurado
             boolean ok = false;
             for (int tentativa = 0; tentativa < 2 && !ok; tentativa++) {
-                try {
-                    HttpURLConnection h = (HttpURLConnection) new URL(MainActivity.externo(this)).openConnection();
-                    h.setConnectTimeout(15000); h.setReadTimeout(15000); h.setInstanceFollowRedirects(false);
-                    ok = h.getResponseCode() == 200;
-                    h.disconnect();
-                } catch (Exception e) { ok = false; }
+                ok = responde(MainActivity.externo(this), 200);
                 if (!ok) try { Thread.sleep(20000); } catch (InterruptedException ignored) { }
             }
             SharedPreferences sp = getSharedPreferences("vigia", MODE_PRIVATE);
+            if (!ok && !responde("https://connectivitycheck.gstatic.com/generate_204", 204)
+                    && !responde("https://www.cloudflare.com/cdn-cgi/trace", 200)) {
+                jobFinished(p, false); return;   // este celular está sem internet: não dá para saber do servidor
+            }
+            int falhas = ok ? 0 : sp.getInt("falhas", 0) + 1;
+            sp.edit().putInt("falhas", falhas).apply();
             boolean antes = sp.getBoolean("ok", true);
+            if (!ok && falhas < 2) { jobFinished(p, false); return; }   // primeira falha: confirma na próxima conferida
             if (antes != ok) {
                 sp.edit().putBoolean("ok", ok).putLong("mudou", System.currentTimeMillis()).apply();
                 String nome = android.net.Uri.parse(MainActivity.externo(this)).getHost();
@@ -65,6 +69,17 @@ public class Vigia extends JobService {
     }
 
     @Override public boolean onStopJob(JobParameters p) { return true; }
+
+    /** true se o endereço responde com o código esperado (sem seguir redirecionamento). */
+    private static boolean responde(String url, int codigo) {
+        try {
+            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            h.setConnectTimeout(15000); h.setReadTimeout(15000); h.setInstanceFollowRedirects(false);
+            boolean r = h.getResponseCode() == codigo;
+            h.disconnect();
+            return r;
+        } catch (Exception e) { return false; }
+    }
 
     private void avisar(String titulo, String texto) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
