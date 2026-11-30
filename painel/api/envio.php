@@ -265,9 +265,10 @@ function publicar_web(string $n, string $origem, array $an, bool $apagarResto, s
     });
 }
 
-function publicar_jar(string $n, string $jar, string $xmx, string $por): string {
+function publicar_jar(string $n, string $jar, string $xmx, string $por, string $copiarBanco = ''): string {
     if (!jar_executavel($jar)) falha('Esse .jar não é executável (sem Main-Class). Gere com "mvn package" ou "gradle bootJar".');
-    return com_trava($n, function () use ($n, $jar, $xmx, $por) {
+    $proj = java_banco_projeto($jar);
+    return com_trava($n, function () use ($n, $jar, $xmx, $por, $proj, $copiarBanco) {
         $site = HOME_DIR . "/sites/$n";
         if (!site_java($n)) {
             // era um site web: guarda o conteúdo como versão anterior e começa uma pasta de app Java
@@ -276,11 +277,14 @@ function publicar_jar(string $n, string $jar, string $xmx, string $por): string 
             tornar_java($n, $xmx);
         }
         if (!copy($jar, "$site/app.jar.novo")) falha('Não consegui copiar o .jar.');
+        // o app usa MySQL/MariaDB e o site ainda não tem banco: cria o banco do site e entrega ao app
+        $banco = $proj['tipo'] === 'mysql' ? garantir_banco_java($n, $copiarBanco) : '';
+        @unlink("$site/.nao-sobe");
         if (is_file("$site/app.jar")) gravar_json(versao_dir($n) . '/info.json', ['tipo' => 'jar', 'quando' => date('c'), 'por' => $por]);
         aplicar_nginx();
         rodar_solto('java-app stop ' . escapeshellarg($n) . ' ; [ -f ' . escapeshellarg("$site/app.jar") . ' ] && mv -f ' . escapeshellarg("$site/app.jar") . ' ' . escapeshellarg("$site/app.jar.anterior")
             . ' ; mv -f ' . escapeshellarg("$site/app.jar.novo") . ' ' . escapeshellarg("$site/app.jar") . ' && java-app start ' . escapeshellarg($n));
-        return 'App Java publicado. Ele está iniciando: 1 a 2 minutos para ficar no ar.';
+        return 'App Java publicado' . ($banco ? " ($banco)" : '') . '. Ele está iniciando: 1 a 2 minutos para ficar no ar.';
     });
 }
 
@@ -335,7 +339,7 @@ function publicar_envio(string $id, array $dec, string $por): string {
     if ($tipo === 'java') {
         $jar = (string)($dec['jar'] ?? $an['jar'] ?? '');
         if ($jar === '') falha('Não achei um .jar executável neste envio.');
-        return publicar_jar($n, juntar($base, $jar), (string)($dec['xmx'] ?? '200m'), $por);
+        return publicar_jar($n, juntar($base, $jar), (string)($dec['xmx'] ?? '200m'), $por, (string)($dec['copiar_banco'] ?? ''));
     }
     $raiz = (string)($dec['raiz'] ?? $an['raiz']);
     $origem = juntar($base, $raiz);
@@ -375,6 +379,10 @@ function analisar_envio(string $id, bool $bruto = false): array {
     }
     $an = $bruto ? ['tipo' => 'web', 'raiz' => '', 'docroot' => '', 'jar' => null, 'montar' => null, 'indice' => null, 'avisos' => [], 'candidatos' => [],
                     'rotulo' => 'Arquivos', 'arquivos' => count($info['arquivos']), 'bytes' => (int)$info['bytes']] : detectar("$d/conteudo");
+    if ($an['tipo'] === 'java' && !empty($an['jar'])) {
+        $an['banco'] = java_banco_projeto(juntar("$d/conteudo", $an['jar']));
+        if ($an['banco']['tipo'] === 'postgres') $an['avisos'][] = 'Este app usa PostgreSQL, e o celular só tem MariaDB/MySQL: ele não vai conseguir subir. Troque o banco do projeto para MySQL/MariaDB.';
+    }
     $origem = $an['tipo'] === 'web' && !$an['montar'] ? juntar("$d/conteudo", $an['raiz']) : null;
     if ($origem && is_dir($origem)) $an['avisos'] = array_merge($an['avisos'], avisos_publicacao($origem));
     gravar_json("$d/analise.json", $an);
@@ -470,6 +478,7 @@ function rota_envio(string $acao, array $entrada, string $EU): never {
                     'xmx' => (string)($entrada['xmx'] ?? '200m'), 'modo' => (string)($entrada['modo'] ?? ''), 'dir' => (string)($entrada['dir'] ?? '')];
             $dec = array_filter($dec, fn($v) => $v !== null);
             if (array_key_exists('apagar_resto', $entrada)) $dec['apagar_resto'] = (bool)$entrada['apagar_resto'];
+            if (!empty($entrada['copiar_banco'])) $dec['copiar_banco'] = (string)$entrada['copiar_banco'];
             if (!empty($entrada['novo_site'])) $dec['site'] = criar_site_envio((string)$entrada['novo_site'], (string)($entrada['desc'] ?? ''), $EU);
             else $dec['site'] = (string)($entrada['site'] ?? '');
             $an = ler_json(ENVIOS . "/$id/analise.json");

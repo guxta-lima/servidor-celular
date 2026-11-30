@@ -195,7 +195,8 @@
     const base = { tipo: 'web', raiz: pre.replace(/\/$/, ''), docroot: '', jar: null, montar: null, indice: null, avisos: [], candidatos: [], arquivos: nomes.length,
       bytes: e.arquivos.reduce((a, x) => a + x.tamanho, 0) };
     if (rel.some(n => /(^|\/)\.env(\.|$)/.test(n))) base.avisos.push('Ficam de fora por segurança (abririam para qualquer um): .env.');
-    if (jar) return { ...base, tipo: 'java', jar: pre + jar, rotulo: `App Java / Spring Boot (${jar.split('/').pop()})`, arquivos: 1 };
+    if (jar) return { ...base, tipo: 'java', jar: pre + jar, rotulo: `App Java / Spring Boot (${jar.split('/').pop()})`, arquivos: 1,
+      banco: { tipo: 'mysql', banco_projeto: jar.split('/').pop().split(/[-.]/)[0], ddl: 'update' } };
     if (tem('pom.xml') || tem('build.gradle')) return { ...base, tipo: 'java', montar: tem('mvnw') ? 'mvnw' : null, sem_saida: !tem('mvnw'), rotulo: 'Código-fonte Java — gere o .jar no PC',
       avisos: ['Projeto Java sem o .jar pronto: gere o .jar no PC ("mvn package") e envie de novo.'] };
     for (const d of ['dist', 'build', 'out']) if (tem(d + '/index.html')) return { ...base, raiz: pre + d, rotulo: `React/Vite — pasta pronta (${d})` };
@@ -220,7 +221,8 @@
       s.tipo = 'java'; const kb = Math.max(1, Math.ceil((e.arquivos.find(x => x.caminho === a.jar) || {}).tamanho / 1024 || 48000));
       Object.assign(s.java, { jar: true, jar_kb: kb, jar_data: agoraISO() }); fs['app.jar'] = { dir: false, conteudo: null, kb, mod: agoraISO() };
       if (s.java.rodando) E.javaParar(s, 'jar novo'); E.javaLigar(s, 1500);
-      return { ok: true, site: n, msg: 'App Java publicado. Ele está iniciando: 1 a 2 minutos para ficar no ar.' };
+      const nb = n.replace(/-/g, '_');
+      return { ok: true, site: n, msg: `App Java publicado (banco ${nb} criado${b.copiar_banco ? ', dados copiados de ' + b.copiar_banco : ' (vazio: o app cria as tabelas se usar ddl-auto=update)'}). Ele está iniciando: 1 a 2 minutos para ficar no ar.` };
     }
     if (s.java) { E.javaParar(s, 'virou site web'); s.java = null; s.tipo = 'estatico'; }
     const raiz = a.raiz ? a.raiz + '/' : '', novo = {};

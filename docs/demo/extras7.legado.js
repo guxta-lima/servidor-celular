@@ -222,7 +222,7 @@ function gavetaPublicar(nome) {
   };
 }
 function envMostrarAnalise(id, a, modo, destino) {
-  var _a;
+  var _a, _b;
   const site = (st.sites || []).find((s) => s.nome === destino);
   const virar = site && a.tipo === "java" !== (site.tipo === "java");
   const php = /PHP|Laravel|Symfony/.test(a.rotulo);
@@ -233,6 +233,10 @@ function envMostrarAnalise(id, a, modo, destino) {
       <small>${a.tipo === "java" ? a.jar ? `vai publicar ${esc(a.jar)}` : "" : `pasta publicada: ${esc(a.raiz || "(raiz do envio)")}${a.docroot ? ` \xB7 raiz p\xFAblica ${esc(a.docroot)}/` : ""} \xB7 ${a.arquivos} arquivo(s), ${envFmt(a.bytes)}`}</small>
       ${a.candidatos && a.candidatos.length > 1 ? `<label class="field">${a.tipo === "java" ? "qual .jar" : "qual pasta"}<select id="env-cand" class="sel-site">${a.candidatos.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>` : ""}
     </div>
+    ${a.tipo === "java" && ((_a = a.banco) == null ? void 0 : _a.tipo) === "mysql" ? `<div class="env-card"><b>Banco de dados</b>
+      <small>O app usa MySQL/MariaDB${a.banco.banco_projeto ? ` (no projeto: ${esc(a.banco.banco_projeto)})` : ""}. Se o site ainda n\xE3o tiver banco, o painel cria um s\xF3 dele e entrega ao app: n\xE3o usa o usu\xE1rio e a senha do seu PC.</small>
+      <label class="field">dados do banco novo<select id="env-banco" class="sel-site"><option value="">come\xE7ar vazio${["update", "create", "create-drop"].includes(a.banco.ddl) ? " (o app cria as tabelas sozinho)" : ""}</option></select></label>
+      ${a.banco.ddl && !["update", "create", "create-drop"].includes(a.banco.ddl) ? '<small class="hint">Este app n\xE3o cria as tabelas sozinho (ddl-auto=' + esc(a.banco.ddl) + "): copie os dados de um banco que j\xE1 tenha as tabelas.</small>" : ""}</div>` : ""}
     ${(a.avisos || []).map((t) => `<div class="env-aviso">${esc(t)}</div>`).join("")}
     ${a.montar ? `<div class="env-aviso">Precisa montar no celular (${esc(a.montar)}). Pode levar v\xE1rios minutos e pesa no aparelho; o recomendado \xE9 mandar a pasta pronta (dist/ ou o .jar). Se a montagem falhar, o site continua como est\xE1.</div>` : ""}
     ${virar ? `<div class="env-aviso">O site <b>${esc(destino)}</b> hoje \xE9 ${site.tipo === "java" ? "um app Java" : "um site web"} e vai virar ${a.tipo === "java" ? "um app Java" : "um site web"}. O conte\xFAdo atual fica guardado (d\xE1 para voltar).</div>` : ""}
@@ -242,7 +246,19 @@ function envMostrarAnalise(id, a, modo, destino) {
     <button class="btn btn-sm" id="env-desc">descartar</button></div>
     <div id="env-fim"></div>`;
   let xmx = "200m";
-  (_a = $("#env-xmx")) == null ? void 0 : _a.addEventListener("click", (e) => {
+  if ($("#env-banco")) api("bancos").then((r) => {
+    const sel = $("#env-banco");
+    if (!sel) return;
+    (r.bancos || []).filter((b) => !["mysql", "information_schema", "performance_schema", "sys"].includes(b.nome)).forEach((b) => {
+      const o = document.createElement("option");
+      o.value = b.nome;
+      o.textContent = `copiar os dados de ${b.nome} (${b.tabelas} tabelas)`;
+      sel.append(o);
+    });
+    if (a.banco.ddl && !["update", "create", "create-drop"].includes(a.banco.ddl) && [...sel.options].some((o) => o.value === a.banco.banco_projeto)) sel.value = a.banco.banco_projeto;
+  }).catch(() => {
+  });
+  (_b = $("#env-xmx")) == null ? void 0 : _b.addEventListener("click", (e) => {
     const b = e.target.closest("[data-v]");
     if (!b) return;
     xmx = b.dataset.v;
@@ -254,7 +270,7 @@ function envMostrarAnalise(id, a, modo, destino) {
     gavetaPublicar(destino);
   };
   $("#env-pub").onclick = async () => {
-    var _a2;
+    var _a2, _b2;
     const b = $("#env-pub");
     b.disabled = true;
     b.textContent = a.montar ? "come\xE7ando\u2026" : "publicando\u2026";
@@ -264,6 +280,7 @@ function envMostrarAnalise(id, a, modo, destino) {
     const cand = (_a2 = $("#env-cand")) == null ? void 0 : _a2.value;
     if (cand) corpo[a.tipo === "java" ? "jar" : "raiz"] = cand;
     if ($("#env-apagar")) corpo.apagar_resto = $("#env-apagar").checked;
+    if ((_b2 = $("#env-banco")) == null ? void 0 : _b2.value) corpo.copiar_banco = $("#env-banco").value;
     try {
       const r = await api("envio_publicar", { method: "POST", body: corpo });
       if (r.montando) return envAcompanhar(id, r.site);

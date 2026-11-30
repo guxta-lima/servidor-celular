@@ -73,6 +73,14 @@ mkdir -p "$W/maven/src/main/java" "$W/maven/.mvn/wrapper"; mk maven/pom.xml '<pr
 printf '#!/bin/sh\r\n# mvnw de teste\r\nsh .mvn/wrapper/mvn-interno "$@"\r\n' > "$W/maven/mvnw"
 printf '#!/bin/sh\nmkdir -p target && cp .mvn/wrapper/ola.jar target/app-1.0.jar && echo BUILD SUCCESS\n' > "$W/maven/.mvn/wrapper/mvn-interno"
 cp "$AQUI/amostras/ola.jar" "$W/maven/.mvn/wrapper/ola.jar"
+python - "$AQUI/amostras/ola.jar" "$W/comBanco.jar" <<'PY'
+import shutil, sys, zipfile
+shutil.copy(sys.argv[1], sys.argv[2])
+with zipfile.ZipFile(sys.argv[2], 'a') as z:
+    z.writestr('BOOT-INF/classes/application.properties',
+               'spring.datasource.url=jdbc:mysql://localhost:3306/loja?createDatabaseIfNotExist=true\n'
+               'spring.datasource.username=root\nspring.datasource.password=senha-do-pc\nspring.jpa.hibernate.ddl-auto=update\n')
+PY
 dd if=/dev/urandom of="$W/grande.bin" bs=1M count=20 2>/dev/null; mkdir -p "$W/grande"; mv "$W/grande.bin" "$W/grande/arquivo.bin"; mk grande/index.html 'grande-ok'
 
 publica() {   # publica ID NOVO_SITE [json extra]
@@ -151,6 +159,20 @@ t "mvnw rodou e publicou ($fase)" "[ '$fase' = publicado ]"
 ok=0; for i in $(seq 1 30); do pagina teste-env-mvn | grep -q java-ok && { ok=1; break; }; sleep 4; done
 t "app montado responde" "[ $ok = 1 ]"
 
+echo "== 9c. app Java com banco do PC no application.properties: o painel cria o banco do site"
+ID=$(enviar "$W/comBanco.jar"); A=$(post envio_analisar "{\"id\":\"$ID\"}")
+t "análise vê o MySQL do projeto" "printf '%s' '$A' | grep -q '\"tipo\":\"mysql\"' && printf '%s' '$A' | grep -q 'loja'"
+R=$(publica $ID teste-env-db); SITES+=(teste-env-db)
+t "publica e cria o banco teste_env_db" "printf '%s' '$R' | grep -q 'banco teste_env_db criado'"
+t "app recebeu o banco (java.env)" "ssh -o BatchMode=yes ${CEL_SSH:-a5} 'grep -q \"datasource.url=jdbc:mysql://127.0.0.1:3306/teste_env_db\" ~/sites/teste-env-db/java.env'"
+t "usuário do banco entra" "ssh -o BatchMode=yes ${CEL_SSH:-a5} 'P=\$(grep -o \"datasource.password=[A-Za-z0-9]*\" ~/sites/teste-env-db/java.env | cut -d= -f2); mariadb -u teste_env_db -p\$P -h 127.0.0.1 -N -e \"SELECT 1\" teste_env_db' | grep -q 1"
+ok=0; for i in $(seq 1 30); do pagina teste-env-db | grep -q java-ok && { ok=1; break; }; sleep 4; done
+t "app no ar" "[ $ok = 1 ]"
+t "republicar não cria outro banco" "ID2=\$(enviar $W/comBanco.jar); post envio_analisar \"{\\\"id\\\":\\\"\$ID2\\\"}\" >/dev/null; post envio_publicar \"{\\\"id\\\":\\\"\$ID2\\\",\\\"site\\\":\\\"teste-env-db\\\"}\" | grep -v 'criado' | grep -q '\"ok\":true'"
+echo "== 9d. diagnóstico de app que não sobe (o vigia explica o motivo)"
+t "diagnóstico: banco recusou" "ssh -o BatchMode=yes ${CEL_SSH:-a5} 'cp ~/sites/teste-env-db/logs/app.log ~/sites/teste-env-db/logs/app.log.b; printf \"=== x ===\njava.sql.SQLException: Access denied for user root\n\" >> ~/sites/teste-env-db/logs/app.log; php -r \"const HOME_DIR=\\\"/data/data/com.termux/files/home\\\"; require HOME_DIR.\\\"/painel/api/java-banco.php\\\"; echo java_diagnostico(\\\"teste-env-db\\\")[\\\"tipo\\\"];\"' | grep -q banco"
+t "diagnóstico: falta memória" "ssh -o BatchMode=yes ${CEL_SSH:-a5} 'printf \"=== x ===\njava.lang.OutOfMemoryError: Java heap space\n\" >> ~/sites/teste-env-db/logs/app.log; php -r \"const HOME_DIR=\\\"/data/data/com.termux/files/home\\\"; require HOME_DIR.\\\"/painel/api/java-banco.php\\\"; echo java_diagnostico(\\\"teste-env-db\\\")[\\\"tipo\\\"];\"' | grep -q memoria"
+
 echo "== 10. gerenciador de arquivos (juntar numa pasta, sem abrir zip)"
 ID=$(enviar "$W/zipado/site.zip"); post envio_analisar "{\"id\":\"$ID\",\"bruto\":true}" >/dev/null
 t "junta na pasta docs" "post envio_publicar '{\"id\":\"$ID\",\"site\":\"teste-env-zip\",\"modo\":\"juntar\",\"dir\":\"\"}' | grep -q '\"ok\":true'"
@@ -159,6 +181,7 @@ t "zip ficou como arquivo e o site continua" "pagina teste-env-zip site.zip | he
 echo "== limpando"
 for s in "${SITES[@]}"; do post site_excluir "{\"nome\":\"$s\",\"confirmar\":\"$s\"}" >/dev/null; done
 t "sites de teste removidos" "! api sites | grep -q teste-env-"
+ssh -o BatchMode=yes ${CEL_SSH:-a5} 'for b in $(mariadb -u root -N -e "SHOW DATABASES LIKE \"teste_env_%\""); do mariadb -u root -e "DROP DATABASE \`$b\`; DROP USER IF EXISTS \"$b\"@\"127.0.0.1\"; DROP USER IF EXISTS \"$b\"@\"localhost\";"; done' >/dev/null 2>&1
 rm -rf "$W" "$J"
 echo; echo "RESULTADO: $OK ok, $FALHA falha(s)"; for f in "${FALHAS[@]}"; do echo "  - $f"; done
 [ "$FALHA" = 0 ]

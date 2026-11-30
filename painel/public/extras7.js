@@ -179,6 +179,10 @@ function envMostrarAnalise(id, a, modo, destino) {
       <small>${a.tipo === 'java' ? (a.jar ? `vai publicar ${esc(a.jar)}` : '') : `pasta publicada: ${esc(a.raiz || '(raiz do envio)')}${a.docroot ? ` · raiz pública ${esc(a.docroot)}/` : ''} · ${a.arquivos} arquivo(s), ${envFmt(a.bytes)}`}</small>
       ${a.candidatos && a.candidatos.length > 1 ? `<label class="field">${a.tipo === 'java' ? 'qual .jar' : 'qual pasta'}<select id="env-cand" class="sel-site">${a.candidatos.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
     </div>
+    ${a.tipo === 'java' && a.banco?.tipo === 'mysql' ? `<div class="env-card"><b>Banco de dados</b>
+      <small>O app usa MySQL/MariaDB${a.banco.banco_projeto ? ` (no projeto: ${esc(a.banco.banco_projeto)})` : ''}. Se o site ainda não tiver banco, o painel cria um só dele e entrega ao app: não usa o usuário e a senha do seu PC.</small>
+      <label class="field">dados do banco novo<select id="env-banco" class="sel-site"><option value="">começar vazio${['update', 'create', 'create-drop'].includes(a.banco.ddl) ? ' (o app cria as tabelas sozinho)' : ''}</option></select></label>
+      ${a.banco.ddl && !['update', 'create', 'create-drop'].includes(a.banco.ddl) ? '<small class="hint">Este app não cria as tabelas sozinho (ddl-auto=' + esc(a.banco.ddl) + '): copie os dados de um banco que já tenha as tabelas.</small>' : ''}</div>` : ''}
     ${(a.avisos || []).map(t => `<div class="env-aviso">${esc(t)}</div>`).join('')}
     ${a.montar ? `<div class="env-aviso">Precisa montar no celular (${esc(a.montar)}). Pode levar vários minutos e pesa no aparelho; o recomendado é mandar a pasta pronta (dist/ ou o .jar). Se a montagem falhar, o site continua como está.</div>` : ''}
     ${virar ? `<div class="env-aviso">O site <b>${esc(destino)}</b> hoje é ${site.tipo === 'java' ? 'um app Java' : 'um site web'} e vai virar ${a.tipo === 'java' ? 'um app Java' : 'um site web'}. O conteúdo atual fica guardado (dá para voltar).</div>` : ''}
@@ -188,6 +192,14 @@ function envMostrarAnalise(id, a, modo, destino) {
     <button class="btn btn-sm" id="env-desc">descartar</button></div>
     <div id="env-fim"></div>`;
   let xmx = '200m';
+  if ($('#env-banco')) api('bancos').then(r => {
+    const sel = $('#env-banco'); if (!sel) return;
+    (r.bancos || []).filter(b => !['mysql', 'information_schema', 'performance_schema', 'sys'].includes(b.nome)).forEach(b => {
+      const o = document.createElement('option'); o.value = b.nome; o.textContent = `copiar os dados de ${b.nome} (${b.tabelas} tabelas)`; sel.append(o);
+    });
+    // app que não cria as tabelas: já sugere copiar do banco com o mesmo nome do projeto
+    if (a.banco.ddl && !['update', 'create', 'create-drop'].includes(a.banco.ddl) && [...sel.options].some(o => o.value === a.banco.banco_projeto)) sel.value = a.banco.banco_projeto;
+  }).catch(() => {});
   $('#env-xmx')?.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; xmx = b.dataset.v; $$('#env-xmx .chip').forEach(c => c.classList.toggle('on', c === b)); });
   $('#env-desc').onclick = () => { api('envio_cancelar', { method: 'POST', body: { id } }).catch(() => {}); gavetaPublicar(destino); };
   $('#env-pub').onclick = async () => {
@@ -196,6 +208,7 @@ function envMostrarAnalise(id, a, modo, destino) {
     if (modo === 'novo') corpo.novo_site = destino; else corpo.site = destino;
     const cand = $('#env-cand')?.value; if (cand) corpo[a.tipo === 'java' ? 'jar' : 'raiz'] = cand;
     if ($('#env-apagar')) corpo.apagar_resto = $('#env-apagar').checked;
+    if ($('#env-banco')?.value) corpo.copiar_banco = $('#env-banco').value;
     try {
       const r = await api('envio_publicar', { method: 'POST', body: corpo });
       if (r.montando) return envAcompanhar(id, r.site);

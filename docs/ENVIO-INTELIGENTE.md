@@ -75,6 +75,24 @@ e sem o fim de linha do Windows; o painel avisa que o recomendado é mandar pron
 **O gerenciador de arquivos** (aba Arquivos do site) passa a usar o mesmo envio em partes, no modo "juntar"
 (acrescenta/substitui só os arquivos enviados, não apaga o resto).
 
+## Apps Java com banco de dados (2.5.2)
+
+A maioria dos projetos Spring vem com o banco do PC de quem fez (`localhost`, usuário `root`, a senha do PC) no
+`application.properties`. No celular isso dava `Access denied`, o Spring parava e o vigia religava o app em loop.
+
+- **Na publicação**, o painel lê o `.jar` (o `application.properties`/`.yml` de dentro e os drivers): se o app usa
+  MySQL/MariaDB e o site ainda não tem banco, ele **cria o banco e o usuário do site** (nome do site com `_`, senha
+  aleatória) e entrega ao app pelo `java.env` (`-Dspring.datasource.*`, dialeto MariaDB fixo). Republicar não cria outro.
+- Na tela de publicar dá para escolher **começar vazio** (o app cria as tabelas se usar `ddl-auto=update`) ou **copiar
+  os dados** de um banco que já existe. A cópia contorna um defeito deste MariaDB com nomes de chave estrangeira
+  (`#sql-alter-…`): cria as tabelas sem as chaves, carrega os dados e recria as chaves com nomes novos.
+- App com PostgreSQL: o painel avisa que não vai subir (o celular só tem MariaDB).
+- **O vigia não religa mais em loop**: depois de 3 tentativas em 40 min ele para e o aviso diz o motivo, lido do log
+  (banco recusou, banco não existe, MariaDB fora do ar, PostgreSQL, falta de memória, Java mais novo que o 21, porta em
+  uso, .jar não executável, ou a linha do erro). Ligar o app pelo painel ou publicar de novo volta a vigiar.
+- Pelo terminal do celular: `php ~/painel/api/index.php java-banco SITE [BANCO_PARA_COPIAR]` cria o banco de um app
+  que já está publicado e o reinicia.
+
 ## Fora do escopo
 
 - Sites Node.js rodando como servidor (`node server.js`): o painel só publica a saída estática de projetos Node.

@@ -28,6 +28,7 @@ require __DIR__ . '/vigia.php';
 require __DIR__ . '/acesso.php';
 require __DIR__ . '/manutencao.php';
 require __DIR__ . '/envio.php';
+require __DIR__ . '/java-banco.php';
 
 // Uso pelo terminal:
 //   php index.php gerar-conf        reescreve o painel.conf do nginx
@@ -45,6 +46,12 @@ if (PHP_SAPI === 'cli') {
     }
     elseif ($cmd === 'vigiar') { $r = vigiar(); foreach ($r['novos'] as $a) echo date('Y-m-d H:i:s') . " [{$a['nivel']}] {$a['titulo']}\n"; }
     elseif ($cmd === 'aplicar-redes') { [$ok, $log] = aplicar_redes(redes_config()); echo $ok ? "redes aplicadas\n" : $log; }
+    elseif ($cmd === 'java-banco' && nome_valido($argv[2] ?? '') && is_file(HOME_DIR . "/sites/{$argv[2]}/java.env")) {
+        // php index.php java-banco SITE [BANCO_PARA_COPIAR]  — cria o banco do app (se ainda não tem) e religa
+        try { $m = garantir_banco_java($argv[2], (string)($argv[3] ?? '')); @unlink(HOME_DIR . "/sites/{$argv[2]}/.nao-sobe");
+              rodar('java-app restart ' . escapeshellarg($argv[2]), 60); echo ($m ?: 'o app já tinha banco configurado') . "; app reiniciado\n"; }
+        catch (Throwable $e) { echo 'erro: ' . $e->getMessage() . "\n"; exit(1); }
+    }
     elseif ($cmd === 'envio-finalizar' && isset($argv[2])) { finalizar_montagem((string)$argv[2], (int)($argv[3] ?? 1)); }
     elseif ($cmd === 'deploy' && nome_valido($argv[2] ?? '')) { $r = git_atualizar($argv[2]); echo ($r[0] ? 'ok: ' : 'erro: ') . $r[1] . "\n"; }
     elseif ($cmd === 'reiniciar-celular') {
@@ -849,6 +856,7 @@ case 'java': {
         $op = 'restart';
     }
     if (!in_array($op, ['start', 'stop', 'restart'], true)) erro('Ação inválida.');
+    if ($op !== 'stop') @unlink(HOME_DIR . "/sites/$n/.nao-sobe");   // ligar pelo painel: o vigia volta a cuidar dele
     rodar_solto('java-app ' . $op . ' ' . escapeshellarg($n));
     resposta(['ok' => true, 'msg' => "$n: $op enviado"]);
 }

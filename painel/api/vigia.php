@@ -65,8 +65,25 @@ function vigiar(): array {
             $n = basename(dirname($env)); $pidf = dirname($env) . '/app.pid';
             if (!is_file($pidf)) continue;
             $pid = (int)@file_get_contents($pidf);
-            if ($pid && !file_exists("/proc/$pid")) $add("java:$n", 'critico', "App Java $n caiu",
-                consertar($e, "java:$n", 'java-app start ' . escapeshellarg($n)) ?? 'Já tentei religar há pouco; veja os logs do app.');
+            if ($pid && !file_exists("/proc/$pid")) {
+                // app que não consegue subir: depois de 3 tentativas em 40 min o vigia para de religar e explica o motivo
+                $marca = dirname($env) . '/.nao-sobe';
+                if (is_file($marca)) {
+                    $add("java:$n", 'critico', "App Java $n não sobe", ler_json($marca)['msg'] . ' O vigia parou de religar: corrija e publique de novo, ou ligue pelo painel.');
+                    continue;
+                }
+                $tent = array_values(array_filter($e['java_reinicios'][$n] ?? [], fn($t) => $t > time() - 2400));
+                $diag = java_diagnostico($n);
+                if (count($tent) >= 3) {
+                    gravar_json($marca, $diag + ['quando' => date('c')]); unset($e['java_reinicios'][$n]);
+                    $add("java:$n", 'critico', "App Java $n não sobe", $diag['msg'] . ' O vigia parou de religar depois de 3 tentativas.');
+                    continue;
+                }
+                $r = consertar($e, "java:$n", 'java-app start ' . escapeshellarg($n));
+                if ($r) $tent[] = time();
+                $e['java_reinicios'][$n] = $tent;
+                $add("java:$n", 'critico', "App Java $n caiu", ($r ?? 'Já tentei religar há pouco.') . ' Motivo provável: ' . $diag['msg']);
+            }
             elseif ($pid && filemtime($pidf) < time() - 300) {
                 $p = ler_ini_java($n); if ($p && !porta_aberta($p)) $add("java-lento:$n", 'aviso', "App Java $n não responde", 'Está rodando há mais de 5 min mas não abriu a porta. Veja os logs.');
             }
