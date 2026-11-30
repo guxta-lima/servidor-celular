@@ -242,6 +242,7 @@ public partial class PaginaInstalar : Page
                 B.Cabecalho(SymbolRegular.ErrorCircle24, B.Vermelho, "Não terminou", r.Erro),
                 B.Botoes(
                     B.Botao("Tentar de novo", SymbolRegular.ArrowClockwise24, () => { _resultado = null; _chave = ""; Sub.Text = ""; Escolhas(); }, ControlAppearance.Primary),
+                    B.Botao("Começar do zero neste aparelho", SymbolRegular.ArrowReset24, () => ComecarDoZeroUi.Abrir(() => { _resultado = null; _chave = ""; Sub.Text = ""; Escolhas(); })),
                     B.Botao("Abrir pasta dos registros", SymbolRegular.FolderOpen24, () => Processo.Abrir(Caminhos.Logs)))),
                 (Brush)FindResource("VermelhoFundo")));
             App.Avisar("Instalação não terminou", r.Erro, System.Windows.Forms.ToolTipIcon.Warning);

@@ -33,7 +33,7 @@ que qualquer pessoa consiga: baixar um `Setup.exe`, clicar em avançar, plugar o
 | **Painel** | o painel web do servidor escolhido, dentro da janela (WebView2) |
 | **Tela** | espelhar e controlar o celular pelo cabo ou Wi-Fi (scrcpy) |
 | **Limpeza de apps** | escaneia o aparelho e lista **todos** os apps em grupos (recomendado tirar, só para servidor, instalados por você, outros do sistema, protegidos). Você marca app por app, ou usa **Marcar recomendados** / **Marcar tudo que dá para tirar** / **Desmarcar tudo**, com busca e filtro. Também devolve os que saíram antes |
-| **Ferramentas** | a limpeza em destaque; terminal do celular (ADB) e reiniciar; SSH e avisos; pastas de backups, dados e registros |
+| **Ferramentas** | a limpeza em destaque; terminal do celular (ADB), reiniciar e **começar do zero neste aparelho** (apaga os arquivos de uma instalação que parou no meio e os downloads do PC; com confirmação "APAGAR", também o servidor e os apps dele; o aparelho sai da lista); SSH e avisos; pastas de backups, dados e registros |
 | **Dependências** | o que o PC tem e o que falta (ADB, scrcpy, WebView2, cliente SSH, driver USB Samsung) com botão "instalar o que falta" |
 
 **Como a limpeza decide e protege:**

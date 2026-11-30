@@ -28,6 +28,7 @@ public partial class PaginaFerramentas : Page
         var cabo = Secao("Celular no cabo");
         Item(cabo, SymbolRegular.Phone24, "Terminal do celular (ADB)", "Linha de comando do Android pelo cabo. Para quem sabe o que está fazendo.", "Abrir", AdbShell);
         Item(cabo, SymbolRegular.Power24, "Reiniciar o celular", "Reinicia o aparelho pelo cabo. O servidor volta sozinho em 1 a 2 minutos.", "Reiniciar", Reiniciar);
+        Item(cabo, SymbolRegular.ArrowReset24, "Começar do zero neste aparelho", "Limpa o que o app criou no aparelho: arquivos de uma instalação que parou no meio, os downloads no PC e, se quiser, o servidor e os apps dele.", "Limpar…", () => ComecarDoZeroUi.Abrir());
 
         var srv = Secao("Servidor");
         Item(srv, SymbolRegular.WindowConsole20, "Terminal SSH do servidor", "Entra no Linux do celular (Termux) pela rede, com a chave criada na instalação.", "Abrir SSH", Ssh);

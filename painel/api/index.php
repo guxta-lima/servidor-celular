@@ -46,6 +46,21 @@ if (PHP_SAPI === 'cli') {
     }
     elseif ($cmd === 'vigiar') { $r = vigiar(); foreach ($r['novos'] as $a) echo date('Y-m-d H:i:s') . " [{$a['nivel']}] {$a['titulo']}\n"; }
     elseif ($cmd === 'aplicar-redes') { [$ok, $log] = aplicar_redes(redes_config()); echo $ok ? "redes aplicadas\n" : $log; }
+    elseif ($cmd === 'senha-inicial') {
+        // SENHA_NOVA=… php index.php senha-inicial — instalar de novo (ex.: "Tentar de novo" no app) gera uma senha inicial
+        // nova, e é ela que o PC mostra. Enquanto ninguém fez o primeiro acesso (só existe o root, ainda com a senha
+        // inicial antiga), o root passa a usar a nova. Depois do primeiro acesso, não mexe em nada.
+        $nova = (string)getenv('SENHA_NOVA');
+        $velha = SENHA_INICIAL !== '' ? SENHA_INICIAL : trim((string)@file_get_contents(DATA . '/senha-inicial.txt'));
+        if ($nova === '' || $nova === $velha) { echo "senha inicial sem mudança\n"; exit; }
+        $us = usuarios();
+        if (array_keys($us) !== ['root'] || !password_verify($velha, (string)($us['root']['hash'] ?? ''))) { echo "primeiro acesso já feito: senha mantida\n"; exit(2); }
+        $us['root']['hash'] = password_hash($nova, PASSWORD_DEFAULT); salvar_usuarios($us);
+        $f = HOME_DIR . '/painel/config.env';
+        file_put_contents($f, preg_replace_callback('/^SENHA_INICIAL=.*$/m', fn() => 'SENHA_INICIAL=' . $nova, (string)file_get_contents($f)));
+        @unlink(DATA . '/senha-inicial.txt');
+        echo "senha inicial atualizada (a que o PC mostrou)\n";
+    }
     elseif ($cmd === 'java-banco' && nome_valido($argv[2] ?? '') && is_file(HOME_DIR . "/sites/{$argv[2]}/java.env")) {
         // php index.php java-banco SITE [BANCO_PARA_COPIAR]  — cria o banco do app (se ainda não tem) e religa
         try { $m = garantir_banco_java($argv[2], (string)($argv[3] ?? '')); @unlink(HOME_DIR . "/sites/{$argv[2]}/.nao-sobe");

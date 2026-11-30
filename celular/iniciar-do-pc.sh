@@ -37,6 +37,9 @@ chmod 600 "$HOME/.config/servidor-celular.env"
 set +e
 bash "$HOME/servidor-celular/celular/instalar.sh"
 R=$?
+# instalou de novo por cima ("Tentar de novo"): o PC gerou e vai mostrar uma senha inicial nova; se ninguém fez o
+# primeiro acesso ainda, o root passa a usar ela (antes ficava a da primeira tentativa e a mostrada não entrava)
+[ -n "$SENHA_INICIAL" ] && SENHA_NOVA="$SENHA_INICIAL" php "$HOME/painel/api/index.php" senha-inicial 2>/dev/null || true
 IP=$(bash "$HOME/servidor-celular/celular/bin/ip-local" 2>/dev/null || true)
 {
   echo "resultado=$R"

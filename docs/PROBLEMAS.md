@@ -7,6 +7,10 @@ O diário completo, com a causa de cada erro, está em [HISTORICO.md](HISTORICO.
 | Sintoma | Causa | Solução |
 |---|---|---|
 | `pkg` falha com erro de certificado | relógio do celular errado (ex.: ano 2015) | ligar data/hora automática; conferir com `date` |
+| Termux mostra `iniciar.sh: 7: Syntax error: redirection unexpected` e a instalação nunca começa | Termux novo: o `sh` não é o bash (até a 2.5.2 o app mandava rodar com `sh`) | a 2.5.3 roda com `bash`; à mão: `bash /sdcard/Download/servidor-celular/iniciar.sh` |
+| "Não terminou (código 1)" no fim da instalação, IP vazio; o PC não abre o painel (conexão fechada) | Android 11+: o Termux não pode usar `ifconfig` (`Permission denied`); a rede de casa ficava `192.168.0.0/24` | a 2.5.3 lê o IP com `ip-local` e corrige a rede de casa; à mão: ajustar a rede em Segurança → Rede local |
+| A senha inicial mostrada pelo app não entra | instalou de novo por cima ("Tentar de novo"): o app gerou uma senha nova e o celular ficou com a da 1ª tentativa | a 2.5.3 troca a senha do `root` pela nova enquanto ninguém fez o primeiro acesso |
+| Instalação ficou pela metade e quero recomeçar | sobras da tentativa anterior | app do Windows → Ferramentas → **Começar do zero neste aparelho** (ou o botão na tela "Não terminou") |
 | Chave SSH pede senha que você não pôs | PowerShell passou `-N '""'` literalmente | gerar a chave no Git Bash com `-N ""`; tirar a senha com `ssh-keygen -p` |
 | `Permission denied (publickey)` com chave copiada do Windows | `\r` no fim da linha | `tr -d '\r' < chave.pub >> ~/.ssh/authorized_keys` |
 | `adb` mostra `offline` / some | cabo/adbd instável (comum em aparelhos velhos) | `adb kill-server`, trocar porta/cabo, religar a Depuração USB; passar para `adb tcpip 5555` |
