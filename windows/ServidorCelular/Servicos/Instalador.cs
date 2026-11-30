@@ -188,7 +188,7 @@ public class Instalador(string serial, InfoCelular info)
             await Task.Delay(3000, ct);
             await Adb.Shell(serial, "input keyevent 3; am start -n com.termux/.app.TermuxActivity", 15_000, ct);
             for (int s = 0; s < 35; s++) { await Task.Delay(1000, ct); Progresso?.Invoke(4, 0.08 + s / 35.0 * 0.04, "Esperando o Termux preparar o ambiente…"); }
-            await Adb.Shell(serial, "input text \"sh%s/sdcard/Download/servidor-celular/iniciar.sh\"; input keyevent 66", 15_000, ct);
+            await Adb.Shell(serial, "input text \"bash%s/sdcard/Download/servidor-celular/iniciar.sh\"; input keyevent 66", 15_000, ct);
             P(4, 0.12, "Instalando dentro do celular (10 a 30 min). Dá para acompanhar na tela do celular.");
 
             var fim = DateTime.Now.AddMinutes(45); var ultima = ""; var pronto = ""; var inicio = DateTime.Now; var avisou = false;
@@ -205,7 +205,7 @@ public class Instalador(string serial, InfoCelular info)
                 if (l.Length == 0 && passou > 3 && !avisou)
                 {
                     avisou = true;
-                    L("O instalador ainda não começou. Se o Termux pedir algo, toque na tela dele; se não abriu, abra o Termux e digite: sh /sdcard/Download/servidor-celular/iniciar.sh");
+                    L("O instalador ainda não começou. Se o Termux pedir algo, toque na tela dele; se não abriu, abra o Termux e digite: bash /sdcard/Download/servidor-celular/iniciar.sh");
                 }
             }
 

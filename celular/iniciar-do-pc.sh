@@ -1,6 +1,9 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Chamado pelo instalador do PC (instalador/instalar-no-celular.ps1), dentro do Termux:
-#   sh /sdcard/Download/servidor-celular/iniciar.sh
+# Chamado pelo instalador do PC (app do Windows ou instalador/instalar-no-celular.ps1), dentro do Termux:
+#   bash /sdcard/Download/servidor-celular/iniciar.sh
+# Precisa do bash (usa "exec > >(tee …)"). No Termux novo o "sh" é outro shell e dava "Syntax error: redirection
+# unexpected" na linha do tee: se alguém rodar com sh, recomeça sozinho no bash.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 # Extrai o projeto, grava as senhas geradas pelo PC, instala tudo e deixa um "pronto.txt" para o PC ler.
 SRC=/sdcard/Download/servidor-celular
 LOG=$SRC/instalacao.log

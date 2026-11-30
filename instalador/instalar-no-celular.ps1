@@ -205,7 +205,7 @@ Sh 'am start -n com.termux.boot/.BootActivity' | Out-Null; Start-Sleep 3
 Sh 'input keyevent 3; am start -n com.termux/.app.TermuxActivity' | Out-Null
 Write-Host 'Esperando o Termux terminar a primeira abertura (até ~40 s)…'
 Start-Sleep 35
-Sh 'input text "sh%s/sdcard/Download/servidor-celular/iniciar.sh"; input keyevent 66' | Out-Null
+Sh 'input text "bash%s/sdcard/Download/servidor-celular/iniciar.sh"; input keyevent 66' | Out-Null
 Write-Host 'Instalando dentro do celular (10 a 30 min, depende da internet e do aparelho). Pode acompanhar na tela do celular.'
 $fim = (Get-Date).AddMinutes(45); $ultima = ''
 while ((Get-Date) -lt $fim) {
@@ -216,7 +216,7 @@ while ((Get-Date) -lt $fim) {
   if ($l -and $l -ne $ultima) { Write-Host "  … $l"; $ultima = $l }
   if (-not $l -and (Get-Date) -gt $fim.AddMinutes(-42)) {
     Aviso 'O instalador ainda não começou. Se o Termux pedir algo, toque na tela dele; se não abriu, abra o Termux e digite:'
-    Write-Host '      sh /sdcard/Download/servidor-celular/iniciar.sh'
+    Write-Host '      bash /sdcard/Download/servidor-celular/iniciar.sh'
   }
 }
 
