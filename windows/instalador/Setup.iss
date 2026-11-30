@@ -77,10 +77,42 @@ begin
     or RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', v) and (v <> '') and (v <> '0.0.0.0'));
 end;
 
-// o app fica rodando na bandeja: fecha antes de atualizar
+// O ADB que o app usa (e o do espelhador) fica rodando sozinho depois que o app fecha, segurando o adb.exe da pasta do
+// app: a atualização não conseguia trocar o arquivo e desistia (acontecia sempre que havia um celular no cabo).
+// Desliga só os ADBs do próprio app, do jeito normal (kill-server), sem mexer em ADB de outros programas.
+procedure PararAdbDoApp;
+var r: Integer; base: String; f: TFindRec;
+begin
+  base := ExpandConstant('{localappdata}\Programs\ServidorCelular\ferramentas\');
+  if FileExists(base + 'platform-tools\adb.exe') then
+    Exec(base + 'platform-tools\adb.exe', 'kill-server', '', SW_HIDE, ewWaitUntilTerminated, r);
+  // o espelhador vem numa pasta com a versão no nome (scrcpy-win64-vX.Y.Z)
+  if FindFirst(base + 'scrcpy\scrcpy-win64-*', f) then
+  try
+    repeat
+      if FileExists(base + 'scrcpy\' + f.Name + '\adb.exe') then
+        Exec(base + 'scrcpy\' + f.Name + '\adb.exe', 'kill-server', '', SW_HIDE, ewWaitUntilTerminated, r);
+    until not FindNext(f);
+  finally
+    FindClose(f);
+  end;
+  Exec('taskkill.exe', '/IM scrcpy.exe /F', '', SW_HIDE, ewWaitUntilTerminated, r);
+end;
+
+// o app fica rodando na bandeja: fecha antes de atualizar (e o ADB que ele deixou ligado)
 function InitializeSetup: Boolean;
 var r: Integer;
 begin
   Exec('taskkill.exe', '/IM ServidorCelular.exe /F', '', SW_HIDE, ewWaitUntilTerminated, r);
+  PararAdbDoApp;
   Result := True;
+end;
+
+// de novo logo antes de copiar os arquivos: a pessoa pode ter aberto o app enquanto o assistente estava na tela
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var r: Integer;
+begin
+  Exec('taskkill.exe', '/IM ServidorCelular.exe /F', '', SW_HIDE, ewWaitUntilTerminated, r);
+  PararAdbDoApp;
+  Result := '';
 end;
