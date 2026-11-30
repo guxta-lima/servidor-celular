@@ -131,6 +131,56 @@ public partial class PaginaInicio : Page
 
     void Navegador_Click(object s, RoutedEventArgs e) => Processo.AbrirUrl(((Servidor)((FrameworkElement)s).Tag).Url);
 
+    /// <summary>Gera uma senha nova para um usuário do painel e grava no servidor pelo SSH (e destrava o login).</summary>
+    async void NovoLogin_Click(object s, RoutedEventArgs e)
+    {
+        var sv = (Servidor)((FrameworkElement)s).Tag;
+        var botao = (System.Windows.Controls.Control)s; botao.IsEnabled = false;
+        try
+        {
+            if (!sv.TemAcessoSsh && !await EditarAcessoSsh(sv)) return;
+            Ui.Aviso("Conectando…", $"Lendo os usuários do painel de {sv.Nome}.", ControlAppearance.Info, 3);
+            var usuarios = await NovoLogin.Listar(sv);
+            var lista = new System.Windows.Controls.ComboBox { Margin = new Thickness(0, 6, 0, 0), MinWidth = 300 };
+            foreach (var u in usuarios) lista.Items.Add($"{u.Nome}  ({(u.Papel == "admin" ? "administrador" : u.Papel)}{(u.Ativo ? "" : ", desativado")})");
+            lista.SelectedIndex = 0;
+            var p = B.Pilha(
+                B.T("Troca a senha de um usuário que já existe no painel (não cria usuário novo): gera uma senha forte, grava direto no servidor e testa o login. A senha atual dele para de valer, e o login é destravado se estava bloqueado por tentativas erradas.", "Texto"),
+                B.T("Usuário", "Rotulo"), lista);
+            ((FrameworkElement)p.Children[0]).Margin = new Thickness(0, 0, 0, 12);
+            ((System.Windows.Controls.TextBlock)p.Children[0]).TextWrapping = TextWrapping.Wrap;
+            p.Width = 440;
+            if (!await Ui.Dialogo($"Novo login · {sv.Nome}", p, "Gerar e enviar")) return;
+            var usuario = usuarios[Math.Max(0, lista.SelectedIndex)].Nome;
+            // validação: gerou há pouco para o mesmo login? usa aquela (cada geração derruba a anterior)
+            if (NovoLogin.UltimaGeracao(sv, usuario) is { } antes && antes > DateTime.Now.AddMinutes(-15)
+                && !await Ui.Confirmar("Já gerou uma senha agora há pouco",
+                    $"Você gerou uma senha nova para {usuario} em {sv.Nome} há {Math.Max(1, (int)(DateTime.Now - antes).TotalMinutes)} min. Use aquela: gerar outra faz a anterior parar de valer. Gerar outra mesmo assim?",
+                    "Gerar outra", true))
+                return;
+            var senha = await NovoLogin.Gerar(sv, usuario);
+            var teste = await NovoLogin.Testar(sv, usuario, senha);
+
+            var campo = new TextBox { Text = $"usuário: {usuario}\nsenha: {senha}", IsReadOnly = true, AcceptsReturn = true, FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas"), FontSize = 15, Margin = new Thickness(0, 8, 0, 8) };
+            var r = B.Pilha(
+                B.T(teste switch
+                {
+                    NovoLogin.Teste.Funciona => $"✔ Login testado: já está valendo em {sv.Nome}. Guarde a senha: ela não fica salva neste PC.",
+                    NovoLogin.Teste.PedeCodigo => $"✔ Senha testada em {sv.Nome}. Este usuário usa login em duas etapas: na hora de entrar, digite também o código do app autenticador.",
+                    NovoLogin.Teste.SemResposta => $"A senha foi gravada em {sv.Nome}, mas não consegui testar o login agora (o painel não respondeu em {sv.Url}). Tente entrar com ela.",
+                    _ => $"A senha foi gravada, mas o teste de login não passou. Tente entrar com ela; se não der, gere de novo.",
+                }, "Texto"),
+                campo,
+                B.Botoes(B.Botao("Copiar a senha", SymbolRegular.Copy24, () => { Clipboard.SetText(senha); Ui.Aviso("Senha copiada", "", ControlAppearance.Success, 3); }),
+                         B.Botao("Copiar usuário e senha", SymbolRegular.Copy24, () => { Clipboard.SetText($"{usuario}\n{senha}"); Ui.Aviso("Copiado", "", ControlAppearance.Success, 3); })));
+            ((System.Windows.Controls.TextBlock)r.Children[0]).TextWrapping = TextWrapping.Wrap;
+            r.Width = 440;
+            if (await Ui.Dialogo($"Login novo · {sv.Nome}", r, "Abrir o painel")) AbrirPainel_Click(s, e);
+        }
+        catch (Exception x) { Ui.Erro("Novo login", x); }
+        finally { botao.IsEnabled = true; }
+    }
+
     async void Remover_Click(object s, RoutedEventArgs e)
     {
         var sv = (Servidor)((FrameworkElement)s).Tag;

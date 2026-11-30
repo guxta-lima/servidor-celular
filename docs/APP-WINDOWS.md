@@ -27,7 +27,7 @@ que qualquer pessoa consiga: baixar um `Setup.exe`, clicar em avançar, plugar o
 
 | Tela | O que faz |
 |---|---|
-| **Início** | seus servidores em cartões (online/offline, tempo de resposta), atalhos para painel e sites |
+| **Início** | seus servidores em cartões (online/offline, tempo de resposta), atalhos para painel e sites; **Novo login** em cada servidor: troca a senha de um usuário que já existe no painel (não cria usuário), grava pelo SSH, destrava o login bloqueado por tentativas erradas e testa se entra; avisa se já gerou uma senha para o mesmo login nos últimos 15 min |
 | **Celular** | todos os aparelhos plugados (escolha um) e os dados do escolhido: modelo, Android, armazenamento, RAM, bateria, se já tem o servidor. Avisa: depuração USB desligada, "toque em Permitir", iPhone não suportado, **armazenamento cheio → recomenda formatar** |
 | **Instalar** | se o aparelho parece o **celular do dia a dia** (WhatsApp, banco… ou 25+ apps seus), mostra um alerta, começa a limpeza em "Nenhuma" e pede confirmação antes de instalar. Assistente em etapas: verificação → limpeza (seguro/servidor/nenhuma, com a lista) → apps → ajustes → instalação dentro do Termux (progresso ao vivo) → pronto (endereço e senha) |
 | **Painel** | o painel web do servidor escolhido, dentro da janela (WebView2) |

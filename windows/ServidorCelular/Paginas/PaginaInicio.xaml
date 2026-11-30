@@ -160,6 +160,7 @@
                 <WrapPanel>
                   <ui:Button Content="Abrir painel" Icon="{ui:SymbolIcon Globe24}" Appearance="Primary" Margin="0,0,6,0" Tag="{Binding}" Click="AbrirPainel_Click" />
                   <ui:Button Content="Navegador" Icon="{ui:SymbolIcon Open24}" Margin="0,0,6,0" Tag="{Binding}" Click="Navegador_Click" />
+                  <ui:Button Content="Novo login" Icon="{ui:SymbolIcon Password24}" ToolTip="Gera uma senha nova para um usuário do painel e grava direto no servidor" Margin="0,0,6,0" Tag="{Binding}" Click="NovoLogin_Click" />
                   <ui:Button Icon="{ui:SymbolIcon Key24}" ToolTip="Acesso SSH (para copiar o backup)" AutomationProperties.Name="Acesso SSH" Appearance="Transparent" Margin="0,0,2,0" Tag="{Binding}" Click="AcessoSsh_Click">
                     <ui:Button.Style>
                       <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
