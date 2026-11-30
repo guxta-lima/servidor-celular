@@ -54,5 +54,5 @@ Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para ca
 | Painel do tablet "offline" | Android 14 esconde /proc e a bateria | resolvido (2.5.4) |
 | Bateria sem leitura; modo-bateria achava 100% e fora da tomada | idem | resolvido com Termux:API (2.5.4), **falta o instalador pôr o Termux:API** |
 | Tela remota 502 no tablet | droidVNC-NG não instalado | **pendente** (item 2) |
-| `tablet.lab.savix.ia.br` sem DNS | registro não salvo no Registro.br | **pendente**: o app poderia conferir o DNS e explicar o passo |
+| `tablet.lab.savix.ia.br` sem DNS | registro não salvo no Registro.br | DNS publicado em 29/11 à noite; **conferir o HTTPS** (ainda sem certificado logo depois). O app poderia conferir o DNS e explicar o passo |
 | App Java em loop de reinício | banco e credenciais do PC | resolvido: banco automático + diagnóstico (2.5.2) |
