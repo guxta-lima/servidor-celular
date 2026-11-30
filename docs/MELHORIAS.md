@@ -1,0 +1,53 @@
+# Melhorias pendentes
+
+Lista viva. Cada erro que aparece num aparelho vira um item aqui, e só sai quando a ferramenta resolve sozinha
+(sem alguém mexer no aparelho com as mãos).
+
+## Princípio
+
+O A5 funciona porque foi configurado à mão, passo a passo. A ferramenta (app do Windows + instalador) tem de
+fazer **tudo** o que foi feito à mão, em qualquer Android, principalmente nos novos (10 a 14), que bloqueiam mais coisas.
+
+## Para 30/11/2026
+
+### 1. Testes gerais em todos os aparelhos
+- Rodar `testes/testar-servidor.sh --completo` no A5 e no tablet (Tab A8, Android 14).
+- Passar por todas as telas do painel, do app do Windows e do app Android em cada aparelho.
+- Cada falha vira um item na lista "Erros já vistos" abaixo, com a causa e o que a ferramenta deve fazer.
+
+### 2. Instalação completa feita pela ferramenta (o que foi feito à mão no A5)
+- **Tela remota:** instalar o droidVNC-NG pelo ADB e dar as permissões dele (acessibilidade, captura de tela,
+  iniciar com o aparelho). Hoje o tablet dá *502 Bad Gateway* em "abrir tela remota" porque o app não existe lá.
+- **Termux:API:** instalar sempre, da mesma fonte do Termux (GitHub). Sem ele, Android 10+ não informa bateria.
+- **Termux:Boot**, trava de energia, otimização de bateria desligada, "manter tela" — conferir que tudo isso
+  é feito e verificado pelo instalador, e não só no A5.
+- No fim da instalação, uma lista de conferência que testa cada item e diz o que faltou.
+
+### 3. Ligar, desligar e reiniciar o servidor pelo próprio aparelho
+- No app Android (e no painel): botões para parar, ligar e reiniciar o servidor (nginx, PHP, banco, apps Java,
+  túnel) sem desligar o celular.
+- Mostrar o estado de cada parte e quanto tempo levou para voltar.
+
+### 4. Notificações mais precisas
+- Revisar os alertas do vigia e do app: menos alarme falso, mensagem dizendo a causa provável e o que fazer.
+- Não avisar de bateria/CPU quando o Android não deixa ler (Android 10+ sem Termux:API).
+
+### 5. Desempenho em geral
+- Painel: tempo de resposta do `status` (é chamado a cada 3 s), tamanho dos arquivos JS/CSS, cache.
+- Aparelho: uso de CPU e memória dos serviços em repouso; vigia e modo-bateria leves.
+- App do Windows: tempo de abertura e de leitura dos cartões.
+
+## Erros já vistos (causa → o que a ferramenta deve fazer)
+
+| Erro | Causa | Situação |
+|---|---|---|
+| Instalação cortada deixava lixo e falhava de novo | estado da instalação anterior ficava no aparelho | resolvido: "Começar do zero" (2.5.3) |
+| Script de instalação com erro de sintaxe no Android 14 | `sh` do Termux não é bash | resolvido (2.5.3) |
+| IP e rede da casa errados no Android 14 | `ifconfig`/`ip` negados | resolvido: `ip-local` (2.5.3) |
+| Senha inicial não valia depois de "Tentar de novo" | instalar de novo gerava outra senha | resolvido: `senha-inicial` (2.5.3) |
+| "Muitas tentativas" travando o login | bloqueio por tentativas erradas | resolvido: "Novo login" destrava (2.5.4) |
+| Painel do tablet "offline" | Android 14 esconde /proc e a bateria | resolvido (2.5.4) |
+| Bateria sem leitura; modo-bateria achava 100% e fora da tomada | idem | resolvido com Termux:API (2.5.4), **falta o instalador pôr o Termux:API** |
+| Tela remota 502 no tablet | droidVNC-NG não instalado | **pendente** (item 2) |
+| `tablet.lab.savix.ia.br` sem DNS | registro não salvo no Registro.br | **pendente**: o app poderia conferir o DNS e explicar o passo |
+| App Java em loop de reinício | banco e credenciais do PC | resolvido: banco automático + diagnóstico (2.5.2) |
