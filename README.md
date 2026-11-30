@@ -8,7 +8,7 @@ sozinho** e não precisa de root.
 
 [![Android 7+](https://img.shields.io/badge/Android-7%2B-3fb950?logo=android&logoColor=white)](docs/INSTALAR.md)
 [![sem root](https://img.shields.io/badge/root-não%20precisa-39c5cf)](docs/INSTALAR.md)
-[![versão](https://img.shields.io/badge/versão-2.0-a371f7)](docs/HISTORICO.md)
+[![versão](https://img.shields.io/github/v/release/guxta-lima/servidor-celular?label=versão&color=a371f7)](https://github.com/guxta-lima/servidor-celular/releases/latest)
 [![testes](https://img.shields.io/badge/testes-passando-3fb950)](testes/testar-servidor.sh)
 [![instalação](https://img.shields.io/badge/instalação-10%20etapas-d29922)](#-instalação-em-10-etapas)
 [![app Windows](https://img.shields.io/badge/app-Windows%2010%2F11-0078d4?logo=windows&logoColor=white)](#-app-para-windows)
