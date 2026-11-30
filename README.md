@@ -12,6 +12,7 @@ sozinho** e não precisa de root.
 [![testes](https://img.shields.io/badge/testes-passando-3fb950)](testes/testar-servidor.sh)
 [![instalação](https://img.shields.io/badge/instalação-10%20etapas-d29922)](#-instalação-em-10-etapas)
 [![app Windows](https://img.shields.io/badge/app-Windows%2010%2F11-0078d4?logo=windows&logoColor=white)](#-app-para-windows)
+[![licença MIT](https://img.shields.io/badge/licença-MIT-3fb950)](LICENSE)
 
 **[⬇ Baixar o app para Windows](https://github.com/guxta-lima/servidor-celular/releases/latest)** ·
 **[▶ Ver a demonstração do painel](https://guxta-lima.github.io/servidor-celular/demo/)** ·
@@ -187,5 +188,9 @@ gera as senhas e as entrega só para você.
 - 2 GB de RAM aguentam alguns sites e **um** app Spring Boot (~180 MB) com folga.
 - O reinício remoto pela tela precisa do celular na tomada (tela preta ligada).
 - Cada pedido vai até o ponto de entrada (Cloudflare ou VPS) e volta. Escolha um perto de quem acessa.
+
+## 📄 Licença
+
+Código aberto sob a [licença MIT](LICENSE): pode usar, copiar, modificar e distribuir, inclusive para fins comerciais, mantendo o aviso de copyright.
 
 <div align="center"><sub>Feito com um Galaxy A5 2016 que ia para a gaveta. ♻️</sub></div>
