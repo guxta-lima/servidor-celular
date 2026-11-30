@@ -38,6 +38,37 @@ public static class DiagnosticoUi
             if (consertaveis.Count > 0)
                 botoes.Children.Add(B.Botao("Consertar o que faltar", SymbolRegular.Wrench24, () => Consertar(consertaveis), ControlAppearance.Primary));
             botoes.Children.Add(B.Botao("Conferir de novo", SymbolRegular.ArrowClockwise24, Conferir));
+            // aparelho longe do PC: o ADB vai pela depuração sem fio do próprio aparelho
+            if (!itens.Any(i => i.Grupo == "Aparelho" && i.Estado == EstadoItem.Ok && (i.Nome.StartsWith("Cabo") || i.Nome.StartsWith("Sem cabo"))) && sv.TemAcessoSsh)
+                botoes.Children.Add(B.Botao("Conectar sem cabo", SymbolRegular.Wifi124, MostrarSemFio));
+        }
+
+        void MostrarSemFio()
+        {
+            botoes.Children.Clear(); lista.Children.Clear();
+            estado.Text = "Conectar sem cabo (pelo Wi-Fi do aparelho)";
+            var passos = B.T(
+                "Funciona com o aparelho em qualquer lugar, desde que esteja num Wi-Fi e com o servidor no ar.\n\n" +
+                "No aparelho:\n1. Configurações → Opções do desenvolvedor → Depuração sem fio → ligue.\n" +
+                "2. Só na primeira vez: toque em \"Parear dispositivo com código de pareamento\" e digite abaixo o código de 6 dígitos (deixe a janela do código aberta).\n\n" +
+                "Nas outras vezes, basta ligar a Depuração sem fio e clicar em Conectar, sem código.", "Texto");
+            passos.TextWrapping = TextWrapping.Wrap;
+            var codigo = new Wpf.Ui.Controls.TextBox { PlaceholderText = "código de 6 dígitos (só na primeira vez)", MaxLength = 6, Margin = new Thickness(0, 10, 0, 0), Width = 320, HorizontalAlignment = HorizontalAlignment.Left };
+            lista.Children.Add(passos); lista.Children.Add(codigo);
+            botoes.Children.Add(B.Botao("Conectar", SymbolRegular.PlugConnected24, async () =>
+            {
+                botoes.IsEnabled = false;
+                estado.Text = "Conectando pelo Wi-Fi do aparelho (na primeira vez instala as ferramentas: pode levar 1 a 2 min)…";
+                try
+                {
+                    var erro = await Diagnostico.ConectarSemFio(sv, codigo.Text, cts.Token);
+                    if (erro == null) { botoes.IsEnabled = true; await Conferir(); return; }
+                    estado.Text = erro;
+                }
+                catch (Exception e) { estado.Text = "Não conectei: " + e.Message; }
+                botoes.IsEnabled = true;
+            }, ControlAppearance.Primary));
+            botoes.Children.Add(B.Botao("Voltar", SymbolRegular.ArrowLeft24, Conferir));
         }
 
         async Task Consertar(List<ItemDiagnostico> itens)
@@ -76,6 +107,8 @@ public static class DiagnosticoUi
         _ = Comecar();
         await Ui.Dialogo($"Diagnóstico · {sv.Nome}", corpo, "Fechar");
         cts.Cancel();
+        // fecha o ADB sem cabo no aparelho: no Android 12+ processos a mais no Termux podem derrubar o servidor
+        if (Diagnostico.ConectadoSemFio(sv)) await Diagnostico.DesconectarSemFio(sv);
     }
 
     static UIElement Linha(ItemDiagnostico i)

@@ -34,6 +34,73 @@ public static partial class Diagnostico
     const string Vnc = "net.christianbeier.droidvnc_ng";
     const string Repo = "guxta-lima/servidor-celular";
 
+    static Diagnostico() { Adb.SshRodar = Ssh; }   // o ADB sem cabo manda os comandos pelo SSH do servidor
+
+    // ------------------------------------------------------------------ ADB sem cabo (depuração sem fio)
+
+    static readonly Dictionary<string, string> SemFio = [];   // Url do servidor → serial "wifi:IP:PORTA"
+    public static bool ConectadoSemFio(Servidor sv) { lock (SemFio) return SemFio.ContainsKey(sv.Url); }
+
+    /// <summary>
+    /// Liga o ADB sem cabo: o Termux do aparelho pareia com a depuração sem fio do próprio Android (código de 6 dígitos
+    /// que a pessoa vê na tela, só na primeira vez) e conecta. Daí em diante o diagnóstico confere e conserta os apps
+    /// e as permissões como se o aparelho estivesse no cabo. Devolve null se conectou, ou o motivo de não ter conectado.
+    /// </summary>
+    public static async Task<string?> ConectarSemFio(Servidor sv, string codigo, CancellationToken ct = default)
+    {
+        codigo = new string(codigo.Where(char.IsDigit).ToArray());
+        var script = $$"""
+            CODIGO='{{codigo}}'
+            [ "$(getprop ro.build.version.sdk)" -ge 30 ] 2>/dev/null || { echo "ERRO=android-antigo"; exit 0; }   # depuração sem fio: Android 11+
+            if ! command -v adb >/dev/null; then
+              pkg install -y android-tools >/dev/null 2>&1 || apt-get install -y -q android-tools >/dev/null 2>&1
+              if ! command -v adb >/dev/null; then   # espelho de pacotes fora do ar (ex.: erro 429): usa o oficial do Termux
+                cp $PREFIX/etc/apt/sources.list $PREFIX/etc/apt/sources.list.antes-adb 2>/dev/null
+                echo "deb https://packages-cf.termux.dev/apt/termux-main stable main" > $PREFIX/etc/apt/sources.list
+                apt-get update -q >/dev/null 2>&1; apt-get install -y -q android-tools >/dev/null 2>&1
+              fi
+            fi
+            command -v adb >/dev/null || { echo "ERRO=sem-adb"; exit 0; }
+            IP=$(ip-local 2>/dev/null); [ -n "$IP" ] || { echo "ERRO=sem-ip"; exit 0; }
+            PORTAS=$(php -r '$ip=$argv[1]; for($p=30000;$p<=49999;$p++){ $s=@fsockopen($ip,$p,$e,$m,0.05); if($s){ echo "$p "; fclose($s);} }' "$IP")
+            [ -n "$PORTAS" ] || { echo "ERRO=sem-depuracao"; exit 0; }
+            adb start-server >/dev/null 2>&1
+            conecta() { for p in $PORTAS; do [ "$p" = "${1:-}" ] && continue; r=$(timeout 10 adb connect $IP:$p 2>&1); case "$r" in *"connected to"*) echo "ALVO=$IP:$p"; exit 0;; esac; adb disconnect $IP:$p >/dev/null 2>&1; done; }
+            conecta   # já pareado antes: conecta direto
+            [ -n "$CODIGO" ] || { echo "ERRO=precisa-codigo"; exit 0; }
+            PAR=""; for p in $PORTAS; do r=$(timeout 12 adb pair $IP:$p $CODIGO 2>&1); case "$r" in *Successfully*) PAR=$p; break;; esac; done
+            [ -n "$PAR" ] || { echo "ERRO=pareamento"; exit 0; }
+            conecta $PAR
+            echo "ERRO=conectar"
+            """;
+        var s = await SshTexto(sv, script, 300_000, ct);
+        var alvo = Valor(s, "ALVO");
+        if (alvo != "")
+        {
+            lock (SemFio) SemFio[sv.Url] = Adb.RegistrarRemoto(sv, alvo);
+            return null;
+        }
+        return Valor(s, "ERRO") switch
+        {
+            "android-antigo" => "Este aparelho tem Android 10 ou mais antigo, que não tem depuração sem fio: conecte no cabo USB para conferir e consertar.",
+            "sem-adb" => "Não consegui instalar as ferramentas de ADB no Termux do aparelho (sem internet?).",
+            "sem-ip" => "O aparelho não está num Wi-Fi: a depuração sem fio só funciona pelo Wi-Fi.",
+            "sem-depuracao" => "A depuração sem fio está desligada no aparelho. Ligue em Opções do desenvolvedor → Depuração sem fio.",
+            "precisa-codigo" => "Primeira vez neste aparelho: em Depuração sem fio, toque em \"Parear dispositivo com código de pareamento\" e digite aqui o código de 6 dígitos.",
+            "pareamento" => "O código não foi aceito. Ele vale só enquanto a janela do código está aberta no aparelho: gere outro e tente de novo.",
+            _ => "Pareou, mas não conectou. Confira se a depuração sem fio continua ligada e tente de novo.",
+        };
+    }
+
+    /// <summary>Desliga o ADB sem cabo no aparelho (no Android 12+, processos a mais no Termux podem derrubar o servidor).</summary>
+    public static async Task DesconectarSemFio(Servidor sv)
+    {
+        string? serial; lock (SemFio) { SemFio.Remove(sv.Url, out serial); }
+        if (serial == null) return;
+        Adb.EsquecerRemoto(serial);
+        try { await Ssh(sv, "adb disconnect >/dev/null 2>&1; adb kill-server >/dev/null 2>&1; true", 30_000, default); } catch { }
+    }
+
     // ------------------------------------------------------------------ SSH
 
     /// <summary>Roda um script bash no servidor (vai em base64: nada de aspas quebrando no caminho).</summary>
@@ -181,8 +248,11 @@ public static partial class Diagnostico
     /// <summary>O aparelho deste servidor no ADB, pelo modelo (ex.: "Samsung SM-X200" ↔ "SM X200").</summary>
     static async Task<AparelhoAdb?> AcharNoCabo(Servidor sv)
     {
-        if (!Adb.Disponivel) return null;
+        string? semFio; lock (SemFio) SemFio.TryGetValue(sv.Url, out semFio);
+        if (!Adb.Disponivel) return semFio != null ? new AparelhoAdb(semFio, "device", "sem cabo (Wi-Fi)") : null;
         var lista = await Adb.Aparelhos();
+        if (semFio != null && !lista.Any(a => a.Estado == "device" && a.Modelo != "" && Regex.Replace(sv.Aparelho.ToUpperInvariant(), "[^A-Z0-9]", "").Contains(Regex.Replace(a.Modelo.ToUpperInvariant(), "[^A-Z0-9]", ""))))
+            return new AparelhoAdb(semFio, "device", "sem cabo (Wi-Fi)");   // conectado pela depuração sem fio
         static string N(string x) => Regex.Replace(x.ToUpperInvariant(), "[^A-Z0-9]", "");
         var alvo = N(sv.Aparelho);
         var achou = lista.Where(a => a.Modelo != "" && alvo != "" && alvo.Contains(N(a.Modelo))).ToList();
@@ -204,7 +274,7 @@ public static partial class Diagnostico
         catch (Exception e) { itens.Add(new(G, "Cabo (ADB)", EstadoItem.Aviso, "Não consegui usar o ADB: " + e.Message)); return; }
         if (ap == null)
         {
-            itens.Add(new(G, "Cabo (ADB)", EstadoItem.Aviso, $"Conecte {Aparelho(sv)} no cabo USB (com a depuração ligada) para conferir os apps e as permissões do Android, e consertar a tela remota."));
+            itens.Add(new(G, "Cabo (ADB)", EstadoItem.Aviso, $"Conecte {Aparelho(sv)} no cabo USB (com a depuração ligada) para conferir os apps e as permissões do Android, e consertar a tela remota. Longe do PC? Use \"Conectar sem cabo\", aqui embaixo."));
             return;
         }
         if (ap.Estado != "device")
@@ -215,7 +285,8 @@ public static partial class Diagnostico
             return;
         }
         var serial = ap.Serial;
-        itens.Add(new(G, "Cabo (ADB)", EstadoItem.Ok, $"{ap.Modelo} conectado"));
+        itens.Add(new(G, Adb.EhRemoto(serial) ? "Sem cabo (depuração sem fio)" : "Cabo (ADB)", EstadoItem.Ok,
+            Adb.EhRemoto(serial) ? "conectado pelo Wi-Fi do próprio aparelho" : $"{ap.Modelo} conectado"));
 
         var abi = await Adb.Prop(serial, "ro.product.cpu.abi");
         var pacotes = (await Adb.Shell(serial, "pm list packages", 30_000, ct)).Split('\n').Select(l => l.Trim().Replace("package:", "")).ToHashSet();

@@ -76,7 +76,7 @@ Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para ca
 | Aba Aparelho do tablet mostrava "Galaxy A5 2016 · Android 7.0" | o modelo estava escrito no código | resolvido (2.6.3): lê o aparelho de verdade |
 | Tela remota "Falha ao conectar" fora de casa | o Android desligou o servidor do droidVNC (ficou só a acessibilidade) | resolvido (2.6.4): o servidor guarda a chave e o vigia religa sozinho em ~1 min (testado no tablet: parei a tela e ela voltou sozinha). O `am` precisa rodar no laço bash do vigia, não no PHP |
 | Rede que bloqueia a porta 2222 | — | já funcionava: o túnel passa pela rota reserva (443), painel e tela inclusive |
-| Tablet sumiu do túnel depois de abrir o ADB no Termux | "phantom process killer" do Android 12+ matou processos do Termux | 2.6.4: o instalador e o Diagnóstico desligam essa limpeza para o servidor. **Falta aplicar no tablet** (próximo Diagnóstico com cabo) |
-| Sem cabo, dá para entrar no tablet pelo ADB sem fio | depuração sem fio + `adb pair` no próprio Termux | funcionou em 30/11 (código de pareamento pelo usuário); cuidado com o phantom process killer |
+| Tablet sumiu do túnel depois de abrir o ADB no Termux | "phantom process killer" do Android 12+ matou processos do Termux | 2.6.4: o instalador e o Diagnóstico desligam essa limpeza para o servidor. Aplicado no tablet em 30/11 (sem cabo) |
+| Consertar aparelho longe do PC (sem cabo) | — | 2.6.5: botão "Conectar sem cabo" no Diagnóstico (Android 11+): o Termux do aparelho pareia com a depuração sem fio e o app confere e conserta como no cabo; desliga o ADB no fim. Testado no tablet |
 | ADB "unauthorized" depois de reiniciar o servidor do ADB no PC | o aparelho pede autorização de novo na tela | aviso claro no app; sem como resolver sem tocar no aparelho |
 | App Java em loop de reinício | banco e credenciais do PC | resolvido: banco automático + diagnóstico (2.5.2) |

@@ -96,10 +96,19 @@ public class Instalador(string serial, InfoCelular info)
     {
         progresso?.Report((0, $"Baixando {a.Nome}…"));
         var (arq, url) = await Rede.UltimaVersaoGitHub(a.Repo, a.Filtro, ct);
-        var apk = Path.Combine(Caminhos.Downloads, arq);
-        if (!File.Exists(apk)) await Rede.Baixar(url, apk, new Progress<double>(f => progresso?.Report((f * 0.7, $"Baixando {a.Nome}… {f:P0}"))), ct);
-        progresso?.Report((0.8, $"Instalando {a.Nome} no celular…"));
-        var r = await Adb.Instalar(serial, apk, ct);
+        Saida r;
+        if (Adb.EhRemoto(serial))   // sem cabo: o próprio aparelho baixa e instala
+        {
+            progresso?.Report((0.3, $"Baixando e instalando {a.Nome} no celular…"));
+            r = await Adb.InstalarDaInternet(serial, url, arq, ct);
+        }
+        else
+        {
+            var apk = Path.Combine(Caminhos.Downloads, arq);
+            if (!File.Exists(apk)) await Rede.Baixar(url, apk, new Progress<double>(f => progresso?.Report((f * 0.7, $"Baixando {a.Nome}… {f:P0}"))), ct);
+            progresso?.Report((0.8, $"Instalando {a.Nome} no celular…"));
+            r = await Adb.Instalar(serial, apk, ct);
+        }
         if (r.Texto.Contains("Success")) { progresso?.Report((1, $"{a.Nome}: instalado")); return; }
         var dica = Regex.IsMatch(r.Texto, "SHARED_USER_INCOMPATIBLE")
                 ? " O Termux deste aparelho veio de outra origem (Play Store ou F-Droid): os apps do Termux precisam vir todos da mesma origem. Desinstale o Termux (com \"Começar do zero\") e instale de novo."
