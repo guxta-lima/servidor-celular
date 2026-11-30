@@ -259,6 +259,18 @@ public static partial class Diagnostico
                 async c => { await Adb.Shell(serial, "settings put global stay_on_while_plugged_in 3", 15_000, c); return "Tela fica acesa na tomada."; }));
         else itens.Add(new(G, "Tela acesa na tomada", EstadoItem.Ok, "ligado"));
 
+        // Android 12+: o "phantom process killer" mata processos do Termux (túnel, vigia...) quando eles passam de 32
+        if (int.TryParse((await Adb.Prop(serial, "ro.build.version.sdk")), out var sdk) && sdk >= 31)
+        {
+            var monitor = (await Adb.Shell(serial, "settings get global settings_enable_monitor_phantom_procs", 15_000, ct)).Trim();
+            var max = (await Adb.Shell(serial, "device_config get activity_manager max_phantom_processes", 15_000, ct)).Trim();
+            if (monitor == "false" || max == "2147483647") itens.Add(new(G, "Limpeza de processos do Android", EstadoItem.Ok, "desligada para o Termux (o servidor não é derrubado)"));
+            else itens.Add(new(G, "Limpeza de processos do Android", EstadoItem.Falha,
+                "O Android 12 ou mais novo pode matar processos do servidor (túnel, vigia) sem aviso: o servidor some da internet até reiniciar o aparelho.",
+                "desligar a limpeza de processos para o servidor",
+                async c => { await Adb.Shell(serial, "device_config set_sync_disabled_for_tests persistent; device_config put activity_manager max_phantom_processes 2147483647; settings put global settings_enable_monitor_phantom_procs false", 15_000, c); return "O Android não derruba mais os processos do servidor."; }));
+        }
+
         // tela remota: app + permissões + configuração + ligada
         var temVnc = pacotes.Contains(Vnc);
         var faltando = new List<string>();

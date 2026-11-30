@@ -167,6 +167,8 @@ public class Instalador(string serial, InfoCelular info)
             res.VncSenha = Senha(10); var vncChave = Senha(24); res.SenhaInicial = Senha(12);
             P(3, 0.1, "Ajustando tela, energia e permissões…");
             await Adb.Shell(serial, "settings put global stay_on_while_plugged_in 3; settings put global auto_time 1", 15_000, ct);
+            // Android 12+: sem isto o "phantom process killer" derruba túnel e vigia do Termux sem aviso
+            if (info.Sdk >= 31) await Adb.Shell(serial, "device_config set_sync_disabled_for_tests persistent; device_config put activity_manager max_phantom_processes 2147483647; settings put global settings_enable_monitor_phantom_procs false", 15_000, ct);
             if (op.BrilhoMinimo) await Adb.Shell(serial, "settings put system screen_brightness_mode 0; settings put system screen_brightness 0", 15_000, ct);
             foreach (var p in apps.Select(a => a.Pacote))
                 await Adb.Shell(serial, $"dumpsys deviceidle whitelist +{p}", 15_000, ct);

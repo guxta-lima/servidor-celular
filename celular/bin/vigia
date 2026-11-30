@@ -13,8 +13,18 @@ case "${1:-start}" in
   laco)   ;;
   *)      echo "uso: vigia [start|stop|status|agora]"; exit 1 ;;
 esac
+# liga o droidVNC de novo quando o vigia pede (o Android às vezes o derruba). Precisa rodar aqui, no ambiente do Termux:
+# o "am" depende de variáveis do Android que o PHP não recebe.
+religar_tela() {
+  local cfg=$HOME/painel/config.env X=net.christianbeier.droidvnc_ng.EXTRA_ chave senha
+  chave=$(grep -m1 '^VNC_CHAVE=' "$cfg" | cut -d= -f2-); senha=$(grep -m1 '^VNC_SENHA=' "$cfg" | cut -d= -f2-)
+  [ -n "$chave" ] || return
+  am startservice -n net.christianbeier.droidvnc_ng/.MainService -a net.christianbeier.droidvnc_ng.ACTION_START     --es ${X}ACCESS_KEY "$chave" --es ${X}PASSWORD "$senha" --ei ${X}PORT 5900 --es ${X}INTERFACE lo --ez ${X}FALLBACK_SCREEN_CAPTURE true >/dev/null 2>&1
+  echo "$(date '+%F %T') tela remota: pedi para o droidVNC ligar de novo"
+}
 while :; do
   [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 524288 ] && tail -c 131072 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
   nice -n 10 php "$API" vigiar
+  [ -f "$HOME/painel/data/religar-tela" ] && { rm -f "$HOME/painel/data/religar-tela"; religar_tela; }
   sleep 60
 done

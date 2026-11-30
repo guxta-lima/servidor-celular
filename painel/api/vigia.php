@@ -71,11 +71,12 @@ function vigiar(): array {
             // o Android às vezes mata o droidVNC (bateria, memória): com a chave dele, o próprio servidor liga de novo
             $det = 'Sem ela o painel não consegue mostrar a tela nem reiniciar o celular.';
             if (VNC_CHAVE !== '') {
-                $X = 'net.christianbeier.droidvnc_ng.EXTRA_';
-                $r = consertar($e, 'vnc', 'am startservice -n net.christianbeier.droidvnc_ng/.MainService -a net.christianbeier.droidvnc_ng.ACTION_START'
-                    . " --es {$X}ACCESS_KEY " . escapeshellarg(VNC_CHAVE) . " --es {$X}PASSWORD " . escapeshellarg(VNC_SENHA)
-                    . " --ei {$X}PORT 5900 --es {$X}INTERFACE lo --ez {$X}FALLBACK_SCREEN_CAPTURE true");
-                $det .= ' ' . ($r ?? 'Já tentei religar há pouco.');
+                // o "am" do Android precisa das variáveis do sistema, que o PHP não tem: deixa o pedido e o laço do
+                // vigia (script bash, com o ambiente do Termux) manda o droidVNC ligar logo em seguida
+                if (($e['tentativas']['vnc'] ?? 0) <= time() - 600) {
+                    $e['tentativas']['vnc'] = time(); @touch(DATA . '/religar-tela');
+                    $det .= ' O vigia está religando sozinho (' . date('H:i') . ').';
+                } else $det .= ' Já tentei religar há pouco.';
             } else $det .= ' No app do Windows, com o aparelho no cabo, o botão Diagnóstico configura a tela para o servidor conseguir religar sozinho.';
             $add('vnc', 'aviso', 'Tela remota (droidVNC) fora do ar', $det);
         }
