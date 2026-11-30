@@ -30,8 +30,9 @@ bateria_api() {
   j=$(timeout 10 termux-battery-status 2>/dev/null) || return 1
   nivel=$(campo "$j" percentage); [ -n "$nivel" ] || return 1
   plug=$(campo "$j" plugged); temp=$(campo "$j" temperature); st=$(campo "$j" status)
+  saude=$(campo "$j" health); volt=$(campo "$j" voltage); corr=$(campo "$j" current)
   case "$st" in CHARGING) st=Charging ;; DISCHARGING) st=Discharging ;; FULL) st=Full ;; NOT_CHARGING) st=Not\ charging ;; esac
-  [ -d "$(dirname "$BAPI")" ] && printf '{"t":%s,"ok":true,"nivel":%s,"temp":%s,"estado":"%s","plugged":"%s"}\n' "$(date +%s)" "$nivel" "${temp:-0}" "$st" "$plug" > "$BAPI.tmp" && mv "$BAPI.tmp" "$BAPI"
+  [ -d "$(dirname "$BAPI")" ] && printf '{"t":%s,"ok":true,"nivel":%s,"temp":%s,"estado":"%s","plugged":"%s","saude":"%s","mv":%s,"ua":%s}\n' "$(date +%s)" "$nivel" "${temp:-0}" "$st" "$plug" "$saude" "${volt:-0}" "${corr:-0}" > "$BAPI.tmp" && mv "$BAPI.tmp" "$BAPI"
   return 0
 }
 desligado=0; anterior=""

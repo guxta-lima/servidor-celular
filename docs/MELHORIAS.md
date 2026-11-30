@@ -69,5 +69,9 @@ Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para ca
 | Termux:API instalado à mão ficou fora da economia de bateria (tablet) | instalação manual pulou o passo | resolvido em 30/11 pelo "Consertar o que faltar" do Diagnóstico (testado) |
 | Diagnóstico não confere DNS/HTTPS dos servidores salvos pelo IP de casa | o app só olha o endereço salvo no cartão | resolvido (2.6.1): o Diagnóstico lê o `DOMINIO` do servidor pelo SSH e confere DNS e HTTPS |
 | Diagnóstico leu uma vez "Termux:API não instalado" no A5 com ele instalado | não reproduziu em 3 conferidas seguidas | **observar**; o conserto só reinstala por cima (`install -r`), sem dano |
+| Tela remota no painel do tablet mostrava o código da página | a cópia do noVNC (`~/painel/tela`) só tinha sido feita à mão no A5 | resolvido (2.6.2): o vigia faz a cópia sozinho quando falta |
+| Senha da tela remota do painel não abria o droidVNC do tablet | sobra da instalação cortada (o droidVNC ficou com a senha antiga) | resolvido em 30/11; o Diagnóstico (2.6.2) confere a senha e o conserto ajusta |
+| Conserto da tela remota parava no Android 14 | depois do `pm clear`, o droidVNC perde a permissão de notificação e fica pedindo na tela | resolvido (2.6.2): o conserto devolve a permissão |
+| Aba Servidor no Android 14: núcleos em "…%", bateria com 0 V / 0 mA | dados escondidos pelo Android | resolvido (2.6.2): mostra "–" com explicação; saúde, tensão e corrente vêm do Termux:API |
 | ADB "unauthorized" depois de reiniciar o servidor do ADB no PC | o aparelho pede autorização de novo na tela | aviso claro no app; sem como resolver sem tocar no aparelho |
 | App Java em loop de reinício | banco e credenciais do PC | resolvido: banco automático + diagnóstico (2.5.2) |

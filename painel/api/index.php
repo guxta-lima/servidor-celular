@@ -50,6 +50,25 @@ if (PHP_SAPI === 'cli') {
             echo "servidor desligado: sites continuam pausados\n";
         }
     }
+    elseif ($cmd === 'tela-senha') {   // a senha VNC do painel (config.env) abre o droidVNC? aceita | recusada | sem-senha | desligada
+        require_once __DIR__ . '/celular.php';
+        if (VNC_SENHA === '') { echo "sem-senha
+"; exit; }
+        $s = @fsockopen('127.0.0.1', 5900, $e, $m, 3); if (!$s) { echo "desligada
+"; exit; }
+        try {
+            stream_set_timeout($s, 5); vnc_ler($s, 12); fwrite($s, "RFB 003.008
+");
+            $n = ord(vnc_ler($s, 1)); $tipos = array_map('ord', str_split(vnc_ler($s, max(1, $n))));
+            if (in_array(1, $tipos, true) && !in_array(2, $tipos, true)) { echo "aceita
+"; exit; }   // sem senha nenhuma
+            fwrite($s, chr(2)); $d = vnc_ler($s, 16); fwrite($s, vnc_resposta(VNC_SENHA, $d));
+            echo unpack('N', vnc_ler($s, 4))[1] === 0 ? "aceita
+" : "recusada
+";
+        } catch (Throwable $x) { echo "desligada
+"; }
+    }
     elseif ($cmd === 'metricas') {   // o que o painel consegue ler deste Android (diagnóstico)
         $ci = (string)@file_get_contents('/proc/cpuinfo'); $n = max(1, substr_count($ci, "
 processor") + (str_starts_with($ci, 'processor') ? 1 : 0));
@@ -169,7 +188,8 @@ function bateria_estado(): array {
         return ['nivel' => (int)$n, 'temp' => ((int)ler_sistema($b . 'temp')) / 10, 'estado' => trim((string)ler_sistema($b . 'status')), 'fonte' => 'sys'];
     $c = ler_json(DATA . '/bateria-api.json');   // o modo-bateria regrava a cada 30 s; mais velho que 3 min = parado
     return !empty($c['ok']) && ($c['t'] ?? 0) > time() - 180
-        ? ['nivel' => (int)$c['nivel'], 'temp' => round((float)$c['temp'], 1), 'estado' => (string)($c['estado'] ?? ''), 'fonte' => 'termux-api']
+        ? ['nivel' => (int)$c['nivel'], 'temp' => round((float)$c['temp'], 1), 'estado' => (string)($c['estado'] ?? ''), 'fonte' => 'termux-api',
+           'saude' => ucfirst(strtolower((string)($c['saude'] ?? ''))), 'mv' => (int)($c['mv'] ?? 0), 'ua' => (int)($c['ua'] ?? 0)]
         : ['nivel' => null, 'temp' => null, 'estado' => '', 'fonte' => null];
 }
 // CPU: do aparelho todo (/proc/stat) ou, quando o Android esconde, só a dos programas do servidor (os processos do Termux)

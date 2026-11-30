@@ -62,6 +62,11 @@ function vigiar(): array {
         } elseif (!$t['on'] && $t['caiu'] && $t['caiu'] < time() - 120) {
             $add('tunel', 'critico', 'Acesso de fora caiu', 'Sem conexão com a VPS desde ' . date('H:i', $t['caiu']) . '. Sem internet, ou Wi-Fi com página de login?');
         } elseif ($t['modo'] === 'reserva') $add('tunel-reserva', 'info', 'Túnel na rota reserva (443)', 'Esta rede bloqueia a porta 2222. Funciona normal.');
+        // a tela remota no painel usa uma cópia do noVNC (o droidVNC manda as páginas sem tipo e o navegador mostra o código):
+        // se a cópia falta (aparelho novo, droidVNC instalado depois), o vigia faz sozinho, no máximo 1 vez por hora
+        if (!is_file(HOME_DIR . '/painel/tela/vnc.html') && porta_aberta(5800) && ($e['tentativas']['tela-espelho'] ?? 0) < time() - 3600) {
+            $e['tentativas']['tela-espelho'] = time(); rodar_solto('php ' . escapeshellarg(HOME_DIR . '/painel/bin/tela-espelho.php') . ' >> ' . escapeshellarg(HOME_DIR . '/vigia.log') . ' 2>&1');
+        }
         if (!porta_aberta(5800)) $add('vnc', 'aviso', 'Tela remota (droidVNC) fora do ar', 'Sem ela o painel não consegue reiniciar o celular. No app do Windows, o botão Diagnóstico instala e configura a tela remota.');
         // apps Java: tem app.pid mas o processo morreu = caiu (parar pelo painel apaga o app.pid)
         foreach (glob(HOME_DIR . '/sites/*/java.env') ?: [] as $env) {

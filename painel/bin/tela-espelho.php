@@ -17,4 +17,6 @@ while ($fila) {
     $fila[] = implode("/", $parts);
   }
 }
+// o droidVNC não serve o package.json que o noVNC pede: um mínimo basta (senão aparece "Couldn't fetch package.json")
+if (!is_file($dest . "package.json")) file_put_contents($dest . "package.json", "{\"version\":\"droidVNC-NG\"}\n");
 echo count($feito), " caminhos\n";

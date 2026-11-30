@@ -24,11 +24,11 @@ async function carregarServidor(silencioso) {
 
     <article class="card"><header class="card-h"><h2>processador</h2><span class="tag" style="color:${tempMax > 60 ? "var(--red)" : tempMax > 48 ? "var(--yellow)" : "var(--green)"}">${tempMax ? tempMax + " \xB0C" : "\u2013"}</span></header>
       <div class="nucleos">${d.cpu.nucleos.map((n) => {
-    var _a2, _b2, _c;
+    var _a2, _b2;
     return `<div class="nucleo ${n.online ? "" : "off"}"><small>n\xFAcleo ${n.id}</small>
-        ${n.online ? `<b>${(_a2 = n.uso) != null ? _a2 : "\u2026"}%</b>${barra((_b2 = n.uso) != null ? _b2 : 0, corPct((_c = n.uso) != null ? _c : 0))}<small class="c-muted">${n.mhz} / ${n.max_mhz} MHz</small>` : '<b class="c-muted">dormindo</b><small class="c-muted">economia de energia</small>'}</div>`;
+        ${n.online ? `<b>${n.uso != null ? n.uso + "%" : d.cpu.por_nucleo === false ? "\u2013" : "\u2026%"}</b>${barra((_a2 = n.uso) != null ? _a2 : 0, corPct((_b2 = n.uso) != null ? _b2 : 0))}<small class="c-muted">${n.mhz} / ${n.max_mhz} MHz</small>` : '<b class="c-muted">dormindo</b><small class="c-muted">economia de energia</small>'}</div>`;
   }).join("")}</div>
-      <p class="hint">O Android liga e desliga n\xFAcleos sozinho conforme a carga. ${d.cpu.temps.map((t) => `${esc(t.nome)}: ${t.c} \xB0C`).join(" \xB7 ")}</p></article>
+      <p class="hint">${d.cpu.por_nucleo === false ? "Este Android n\xE3o mostra o uso de cada n\xFAcleo (s\xF3 a frequ\xEAncia). " : ""}O Android liga e desliga n\xFAcleos sozinho conforme a carga. ${d.cpu.temps.map((t) => `${esc(t.nome)}: ${t.c} \xB0C`).join(" \xB7 ")}</p></article>
 
     <article class="card"><header class="card-h"><h2>mem\xF3ria</h2><b class="mono">${pUsada.toFixed(0)}%</b></header>
       <div class="pilha"><i style="width:${pUsada}%;background:var(--cyan)" title="em uso"></i><i style="width:${Math.min(pCache, 100 - pUsada)}%;background:#39c5cf44" title="cache"></i></div>
@@ -40,8 +40,8 @@ async function carregarServidor(silencioso) {
       ${b.nivel != null ? barra(b.nivel, b.nivel < 20 ? "var(--red)" : "var(--green)") : '<p class="hint">Este Android n\xE3o deixa o servidor ler a bateria. Instale o app Termux:API (da mesma fonte do Termux) para ver n\xEDvel e temperatura.</p>'}
       <ul class="kv"><li><span>estado</span><b>${traduzBat(b.estado)}${b.carga ? " \xB7 " + esc(b.carga) : ""}</b></li>
       <li><span>temperatura</span><b style="color:${b.temp > 42 ? "var(--red)" : "inherit"}">${b.temp} \xB0C</b></li>
-      <li><span>sa\xFAde</span><b>${b.saude === "Good" ? "boa" : esc(b.saude)}</b></li><li><span>tens\xE3o</span><b>${b.tensao} V</b></li>
-      <li><span>corrente</span><b>${b.corrente_ma} mA</b></li>${b.ciclos != null ? `<li><span>ciclos de carga</span><b>${b.ciclos}</b></li>` : ""}</ul>
+      <li><span>sa\xFAde</span><b>${b.saude === "Good" ? "boa" : esc(b.saude || "\u2013")}</b></li><li><span>tens\xE3o</span><b>${b.tensao != null ? b.tensao + " V" : "\u2013"}</b></li>
+      <li><span>corrente</span><b>${b.corrente_ma != null ? b.corrente_ma + " mA" : "\u2013"}</b></li>${b.ciclos != null ? `<li><span>ciclos de carga</span><b>${b.ciclos}</b></li>` : ""}</ul>
       ${b.temp > 42 ? '<p class="hint c-red">Bateria quente: deixe o celular num lugar ventilado.</p>' : ""}</article>
 
     <article class="card span2"><header class="card-h"><h2>armazenamento</h2><span class="c-muted mono" style="font-size:11px">pastas calculadas ${tempo(d.disco.calculado)}</span></header>

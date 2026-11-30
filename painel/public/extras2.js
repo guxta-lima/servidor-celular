@@ -20,8 +20,8 @@ async function carregarServidor(silencioso) {
 
     <article class="card"><header class="card-h"><h2>processador</h2><span class="tag" style="color:${tempMax > 60 ? 'var(--red)' : tempMax > 48 ? 'var(--yellow)' : 'var(--green)'}">${tempMax ? tempMax + ' °C' : '–'}</span></header>
       <div class="nucleos">${d.cpu.nucleos.map(n => `<div class="nucleo ${n.online ? '' : 'off'}"><small>núcleo ${n.id}</small>
-        ${n.online ? `<b>${n.uso ?? '…'}%</b>${barra(n.uso ?? 0, corPct(n.uso ?? 0))}<small class="c-muted">${n.mhz} / ${n.max_mhz} MHz</small>` : '<b class="c-muted">dormindo</b><small class="c-muted">economia de energia</small>'}</div>`).join('')}</div>
-      <p class="hint">O Android liga e desliga núcleos sozinho conforme a carga. ${d.cpu.temps.map(t => `${esc(t.nome)}: ${t.c} °C`).join(' · ')}</p></article>
+        ${n.online ? `<b>${n.uso != null ? n.uso + '%' : (d.cpu.por_nucleo === false ? '–' : '…%')}</b>${barra(n.uso ?? 0, corPct(n.uso ?? 0))}<small class="c-muted">${n.mhz} / ${n.max_mhz} MHz</small>` : '<b class="c-muted">dormindo</b><small class="c-muted">economia de energia</small>'}</div>`).join('')}</div>
+      <p class="hint">${d.cpu.por_nucleo === false ? 'Este Android não mostra o uso de cada núcleo (só a frequência). ' : ''}O Android liga e desliga núcleos sozinho conforme a carga. ${d.cpu.temps.map(t => `${esc(t.nome)}: ${t.c} °C`).join(' · ')}</p></article>
 
     <article class="card"><header class="card-h"><h2>memória</h2><b class="mono">${pUsada.toFixed(0)}%</b></header>
       <div class="pilha"><i style="width:${pUsada}%;background:var(--cyan)" title="em uso"></i><i style="width:${Math.min(pCache, 100 - pUsada)}%;background:#39c5cf44" title="cache"></i></div>
@@ -33,8 +33,8 @@ async function carregarServidor(silencioso) {
       ${b.nivel != null ? barra(b.nivel, b.nivel < 20 ? 'var(--red)' : 'var(--green)') : '<p class="hint">Este Android não deixa o servidor ler a bateria. Instale o app Termux:API (da mesma fonte do Termux) para ver nível e temperatura.</p>'}
       <ul class="kv"><li><span>estado</span><b>${traduzBat(b.estado)}${b.carga ? ' · ' + esc(b.carga) : ''}</b></li>
       <li><span>temperatura</span><b style="color:${b.temp > 42 ? 'var(--red)' : 'inherit'}">${b.temp} °C</b></li>
-      <li><span>saúde</span><b>${b.saude === 'Good' ? 'boa' : esc(b.saude)}</b></li><li><span>tensão</span><b>${b.tensao} V</b></li>
-      <li><span>corrente</span><b>${b.corrente_ma} mA</b></li>${b.ciclos != null ? `<li><span>ciclos de carga</span><b>${b.ciclos}</b></li>` : ''}</ul>
+      <li><span>saúde</span><b>${b.saude === 'Good' ? 'boa' : esc(b.saude || '–')}</b></li><li><span>tensão</span><b>${b.tensao != null ? b.tensao + ' V' : '–'}</b></li>
+      <li><span>corrente</span><b>${b.corrente_ma != null ? b.corrente_ma + ' mA' : '–'}</b></li>${b.ciclos != null ? `<li><span>ciclos de carga</span><b>${b.ciclos}</b></li>` : ''}</ul>
       ${b.temp > 42 ? '<p class="hint c-red">Bateria quente: deixe o celular num lugar ventilado.</p>' : ''}</article>
 
     <article class="card span2"><header class="card-h"><h2>armazenamento</h2><span class="c-muted mono" style="font-size:11px">pastas calculadas ${tempo(d.disco.calculado)}</span></header>

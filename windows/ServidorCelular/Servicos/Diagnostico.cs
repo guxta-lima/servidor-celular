@@ -63,6 +63,7 @@ public static partial class Diagnostico
         echo "BLOQ=$(php -r '$f=getenv("HOME")."/painel/data/bloqueio.json"; $x=is_file($f)?json_decode((string)file_get_contents($f),true):[]; echo is_array($x["ips"]??null)?count($x["ips"]):0;' 2>/dev/null)"
         echo "VNCSENHA=$(grep -c '^VNC_SENHA=..*' ~/painel/config.env 2>/dev/null)"
         echo "VNC=$(php -r '$a=@fsockopen("127.0.0.1",5900,$e,$m,2); $b=@fsockopen("127.0.0.1",5800,$e,$m,2); echo ($a?1:0).($b?1:0);' 2>/dev/null)"
+        echo "VNCAUTH=$(php ~/painel/api/index.php tela-senha 2>/dev/null | head -1)"
         echo "TAPI=$(command -v termux-battery-status >/dev/null 2>&1 && echo 1 || echo 0)"
         echo "DOMINIO=$(grep '^DOMINIO=' ~/painel/config.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '[:space:]')"
         echo "FIM=1"
@@ -80,7 +81,7 @@ public static partial class Diagnostico
         var extra = new Dictionary<string, string>();
         var vnc = await ConferirSsh(sv, itens, extra, ct);
         progresso?.Report("Conferindo os apps e as permissões pelo cabo…");
-        await ConferirAdb(sv, itens, vnc, ct);
+        await ConferirAdb(sv, itens, vnc, extra.ContainsKey("vnc_senha_errada"), ct);
         progresso?.Report("Conferindo o domínio e o HTTPS…");
         await ConferirRede(sv, itens, extra.GetValueOrDefault("dominio"), ct);
         return itens;
@@ -160,6 +161,13 @@ public static partial class Diagnostico
         var vncOk = portas.Length == 2 && portas[0] == '1';
         if (Valor(s, "VNCSENHA") != "1")
             itens.Add(new(G, "Senha da tela remota", EstadoItem.Aviso, "O painel não tem a senha da tela remota (VNC_SENHA). O conserto da tela remota cria uma."));
+        // a senha que o painel guarda precisa abrir o droidVNC (senão a tela no navegador pede senha e "reiniciar celular" falha)
+        if (vncOk && Valor(s, "VNCAUTH") == "recusada")
+        {
+            extra["vnc_senha_errada"] = "1";
+            itens.Add(new(G, "Tela remota", EstadoItem.Falha, "O droidVNC-NG está ligado, mas com outra senha (sobra de uma instalação anterior): a tela no navegador e o \"reiniciar celular\" do painel não funcionam. Conecte o aparelho no cabo para o app consertar (veja \"Aparelho\")."));
+            return false;
+        }
         itens.Add(vncOk
             ? new(G, "Tela remota", EstadoItem.Ok, portas[1] == '1' ? "droidVNC-NG ligado (VNC e tela no navegador)" : "droidVNC-NG ligado (a tela no navegador ainda não abriu)")
             : new(G, "Tela remota", EstadoItem.Falha, "O droidVNC-NG não está ligado: \"abrir tela remota\" dá erro 502. Conecte o aparelho no cabo para o app consertar (veja \"Aparelho\")."));
@@ -186,7 +194,7 @@ public static partial class Diagnostico
         return lista.Count == 1 && lista[0].Estado == "unauthorized" ? lista[0] : null;
     }
 
-    static async Task ConferirAdb(Servidor sv, List<ItemDiagnostico> itens, bool? vncOk, CancellationToken ct)
+    static async Task ConferirAdb(Servidor sv, List<ItemDiagnostico> itens, bool? vncOk, bool vncSenhaErrada, CancellationToken ct)
     {
         const string G = "Aparelho";
         AparelhoAdb? ap;
@@ -258,7 +266,7 @@ public static partial class Diagnostico
             if (!(await Adb.Shell(serial, $"appops get {Vnc} PROJECT_MEDIA", 15_000, ct)).Contains("allow")) faltando.Add("falta a permissão de captura de tela");
             if (!(await Adb.Shell(serial, "settings get secure enabled_accessibility_services", 15_000, ct)).Contains("droidvnc_ng")) faltando.Add("falta a permissão de acessibilidade (toques)");
         }
-        if (vncOk == false && faltando.Count == 0) faltando.Add("o app está instalado mas não está ligado");
+        if (vncOk == false && faltando.Count == 0) faltando.Add(vncSenhaErrada ? "a senha do droidVNC-NG não é a do painel" : "o app está instalado mas não está ligado");
         var vncApp = apps.First(a => a.Pacote == Vnc);
         if (faltando.Count > 0)
             itens.Add(new(G, "Tela remota (droidVNC-NG)", EstadoItem.Falha, char.ToUpper(faltando[0][0]) + string.Join("; ", faltando)[1..] + ".",
@@ -292,6 +300,8 @@ public static partial class Diagnostico
 
         await Adb.Shell(serial, $"am force-stop {Vnc}; pm clear {Vnc}", 30_000, ct);
         await Adb.Shell(serial, $"appops set {Vnc} PROJECT_MEDIA allow; dumpsys deviceidle whitelist +{Vnc}", 15_000, ct);
+        // Android 13+: o "pm clear" tira a permissão de notificação, e sem ela o droidVNC para numa tela pedindo a permissão
+        await Adb.Shell(serial, $"pm grant {Vnc} android.permission.POST_NOTIFICATIONS 2>/dev/null; true", 15_000, ct);
         var acc = (await Adb.Shell(serial, "settings get secure enabled_accessibility_services", 15_000, ct)).Trim();
         if (!acc.Contains("droidvnc_ng"))
         {
