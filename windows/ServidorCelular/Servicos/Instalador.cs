@@ -74,6 +74,41 @@ public class Instalador(string serial, InfoCelular info)
         return r.Values.OrderBy(a => a.Nivel).ThenBy(a => a.Descricao).ToList();
     }
 
+    // ------------------------------------------------------------------ apps do servidor (instalador e diagnóstico)
+
+    public record AppServidor(string Pacote, string Nome, string Repo, Func<string, bool> Filtro);
+
+    /// <summary>
+    /// Os apps que o servidor usa, todos do GitHub oficial de cada um. O Termux:API tem de vir da MESMA origem do
+    /// Termux (mesma assinatura): o Termux daqui é o do GitHub, então o Termux:API também (o arquivo "+github").
+    /// Sem ele, Android 10 ou mais novo não deixa o servidor ler a bateria.
+    /// </summary>
+    public static AppServidor[] AppsDoServidor(string abi) =>
+    [
+        new("com.termux", "Termux", "termux/termux-app", n => n.EndsWith(".apk") && (n.Contains(abi) || n.Contains("universal"))),
+        new("com.termux.boot", "Termux:Boot", "termux/termux-boot", n => n.EndsWith(".apk")),
+        new("com.termux.api", "Termux:API", "termux/termux-api", n => n.EndsWith(".apk") && n.Contains("github")),
+        new("net.christianbeier.droidvnc_ng", "droidVNC-NG", "bk138/droidVNC-NG", n => n.EndsWith(".apk")),
+    ];
+
+    /// <summary>Baixa a última versão do app (se ainda não está no PC) e instala pelo ADB. Erra com uma dica clara.</summary>
+    public static async Task InstalarApp(string serial, AppServidor a, IProgress<(double f, string t)>? progresso, CancellationToken ct)
+    {
+        progresso?.Report((0, $"Baixando {a.Nome}…"));
+        var (arq, url) = await Rede.UltimaVersaoGitHub(a.Repo, a.Filtro, ct);
+        var apk = Path.Combine(Caminhos.Downloads, arq);
+        if (!File.Exists(apk)) await Rede.Baixar(url, apk, new Progress<double>(f => progresso?.Report((f * 0.7, $"Baixando {a.Nome}… {f:P0}"))), ct);
+        progresso?.Report((0.8, $"Instalando {a.Nome} no celular…"));
+        var r = await Adb.Instalar(serial, apk, ct);
+        if (r.Texto.Contains("Success")) { progresso?.Report((1, $"{a.Nome}: instalado")); return; }
+        var dica = Regex.IsMatch(r.Texto, "SHARED_USER_INCOMPATIBLE")
+                ? " O Termux deste aparelho veio de outra origem (Play Store ou F-Droid): os apps do Termux precisam vir todos da mesma origem. Desinstale o Termux (com \"Começar do zero\") e instale de novo."
+            : Regex.IsMatch(r.Texto, "SIGNATURE|signatures")
+                ? " Já existe uma versão de outra origem (Play Store/F-Droid): desinstale-a e tente de novo."
+            : "";
+        throw new InvalidOperationException($"{a.Nome} não instalou: {r.Texto.Trim()}{dica}");
+    }
+
     internal static string PastaLimpeza()
     {
         var empacotada = Path.Combine(Caminhos.Projeto, "limpeza");
@@ -117,28 +152,14 @@ public class Instalador(string serial, InfoCelular info)
             else P(1, 1, "Limpeza: nada a remover.");
 
             // 3. apps
-            (string pac, string nome, string repo, Func<string, bool> filtro)[] apps =
-            [
-                ("com.termux", "Termux", "termux/termux-app", n => n.EndsWith(".apk") && (n.Contains(info.Abi) || n.Contains("universal"))),
-                ("com.termux.boot", "Termux:Boot", "termux/termux-boot", n => n.EndsWith(".apk")),
-                ("net.christianbeier.droidvnc_ng", "droidVNC-NG", "bk138/droidVNC-NG", n => n.EndsWith(".apk")),
-            ];
+            var apps = AppsDoServidor(info.Abi);
             for (int k = 0; k < apps.Length; k++)
             {
-                var a = apps[k];
-                if (pacotes.Contains(a.pac)) { P(2, (k + 1) / 3.0, $"{a.nome}: já instalado"); continue; }
-                P(2, k / 3.0, $"Baixando {a.nome}…");
-                var (arq, url) = await Rede.UltimaVersaoGitHub(a.repo, a.filtro, ct);
-                var apk = Path.Combine(Caminhos.Downloads, arq);
-                if (!File.Exists(apk)) await Rede.Baixar(url, apk, new Progress<double>(f => Progresso?.Invoke(2, (k + f * 0.7) / 3.0, $"Baixando {a.nome}… {f:P0}")), ct);
-                P(2, (k + 0.8) / 3.0, $"Instalando {a.nome} no celular…");
-                var r = await Adb.Instalar(serial, apk, ct);
-                if (r.Texto.Contains("Success")) L($"  {a.nome}: instalado");
-                else
-                {
-                    var dica = Regex.IsMatch(r.Texto, "SIGNATURE|signatures") ? " Já existe uma versão de outra origem (Play Store/F-Droid): desinstale-a e tente de novo." : "";
-                    throw new InvalidOperationException($"{a.nome} não instalou: {r.Texto.Trim()}{dica}");
-                }
+                var a = apps[k]; var n = (double)apps.Length; var i = k;   // i: cópia para o progresso (chega depois)
+                if (pacotes.Contains(a.Pacote)) { P(2, (k + 1) / n, $"{a.Nome}: já instalado"); continue; }
+                P(2, k / n, $"Baixando {a.Nome}…");
+                await InstalarApp(serial, a, new Progress<(double f, string t)>(x => Progresso?.Invoke(2, (i + x.f) / n, x.t)), ct);
+                L($"  {a.Nome}: instalado");
             }
             P(2, 1, "Apps prontos.");
 
@@ -147,7 +168,7 @@ public class Instalador(string serial, InfoCelular info)
             P(3, 0.1, "Ajustando tela, energia e permissões…");
             await Adb.Shell(serial, "settings put global stay_on_while_plugged_in 3; settings put global auto_time 1", 15_000, ct);
             if (op.BrilhoMinimo) await Adb.Shell(serial, "settings put system screen_brightness_mode 0; settings put system screen_brightness 0", 15_000, ct);
-            foreach (var p in new[] { "com.termux", "com.termux.boot", "net.christianbeier.droidvnc_ng" })
+            foreach (var p in apps.Select(a => a.Pacote))
                 await Adb.Shell(serial, $"dumpsys deviceidle whitelist +{p}", 15_000, ct);
             await Adb.Shell(serial, "appops set net.christianbeier.droidvnc_ng PROJECT_MEDIA allow", 15_000, ct);
             var acc = (await Adb.Shell(serial, "settings get secure enabled_accessibility_services", 15_000, ct)).Trim();

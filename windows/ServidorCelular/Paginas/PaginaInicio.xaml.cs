@@ -181,6 +181,23 @@ public partial class PaginaInicio : Page
         finally { botao.IsEnabled = true; }
     }
 
+    /// <summary>Confere o servidor (SSH), o aparelho (cabo) e o domínio, e conserta o que faltar.</summary>
+    async void Diagnostico_Click(object s, RoutedEventArgs e)
+    {
+        var sv = (Servidor)((FrameworkElement)s).Tag;
+        var botao = (System.Windows.Controls.Control)s; botao.IsEnabled = false;
+        try
+        {
+            // sem SSH dá para conferir só o cabo e o domínio: oferece configurar antes (e segue mesmo se a pessoa não quiser)
+            if (!sv.TemAcessoSsh && await Ui.Confirmar("Sem acesso SSH",
+                    $"Sem o acesso SSH, o diagnóstico de {sv.Nome} só confere o aparelho no cabo e o domínio. Configurar o acesso agora?", "Configurar"))
+                await EditarAcessoSsh(sv);
+            await DiagnosticoUi.Abrir(sv);
+        }
+        catch (Exception x) { Ui.Erro("Diagnóstico", x); }
+        finally { botao.IsEnabled = true; }
+    }
+
     async void Remover_Click(object s, RoutedEventArgs e)
     {
         var sv = (Servidor)((FrameworkElement)s).Tag;

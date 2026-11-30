@@ -28,7 +28,7 @@ public static class ComecarDoZeroUi
         var arquivos = Op("Arquivos de instalação no aparelho", $"A pasta {ComecarDoZero.PastaInstalacao}. Não mexe no servidor. Use quando uma instalação parou no meio.", true);
         var cache = Op("Arquivos baixados neste PC", "As cópias do Termux, da tela remota e do pacote do servidor: a próxima instalação baixa tudo de novo.", true);
         var servidor = Op("Apagar o servidor do aparelho", "Sites, bancos de dados, painel e chaves (os dados do Termux). Não dá para desfazer: copie o backup antes, se precisar.", false);
-        var apps = Op("Desinstalar também os apps do servidor", "Termux, Termux:Boot, droidVNC-NG e o app do painel. O aparelho volta a ficar como antes da instalação.", false);
+        var apps = Op("Desinstalar também os apps do servidor", "Termux, Termux:Boot, Termux:API, droidVNC-NG e o app do painel. O aparelho volta a ficar como antes da instalação.", false);
         var confirma = new TextBox { PlaceholderText = "digite APAGAR para confirmar", Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
         void Mostrar(object? _, RoutedEventArgs __) => confirma.Visibility = servidor.IsChecked == true || apps.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         foreach (var c in new[] { servidor, apps }) { c.Checked += Mostrar; c.Unchecked += Mostrar; }

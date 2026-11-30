@@ -99,7 +99,7 @@ public partial class PaginaInstalar : Page
         Corpo.Children.Add(B.T("3. O que vai acontecer", "Secao"));
         Corpo.Children.Add(B.Cartao(B.Passos(
             "Guarda a lista de apps do celular (backup) e faz a limpeza escolhida.",
-            "Baixa do GitHub oficial e instala Termux, Termux:Boot e droidVNC-NG (tela remota).",
+            "Baixa do GitHub oficial e instala Termux, Termux:Boot, Termux:API (bateria nos Androids novos) e droidVNC-NG (tela remota).",
             "Ajusta o celular para ficar ligado como servidor.",
             "Envia o servidor e instala dentro do Termux: nginx, PHP, MariaDB, Java e o painel (10 a 30 min).",
             "Mostra o endereço do painel e a senha inicial, e adiciona o servidor na sua lista.")));
@@ -274,6 +274,8 @@ public partial class PaginaInstalar : Page
         Corpo.Children.Add(B.Botoes(
             B.Botao("Abrir o painel", SymbolRegular.Globe24, () => { if (sv != null) Provedor.Pagina<PaginaPainel>().Abrir(sv); }, ControlAppearance.Primary),
             B.Botao("Configurar acesso de fora", SymbolRegular.Earth24, () => { if (sv != null) Provedor.Pagina<PaginaPainel>().Abrir(sv, "#acesso"); }),
+            // confere a instalação inteira (apps, permissões, tela remota, bateria) e conserta o que faltar
+            B.Botao("Conferir o aparelho", SymbolRegular.Stethoscope24, async () => { if (sv != null) await DiagnosticoUi.Abrir(sv); }),
             B.Botao("Copiar senha", SymbolRegular.Copy24, () => { Clipboard.SetText(r.SenhaInicial); Ui.Aviso("Senha copiada"); })));
 
         // avisos do vigia no celular do dia a dia

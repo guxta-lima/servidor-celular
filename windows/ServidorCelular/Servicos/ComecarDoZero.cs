@@ -13,7 +13,7 @@ public static class ComecarDoZero
     /// <summary>Apps que o instalador coloca (e o app do painel, nas duas versões do pacote).</summary>
     public static readonly (string pacote, string nome)[] AppsDoServidor =
     [
-        ("com.termux", "Termux"), ("com.termux.boot", "Termux:Boot"), ("net.christianbeier.droidvnc_ng", "droidVNC-NG (tela remota)"),
+        ("com.termux", "Termux"), ("com.termux.boot", "Termux:Boot"), ("com.termux.api", "Termux:API"), ("net.christianbeier.droidvnc_ng", "droidVNC-NG (tela remota)"),
         ("br.servidorcelular.painel", "app do painel"), ("br.savix.a5painel", "app do painel (antigo)"),
     ];
 
