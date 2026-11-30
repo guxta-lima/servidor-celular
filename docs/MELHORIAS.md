@@ -8,6 +8,11 @@ Lista viva. Cada erro que aparece num aparelho vira um item aqui, e só sai quan
 O A5 funciona porque foi configurado à mão, passo a passo. A ferramenta (app do Windows + instalador) tem de
 fazer **tudo** o que foi feito à mão, em qualquer Android, principalmente nos novos (10 a 14), que bloqueiam mais coisas.
 
+Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para cada erro da tabela abaixo, duas coisas:
+1. **Prevenir:** instalações novas já saem sem esse problema (o instalador faz, confere e avisa).
+2. **Consertar:** num aparelho que já está com o problema, o app do Windows (ou o painel) detecta e resolve com
+   um clique, sem acesso manual ao aparelho. Um "diagnóstico do aparelho" que passa por toda a lista e conserta o que achar.
+
 ## Para 30/11/2026
 
 ### 1. Testes gerais em todos os aparelhos
