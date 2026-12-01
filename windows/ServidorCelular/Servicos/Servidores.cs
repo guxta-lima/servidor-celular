@@ -18,6 +18,12 @@ public class Servidor : INotifyPropertyChanged
     public string UsuarioSsh { get; set; } = "";
     /// <summary>Apelido do ~/.ssh/config (ex.: "a5"). Se preenchido, vale mais que IP + usuário.</summary>
     public string ApelidoSsh { get; set; } = "";
+    /// <summary>Endereço público do painel (https://domínio). O app aprende sozinho e usa quando o endereço da rede
+    /// local não responde (aparelho mudou de rede/IP, ou o PC está fora de casa).</summary>
+    public string UrlExterna { get; set; } = "";
+    string _ativa = "";
+    /// <summary>O endereço que respondeu na última conferida (o da rede local ou o público). Use este para abrir o painel.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string UrlAtiva { get => _ativa != "" ? _ativa : Url; set { _ativa = value ?? ""; Av(); Av(nameof(StatusTexto)); } }
 
     string _topico = "";
     /// <summary>Tópico do ntfy em que o servidor manda os avisos do vigia (vazio = ainda não sabemos).</summary>
@@ -42,7 +48,7 @@ public class Servidor : INotifyPropertyChanged
     [System.Text.Json.Serialization.JsonIgnore] public bool? Online { get => _online; set { _online = value; Av(); Av(nameof(StatusTexto)); } }
     [System.Text.Json.Serialization.JsonIgnore] public long Ms { get => _ms; set { _ms = value; Av(); Av(nameof(StatusTexto)); } }
     [System.Text.Json.Serialization.JsonIgnore]
-    public string StatusTexto => Online switch { null => "verificando…", true => $"online · {Ms} ms", false => "fora do ar" };
+    public string StatusTexto => Online switch { null => "verificando…", true => $"online · {Ms} ms" + (UrlAtiva != Url ? " (pela internet)" : ""), false => "fora do ar" };
     [System.Text.Json.Serialization.JsonIgnore] public string Host => Uri.TryCreate(Url, UriKind.Absolute, out var u) ? u.Host : Url;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -100,16 +106,43 @@ public static class Servidores
     public static async Task Conferir(Servidor s)
     {
         var antes = s.Online;
-        bool ok; long ms;
-        var sw = Stopwatch.StartNew();
+        string? ativa = null; long ms = 0;
+        // primeiro o endereço da rede local (mais rápido); se não responder, o público (o aparelho pode ter mudado de rede)
+        foreach (var url in new[] { s.Url, s.UrlExterna }.Where(u => !string.IsNullOrWhiteSpace(u)).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                using var r = await Http.GetAsync(url.TrimEnd('/') + "/", HttpCompletionOption.ResponseHeadersRead);
+                if ((int)r.StatusCode < 500) { ativa = url.TrimEnd('/'); ms = sw.ElapsedMilliseconds; break; }   // 200, 302, 401… = respondeu
+            }
+            catch { }
+            ms = sw.ElapsedMilliseconds;
+        }
+        var ok = ativa != null;
+        Application.Current?.Dispatcher.Invoke(() => { s.Online = ok; s.Ms = ms; if (ok) s.UrlAtiva = ativa!; });
+        if (ok) await Aprender(s, ativa!);
+        if (antes != null && antes != ok) MudouStatus?.Invoke(s, ok);
+    }
+
+    /// <summary>Pergunta ao painel o domínio público e o IP atual (api?a=identidade, sem login) e guarda o que mudou.</summary>
+    static async Task Aprender(Servidor s, string url)
+    {
         try
         {
-            using var r = await Http.GetAsync(s.Url + "/", HttpCompletionOption.ResponseHeadersRead);
-            ok = (int)r.StatusCode < 500;   // 200, 302 (login), 401… = o servidor respondeu
+            using var r = await Http.GetAsync(url + "/api?a=identidade");
+            if (!r.IsSuccessStatusCode) return;   // painel antigo, sem a identidade
+            using var j = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+            var dom = j.RootElement.TryGetProperty("dominio", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+            var ip = j.RootElement.TryGetProperty("ip", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                var mudou = false;
+                if (dom is { Length: > 3 } && dom.Contains('.') && s.UrlExterna != "https://" + dom) { s.UrlExterna = "https://" + dom; mudou = true; }
+                if (ip is { Length: > 6 } && ip != s.IpLocal) { s.IpLocal = ip; s.MudouAcesso(); mudou = true; }
+                if (mudou) Salvar();
+            });
         }
-        catch { ok = false; }
-        ms = sw.ElapsedMilliseconds;
-        Application.Current?.Dispatcher.Invoke(() => { s.Online = ok; s.Ms = ms; });
-        if (antes != null && antes != ok) MudouStatus?.Invoke(s, ok);
+        catch { }
     }
 }

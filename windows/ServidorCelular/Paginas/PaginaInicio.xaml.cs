@@ -129,7 +129,7 @@ public partial class PaginaInicio : Page
 
     void AbrirPainel_Click(object s, RoutedEventArgs e) => Provedor.Pagina<PaginaPainel>().Abrir((Servidor)((FrameworkElement)s).Tag);
 
-    void Navegador_Click(object s, RoutedEventArgs e) => Processo.AbrirUrl(((Servidor)((FrameworkElement)s).Tag).Url);
+    void Navegador_Click(object s, RoutedEventArgs e) => Processo.AbrirUrl(((Servidor)((FrameworkElement)s).Tag).UrlAtiva);
 
     /// <summary>Gera uma senha nova para um usuário do painel e grava no servidor pelo SSH (e destrava o login).</summary>
     async void NovoLogin_Click(object s, RoutedEventArgs e)

@@ -3,7 +3,9 @@
 # vigia: confere o servidor a cada minuto e gera os alertas do sininho do painel. Uso: vigia [start|stop|status|agora]
 # Liga no boot (~/.termux/boot/60-vigia). Registro: ~/vigia.log. Lógica em ~/painel/api/vigia.php.
 PIDF=$PREFIX/var/run/vigia.pid; LOG=$HOME/vigia.log; API=$HOME/painel/api/index.php
-vivo() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+# confere pelo comando, não só pelo número: o Android reaproveita PIDs, e um PID velho de outro processo fazia o script
+# achar que continuava ligado (e nunca religar)
+vivo() { local p; p=$(cat "$PIDF" 2>/dev/null) && [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "vigia laco"; }
 case "${1:-start}" in
   stop)   vivo && kill "$(cat "$PIDF")"; rm -f "$PIDF"; echo "vigia parado"; exit 0 ;;
   status) vivo && echo "vigia: ligado" || echo "vigia: desligado"; exit 0 ;;
@@ -26,5 +28,10 @@ while :; do
   [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 524288 ] && tail -c 131072 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
   nice -n 10 php "$API" vigiar
   [ -f "$HOME/painel/data/religar-tela" ] && { rm -f "$HOME/painel/data/religar-tela"; religar_tela; }
+  # o monitor de bateria (protege o servidor quando sai da tomada) precisa do ambiente do Termux (Termux:API):
+  # se ele morreu, liga de novo daqui
+  if [ -f "$HOME/.termux/boot/50-modo-bateria" ] && ! modo-bateria status 2>/dev/null | grep -q ': ligado'; then
+    modo-bateria start >/dev/null 2>&1; echo "$(date '+%F %T') monitor de bateria estava parado: liguei de novo"
+  fi
   sleep 60
 done

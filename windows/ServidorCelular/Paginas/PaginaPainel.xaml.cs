@@ -55,7 +55,7 @@ public partial class PaginaPainel : Page
 
     void Ir(Servidor s)
     {
-        var url = s.Url + "/" + _ancora; _ancora = "";
+        var url = s.UrlAtiva + "/" + _ancora; _ancora = "";
         if (_pronto) Web.CoreWebView2.Navigate(url); else _pendente = url;
         Mostrar();
     }

@@ -9,7 +9,9 @@
 # Ajuste o limite em ~/.config/modo-bateria.conf (LIMITE=15). Registro em ~/modo-bateria.log.
 EST=$HOME/.modo-bateria; LOG=$HOME/modo-bateria.log; PIDF=$PREFIX/var/run/modo-bateria.pid
 CONF=$HOME/.config/modo-bateria.conf; PS=${MB_PS:-/sys/class/power_supply}   # MB_PS: só para teste
-vivo() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+# confere pelo comando, não só pelo número: o Android reaproveita PIDs, e um PID velho de outro processo fazia o script
+# achar que continuava ligado (e nunca religar)
+vivo() { local p; p=$(cat "$PIDF" 2>/dev/null) && [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "modo-bateria laco"; }
 case "${1:-start}" in
   stop)   vivo && kill "$(cat "$PIDF")"; rm -f "$PIDF"; echo "modo-bateria parado"; exit 0 ;;
   status) vivo && echo "modo-bateria: ligado" || echo "modo-bateria: desligado"; cat "$EST" 2>/dev/null; exit 0 ;;

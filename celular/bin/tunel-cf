@@ -5,7 +5,7 @@
 # O cloudflared abre conexões de SAÍDA até o Cloudflare (servidor mais próximo, ex.: São Paulo) — não precisa de VPS
 # nem de abrir porta no roteador. Os endereços (painel e sites) são definidos no painel do Cloudflare ("Public Hostnames").
 LOG=$HOME/tunel-cf.log; PIDF=$PREFIX/var/run/tunel-cf.pid; EST=$HOME/.tunel-cf-estado
-vivo() { { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; } || pgrep -f "tunel-cf lac[o]" >/dev/null; }
+vivo() { local p; p=$(cat "$PIDF" 2>/dev/null); { [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "tunel-cf laco"; } || pgrep -f "tunel-cf lac[o]" >/dev/null; }   # pelo comando: PIDs são reaproveitados
 case "${1:-start}" in
   stop)   for p in $( { cat "$PIDF" 2>/dev/null; pgrep -f "tunel-cf lac[o]"; } | sort -u); do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done
           pkill -f "cloudflared tunnel.*ru[n]" 2>/dev/null; rm -f "$PIDF"; echo "modo=desligado" > "$EST"; echo "tunel cloudflare parado"; exit 0 ;;

@@ -49,7 +49,7 @@ public static partial class NovoLogin
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct); cts.CancelAfter(TimeSpan.FromSeconds(20));
-            var r = await Rede.Http.PostAsJsonAsync(s.Url.TrimEnd('/') + "/api?a=login", new { user = usuario, pass = senha }, cts.Token);
+            var r = await Rede.Http.PostAsJsonAsync(s.UrlAtiva.TrimEnd('/') + "/api?a=login", new { user = usuario, pass = senha }, cts.Token);
             var corpo = await r.Content.ReadAsStringAsync(cts.Token);
             if (corpo.Contains("\"precisa_codigo\":true")) return Teste.PedeCodigo;   // senha certa; falta o código do app autenticador
             return r.IsSuccessStatusCode && corpo.Contains("\"ok\":true") ? Teste.Funciona : Teste.NaoEntrou;

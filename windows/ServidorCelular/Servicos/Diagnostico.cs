@@ -167,7 +167,12 @@ public static partial class Diagnostico
         string s;
         try { s = await SshTexto(sv, ScriptConferir, 60_000, ct); }
         catch (Exception e) { itens.Add(new(G, "Acesso SSH", EstadoItem.Falha, e.Message)); return null; }
-        if (Valor(s, "DOMINIO") is { Length: > 3 } dom && dom.Contains('.')) extra["dominio"] = dom;   // o domínio público do servidor (config.env)
+        if (Valor(s, "DOMINIO") is { Length: > 3 } dom && dom.Contains('.'))
+        {
+            extra["dominio"] = dom;   // o domínio público do servidor (config.env)
+            // guarda no cartão: o app acha o servidor pela internet quando o endereço da rede local muda
+            if (sv.UrlExterna != "https://" + dom) System.Windows.Application.Current?.Dispatcher.Invoke(() => { sv.UrlExterna = "https://" + dom; Servidores.Salvar(); });
+        }
         if (Valor(s, "FIM") != "1") { itens.Add(new(G, "Acesso SSH", EstadoItem.Falha, "Conectou, mas o servidor não respondeu direito: " + Resumo(s))); return null; }
         itens.Add(new(G, "Acesso SSH", EstadoItem.Ok, "conectado"));
 

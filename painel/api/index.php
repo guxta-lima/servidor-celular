@@ -299,6 +299,13 @@ if ($acao === 'check_admin') { http_response_code($logado && !$primeiro && (usua
 if (ip_esta_bloqueado(ip_cliente())) erro('Acesso bloqueado para este endereço.', 403);
 // Webhook de deploy automático (GitHub/GitLab): não usa login, usa token.
 if ($acao === 'hook') { session_write_close(); rota_webhook(); }
+// Identidade (sem login): o app do Windows aprende o domínio público do servidor, para continuar achando o aparelho
+// quando ele muda de rede ou de IP. O IP da rede local só vai para quem pergunta de dentro da rede.
+if ($acao === 'identidade') {
+    session_write_close();
+    resposta(['ok' => true, 'nome' => NOME_APARELHO, 'dominio' => DOMINIO !== 'localhost' ? DOMINIO : null, 'versao' => VERSAO_SERVIDOR,
+              'ip' => ip_local(ip_cliente()) ? (rede_atual()['ip'] ?: null) : null]);
+}
 
 // ---------- login com bloqueio contra tentativas repetidas ----------
 function bloqueio_estado(): array { return ler_json(DATA . '/bloqueio.json', ['ips' => [], 'global' => []]); }

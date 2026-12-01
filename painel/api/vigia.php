@@ -33,6 +33,9 @@ function vigiar(): array {
     $parados = ler_json(PARADOS_JSON, []);
     parse_str(str_replace(' ', '&', trim((string)@file_get_contents(HOME_DIR . '/.modo-bateria'))), $bat);
     $economia = ($bat['economia'] ?? '0') === '1';
+    // o monitor regrava a cada 30 s: estado com mais de 3 min é de um monitor parado (o laço do vigia religa).
+    // Não usa a "fonte" velha para alertar (dava "fora da tomada" com o celular na tomada)
+    if (isset($bat['t']) && (int)$bat['t'] < time() - 180) unset($bat['fonte']);
     $pausado = is_file(HOME_DIR . '/.servidor-pausado');   // desligado pelo painel ou pela notificação do aparelho
 
     // ---- serviços ----
