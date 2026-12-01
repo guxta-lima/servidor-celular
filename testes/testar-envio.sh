@@ -53,7 +53,9 @@ PY
   echo "$id"
 }
 porta() { api sites | python -c "import json,sys; print([s['porta'] for s in json.load(sys.stdin)['sites'] if s['nome']=='$1'][0])" 2>/dev/null; }
-pagina() { curl -s -m 15 "http://$IP:$(porta "$1")/${2:-}"; }
+# abre a página do site pela rede local; se o celular estiver num Wi-Fi fora das redes confiáveis (o nginx recusa a
+# rede local), confere pelo próprio celular via SSH
+pagina() { local p; p=$(porta "$1"); curl -s -m 15 "http://$IP:$p/${2:-}" || ssh -o BatchMode=yes ${CEL_SSH:-a5} "curl -s -m 15 http://127.0.0.1:$p/${2:-}"; }
 SITES=()
 
 echo "== preparando projetos de exemplo"
@@ -129,7 +131,7 @@ t "abre na raiz" "pagina teste-env-pag | grep -q pagina-ok"
 echo "== 7. arquivo de 20 MB (3 partes) + voltar versão"
 ID=$(enviar "$W/grande"); post envio_analisar "{\"id\":\"$ID\"}" >/dev/null
 t "publica por cima do estático" "post envio_publicar '{\"id\":\"$ID\",\"site\":\"teste-env-est\"}' | grep -q '\"ok\":true'"
-t "arquivo grande chegou inteiro" "[ \"\$(curl -s http://$IP:\$(porta teste-env-est)/arquivo.bin | md5sum | cut -c1-32)\" = \"\$(md5sum $W/grande/arquivo.bin | cut -c1-32)\" ]"
+t "arquivo grande chegou inteiro" "[ \"\$(pagina teste-env-est arquivo.bin | md5sum | cut -c1-32)\" = \"\$(md5sum $W/grande/arquivo.bin | cut -c1-32)\" ]"
 t "voltar à versão anterior" "post envio_voltar '{\"site\":\"teste-env-est\"}' | grep -q '\"ok\":true'"
 t "versão anterior no ar" "pagina teste-env-est | grep -q estatico-ok"
 
@@ -170,6 +172,9 @@ ok=0; for i in $(seq 1 30); do pagina teste-env-db | grep -q java-ok && { ok=1; 
 t "app no ar" "[ $ok = 1 ]"
 t "republicar não cria outro banco" "ID2=\$(enviar $W/comBanco.jar); post envio_analisar \"{\\\"id\\\":\\\"\$ID2\\\"}\" >/dev/null; post envio_publicar \"{\\\"id\\\":\\\"\$ID2\\\",\\\"site\\\":\\\"teste-env-db\\\"}\" | grep -v 'criado' | grep -q '\"ok\":true'"
 echo "== 9d. diagnóstico de app que não sobe (o vigia explica o motivo)"
+# o "republicar" acima reinicia o app em segundo plano (~1 s depois de responder): espera esse reinício e para o app,
+# senão as linhas "iniciando/parado" caem no log por cima do que estes testes escrevem
+sleep 6; ssh -o BatchMode=yes ${CEL_SSH:-a5} 'java-app stop teste-env-db' >/dev/null 2>&1
 t "diagnóstico: banco recusou" "ssh -o BatchMode=yes ${CEL_SSH:-a5} 'cp ~/sites/teste-env-db/logs/app.log ~/sites/teste-env-db/logs/app.log.b; printf \"=== x ===\njava.sql.SQLException: Access denied for user root\n\" >> ~/sites/teste-env-db/logs/app.log; php -r \"const HOME_DIR=\\\"/data/data/com.termux/files/home\\\"; require HOME_DIR.\\\"/painel/api/java-banco.php\\\"; echo java_diagnostico(\\\"teste-env-db\\\")[\\\"tipo\\\"];\"' | grep -q banco"
 t "diagnóstico: falta memória" "ssh -o BatchMode=yes ${CEL_SSH:-a5} 'printf \"=== x ===\njava.lang.OutOfMemoryError: Java heap space\n\" >> ~/sites/teste-env-db/logs/app.log; php -r \"const HOME_DIR=\\\"/data/data/com.termux/files/home\\\"; require HOME_DIR.\\\"/painel/api/java-banco.php\\\"; echo java_diagnostico(\\\"teste-env-db\\\")[\\\"tipo\\\"];\"' | grep -q memoria"
 
