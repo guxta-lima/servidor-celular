@@ -345,9 +345,11 @@ async function abaPublicar() {
         <div class="acts-row"><button class="btn btn-primary" ${w ? "" : "disabled"}>${d.url ? "reimportar" : "importar e publicar"}</button>
           ${d.url ? `<button type="button" class="btn" id="git-pull" ${w ? "" : "disabled"}>\u27F3 atualizar agora</button>` : ""}</div>
       </form>
-      ${d.url ? `<div class="auto ${d.webhook_url ? "on" : ""}"><div><b>deploy autom\xE1tico</b><small class="c-muted">${d.webhook_url ? "ativo: cada push no GitHub publica sozinho" : "publica sozinho a cada push no GitHub"}</small></div>
+      ${d.url ? `<div class="auto ${d.webhook_url ? "on" : ""}"><div><b>deploy autom\xE1tico</b><small class="c-muted">${d.webhook_url ? `ativo: cada push na branch <b>${esc(d.branch || "main")}</b> publica sozinho` : "publica sozinho a cada push no GitHub"}</small></div>
         <button class="btn btn-sm" id="hook-tg" ${w ? "" : "disabled"}>${d.webhook_url ? "desativar" : "ativar"}</button></div>
-        ${d.webhook_url ? `<pre class="code sel">${esc(d.webhook_url)}</pre><p class="hint">No GitHub: reposit\xF3rio \u2192 <b>Settings \u2192 Webhooks \u2192 Add webhook</b>, cole o link em <b>Payload URL</b>, tipo <code>application/json</code>, evento <b>Just the push event</b>.</p>` : ""}
+        ${d.webhook_url ? `<ul class="kv"><li><span>Payload URL</span><b class="mono sel">${esc(d.webhook_url)}</b></li><li><span>Secret</span><b class="mono sel">${esc(d.webhook_segredo || "")}</b></li></ul>
+          <p class="hint">No GitHub: reposit\xF3rio \u2192 <b>Settings \u2192 Webhooks \u2192 Add webhook</b>. Cole o link em <b>Payload URL</b> e o segredo em <b>Secret</b>, tipo <code>application/json</code>, evento <b>Just the push event</b>. (GitLab: o segredo vai em <b>Secret token</b>.)<br>
+          Mesmo sem o webhook, ou se o celular estava sem internet na hora do push, o servidor confere o reposit\xF3rio a cada ~10 min e publica o que faltou.${d.conferido ? ` \xDAltima conferida: ${tempo(d.conferido.t)} (${esc(d.conferido.r)}).` : ""}</p>` : ""}
         ${(d.historico || []).length ? `<details><summary class="c-muted">hist\xF3rico de deploys</summary><ul class="kv">${d.historico.map((h) => `<li><span>${h.ok ? "\u2714" : "\u2718"} ${tempo(h.t)}</span><b>${esc(h.commit || h.msg)}</b></li>`).join("")}</ul></details>` : ""}` : ""}
     </section>
 

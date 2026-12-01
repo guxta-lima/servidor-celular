@@ -117,6 +117,11 @@ function vigiar(): array {
             fclose($f); $e['contadores']['log_pos'] = $tam;
             if ($erros >= 5) $add('erros-5xx', 'aviso', "$erros erros de servidor (502/503/504) no último minuto", 'Algum site ou app está caindo. Veja Logs → nginx.');
         }
+        // deploy automático: confere o GitHub a cada ~10 min (com sorteio de até 2 min para os celulares não perguntarem juntos)
+        if (!$pausado && time() >= (int)($e['contadores']['repos_prox'] ?? 0)) {
+            $e['contadores']['repos_prox'] = time() + 540 + random_int(0, 120);
+            if (array_filter(deploys(), fn($d) => !empty($d['webhook']))) rodar_solto('php ' . escapeshellarg(__DIR__ . '/index.php') . ' conferir-repos >/dev/null 2>&1');
+        }
     }
 
     // ---- aparelho ----

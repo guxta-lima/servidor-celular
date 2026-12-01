@@ -100,6 +100,7 @@ processor") + (str_starts_with($ci, 'processor') ? 1 : 0));
     }
     elseif ($cmd === 'envio-finalizar' && isset($argv[2])) { finalizar_montagem((string)$argv[2], (int)($argv[3] ?? 1)); }
     elseif ($cmd === 'deploy' && nome_valido($argv[2] ?? '')) { $r = git_atualizar($argv[2]); echo ($r[0] ? 'ok: ' : 'erro: ') . $r[1] . "\n"; }
+    elseif ($cmd === 'conferir-repos') { foreach (conferir_repos() as $n => $r) echo "$n: $r\n"; }
     elseif ($cmd === 'reiniciar-celular') {
         require_once __DIR__ . '/celular.php';
         $log = DATA . '/reinicio.log';

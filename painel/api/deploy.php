@@ -15,6 +15,8 @@ function auth_git(string $url, string $token): string {
 }
 function registrar_deploy(string $n, bool $ok, string $msg, string $commit = ''): void {
     $d = deploys(); $d[$n]['ultimo'] = ['t' => date('c'), 'ok' => $ok, 'msg' => mb_substr($msg, 0, 300), 'commit' => $commit];
+    // commit completo que está no ar (a conferência periódica compara com o GitHub)
+    if ($ok && is_dir(DEPLOYS . "/$n/.git")) { [, $sha] = rodar('git -C ' . escapeshellarg(DEPLOYS . "/$n") . ' rev-parse HEAD', 10); if (preg_match('/^[0-9a-f]{40}$/', trim($sha))) $d[$n]['sha'] = trim($sha); }
     $d[$n]['historico'] = array_slice(array_merge([$d[$n]['ultimo']], $d[$n]['historico'] ?? []), 0, 15);
     salvar_deploys($d);
 }
@@ -37,6 +39,11 @@ function publicar_do_repo(string $n): array {
 }
 function git_atualizar(string $n): array {
     $d = deploys()[$n] ?? null; if (!$d) return [false, 'Site sem repositório configurado.'];
+    // um deploy por site de cada vez (webhook, conferência periódica e botão podem chegar juntos): o segundo espera o primeiro
+    // terminar e então baixa o que for mais novo
+    @mkdir(DATA . '/tmp', 0700, true);
+    $trava = fopen(DATA . "/tmp/deploy-$n.lock", 'c');
+    for ($i = 0; $trava && !flock($trava, LOCK_EX | LOCK_NB); $i++) { if ($i >= 180) return [false, 'Já tem um deploy deste site rodando há mais de 3 min.']; sleep(1); }
     $clone = DEPLOYS . "/$n"; $br = $d['branch'];
     [$c, $o, $e] = rodar('git ' . auth_git($d['url'], $d['token'] ?? '') . '-C ' . escapeshellarg($clone) . ' fetch --depth 1 origin ' . escapeshellarg($br)
         . ' && git -C ' . escapeshellarg($clone) . ' reset -q --hard FETCH_HEAD', 150);
@@ -55,7 +62,10 @@ function rota_deploy(string $acao, array $entrada): never {
     case 'deploy_info': {
         $d = deploys()[$n] ?? [];
         unset($d['token']);
-        if (!empty($d['webhook'])) $d['webhook_url'] = URL_EXTERNA . '/api?a=hook&site=' . $n . '&token=' . $d['webhook'];
+        if (!empty($d['webhook'])) {
+            $d['webhook_url'] = URL_EXTERNA . '/api?a=hook&site=' . $n; $d['webhook_segredo'] = $d['webhook'];
+            $cf = ler_json(DATA . '/repos-conferidos.json', []); if (isset($cf['sites'][$n])) $d['conferido'] = ['t' => $cf['t'], 'r' => $cf['sites'][$n]];
+        }
         unset($d['webhook']);
         resposta(['ok' => true, 'deploy' => $d ?: null, 'sftp' => ['host' => rede_atual()['ip'] ?: 'sem rede', 'fora_de_casa' => 'no PC: ssh a5-fora (passa pela VPS)', 'porta' => 8022, 'usuario' => (posix_getpwuid(posix_geteuid())['name'] ?? get_current_user()), 'pasta' => HOME_DIR . "/sites/$n"]]);
     }
@@ -84,7 +94,7 @@ function rota_deploy(string $acao, array $entrada): never {
         $d = deploys(); if (empty($d[$n]['url'])) erro('Importe um repositório antes de ativar o deploy automático.');
         if (($entrada['desativar'] ?? false) === true) { $d[$n]['webhook'] = null; salvar_deploys($d); resposta(['ok' => true, 'msg' => 'Deploy automático desativado.']); }
         $d[$n]['webhook'] = bin2hex(random_bytes(20)); salvar_deploys($d);
-        resposta(['ok' => true, 'url' => URL_EXTERNA . '/api?a=hook&site=' . $n . '&token=' . $d[$n]['webhook']]);
+        resposta(['ok' => true, 'url' => URL_EXTERNA . '/api?a=hook&site=' . $n, 'segredo' => $d[$n]['webhook']]);
     }
     case 'url_importar': {
         $url = trim((string)($entrada['url'] ?? ''));
@@ -111,11 +121,59 @@ function rota_deploy(string $acao, array $entrada): never {
     erro('ação desconhecida', 404);
 }
 
-// Webhook (GitHub/GitLab "push"): sem login, protegido por um token longo e aleatório.
+// Webhook (GitHub/GitLab "push"): sem login. Aceita, nesta ordem:
+//  - GitHub: assinatura X-Hub-Signature-256 (HMAC-SHA256 do corpo com o segredo do site), o jeito recomendado;
+//  - GitLab: cabeçalho X-Gitlab-Token igual ao segredo;
+//  - link antigo com &token=SEGREDO (webhooks já cadastrados continuam funcionando).
+// Responde na hora (o GitHub espera no máximo 10 s) e publica em segundo plano.
 function rota_webhook(): never {
-    $n = (string)($_GET['site'] ?? ''); $t = (string)($_GET['token'] ?? '');
-    $d = deploys()[$n] ?? null;
-    if (!nome_valido($n) || !$d || empty($d['webhook']) || !hash_equals((string)$d['webhook'], $t)) { usleep(500000); erro('não autorizado', 403); }
+    $n = (string)($_GET['site'] ?? '');
+    $d = nome_valido($n) ? (deploys()[$n] ?? null) : null;
+    $seg = (string)($d['webhook'] ?? ''); $corpo = (string)file_get_contents('php://input');
+    $assin = (string)($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? ''); $glTok = (string)($_SERVER['HTTP_X_GITLAB_TOKEN'] ?? ''); $urlTok = (string)($_GET['token'] ?? '');
+    $ok = $seg !== '' && (($assin !== '' && hash_equals('sha256=' . hash_hmac('sha256', $corpo, $seg), $assin))
+        || ($glTok !== '' && hash_equals($seg, $glTok)) || ($urlTok !== '' && hash_equals($seg, $urlTok)));
+    if (!$ok) { usleep(500000); erro('não autorizado', 403); }
+
+    $evento = strtolower((string)($_SERVER['HTTP_X_GITHUB_EVENT'] ?? $_SERVER['HTTP_X_GITLAB_EVENT'] ?? ''));
+    if ($evento === 'ping') resposta(['ok' => true, 'msg' => 'pong: webhook ligado ao site ' . $n]);
+    if ($evento !== '' && !in_array($evento, ['push', 'push hook'], true)) resposta(['ok' => true, 'msg' => "ignorado: evento \"$evento\" (só push publica)"]);
+    $j = json_decode($corpo, true);
+    if (!is_array($j) && isset($_POST['payload'])) $j = json_decode((string)$_POST['payload'], true); // GitHub com tipo x-www-form-urlencoded
+    $j = is_array($j) ? $j : [];
+    $ref = (string)($j['ref'] ?? '');
+    if ($ref !== '' && $ref !== 'refs/heads/' . $d['branch']) resposta(['ok' => true, 'msg' => "ignorado: push em $ref; este site publica a branch {$d['branch']}"]);
+    $sha = (string)($j['after'] ?? $j['checkout_sha'] ?? '');
+    if ($sha !== '' && $sha === ($d['sha'] ?? '')) resposta(['ok' => true, 'msg' => 'esse commit já está no ar']);
+    if (preg_match('/^0{40}$/', $sha)) resposta(['ok' => true, 'msg' => 'ignorado: a branch foi apagada']);
+    // a mesma entrega chegando duas vezes (reenvio, proxy repetindo) publica uma vez só
+    $id = (string)($_SERVER['HTTP_X_GITHUB_DELIVERY'] ?? $_SERVER['HTTP_X_GITLAB_EVENT_UUID'] ?? '');
+    if ($id !== '') {
+        $vistos = ler_json(DATA . '/hook-entregas.json', []);
+        if (in_array($id, $vistos, true)) resposta(['ok' => true, 'msg' => 'entrega repetida, ignorada']);
+        array_unshift($vistos, $id); gravar_json(DATA . '/hook-entregas.json', array_slice($vistos, 0, 200));
+    }
     rodar_solto('php ' . escapeshellarg(__DIR__ . '/index.php') . ' deploy ' . escapeshellarg($n));
-    resposta(['ok' => true, 'msg' => "deploy de $n iniciado"]);
+    resposta(['ok' => true, 'msg' => "deploy de $n iniciado" . ($sha !== '' ? ' (' . substr($sha, 0, 7) . ')' : '')]);
+}
+
+// Conferência periódica (o vigia chama a cada ~10 min): para cada site com deploy automático, pergunta ao GitHub qual é o
+// último commit da branch (git ls-remote, poucos KB) e publica se for diferente do que está no ar. Garante que o site
+// chega na versão certa mesmo quando o webhook se perdeu (celular desligado, túnel caído, rede bloqueando).
+function conferir_repos(): array {
+    $feitos = [];
+    foreach (deploys() as $n => $d) {
+        if (empty($d['webhook']) || empty($d['url']) || !nome_valido((string)$n) || !is_dir(DEPLOYS . "/$n/.git")) continue;
+        if (empty($d['sha'])) { // site publicado antes desta versão: descobre o commit local
+            [, $s] = rodar('git -C ' . escapeshellarg(DEPLOYS . "/$n") . ' rev-parse HEAD', 10);
+            if (preg_match('/^[0-9a-f]{40}$/', trim($s))) { $t = deploys(); $t[$n]['sha'] = trim($s); salvar_deploys($t); $d['sha'] = trim($s); }
+        }
+        [$c, $o] = rodar('git ' . auth_git($d['url'], $d['token'] ?? '') . 'ls-remote ' . escapeshellarg($d['url']) . ' ' . escapeshellarg('refs/heads/' . $d['branch']), 40);
+        if ($c !== 0 || !preg_match('/^([0-9a-f]{40})\s/', $o, $m)) { $feitos[$n] = 'sem resposta do repositório'; continue; }
+        if ($m[1] === ($d['sha'] ?? '')) { $feitos[$n] = 'em dia'; continue; }
+        $r = git_atualizar((string)$n);
+        $feitos[$n] = ($r[0] ? 'publicado: ' : 'falhou: ') . $r[1];
+    }
+    $e = ler_json(DATA . '/repos-conferidos.json', []); $e['t'] = date('c'); $e['sites'] = $feitos; gravar_json(DATA . '/repos-conferidos.json', $e);
+    return $feitos;
 }
