@@ -45,7 +45,7 @@ function git_atualizar(string $n): array {
     $trava = fopen(DATA . "/tmp/deploy-$n.lock", 'c');
     for ($i = 0; $trava && !flock($trava, LOCK_EX | LOCK_NB); $i++) { if ($i >= 180) return [false, 'Já tem um deploy deste site rodando há mais de 3 min.']; sleep(1); }
     $clone = DEPLOYS . "/$n"; $br = $d['branch'];
-    [$c, $o, $e] = rodar('git ' . auth_git($d['url'], $d['token'] ?? '') . '-C ' . escapeshellarg($clone) . ' fetch --depth 1 origin ' . escapeshellarg($br)
+    [$c, $o, $e] = rodar('git ' . auth_git($d['url'], token_deploy($d)) . '-C ' . escapeshellarg($clone) . ' fetch --depth 1 origin ' . escapeshellarg($br)
         . ' && git -C ' . escapeshellarg($clone) . ' reset -q --hard FETCH_HEAD', 150);
     if ($c !== 0) { registrar_deploy($n, false, 'git: ' . ($e ?: $o)); return [false, 'Falha ao baixar do repositório: ' . ($e ?: $o)]; }
     $r = publicar_do_repo($n); registrar_deploy($n, $r[0], $r[1], $r[2] ?? '');
@@ -69,7 +69,7 @@ function github_api(string $metodo, string $caminho, string $token, ?array $corp
 }
 // Cria (ou corrige) o webhook do site no GitHub. Devolve [id do webhook ou null, mensagem].
 function github_criar_webhook(string $n, array $d, string $segredo): array {
-    $repo = github_repo((string)($d['url'] ?? '')); $tok = (string)($d['token'] ?? '');
+    $repo = github_repo((string)($d['url'] ?? '')); $tok = token_deploy($d);
     if (!$repo) return [null, 'O repositório não é do GitHub: cadastre o webhook à mão.'];
     if ($tok === '') return [null, 'Sem token o painel não consegue cadastrar o webhook no GitHub: cadastre à mão, ou reimporte com um token que tenha a permissão "Webhooks".'];
     if (!str_starts_with(URL_EXTERNA, 'https://') || URL_EXTERNA === 'https://') return [null, 'O servidor não tem endereço público: o GitHub não consegue avisar. A conferência a cada 10 min continua publicando.'];
@@ -85,7 +85,7 @@ function github_criar_webhook(string $n, array $d, string $segredo): array {
 }
 function github_apagar_webhook(array $d): void {
     $repo = github_repo((string)($d['url'] ?? ''));
-    if ($repo && !empty($d['hook_id']) && !empty($d['token'])) github_api('DELETE', "/repos/{$repo[0]}/{$repo[1]}/hooks/" . (int)$d['hook_id'], (string)$d['token']);
+    if ($repo && !empty($d['hook_id']) && ($tok = token_deploy($d)) !== '') github_api('DELETE', "/repos/{$repo[0]}/{$repo[1]}/hooks/" . (int)$d['hook_id'], $tok);
 }
 
 // Bloqueia downloads para endereços internos (localhost, rede de casa etc.).
@@ -98,7 +98,7 @@ function rota_deploy(string $acao, array $entrada): never {
     switch ($acao) {
     case 'deploy_info': {
         $d = deploys()[$n] ?? [];
-        $d['tem_token'] = !empty($d['token']); unset($d['token']);
+        $d['tem_token'] = !empty($d['token']) || !empty($d['app']); unset($d['token']);
         if (!empty($d['webhook'])) {
             $d['webhook_url'] = URL_EXTERNA . '/api?a=hook&site=' . $n; $d['webhook_segredo'] = $d['webhook'];
             $cf = ler_json(DATA . '/repos-conferidos.json', []); if (isset($cf['sites'][$n])) $d['conferido'] = ['t' => $cf['t'], 'r' => $cf['sites'][$n]];
@@ -213,7 +213,7 @@ function conferir_repos(): array {
             [, $s] = rodar('git -C ' . escapeshellarg(DEPLOYS . "/$n") . ' rev-parse HEAD', 10);
             if (preg_match('/^[0-9a-f]{40}$/', trim($s))) { $t = deploys(); $t[$n]['sha'] = trim($s); salvar_deploys($t); $d['sha'] = trim($s); }
         }
-        [$c, $o] = rodar('git ' . auth_git($d['url'], $d['token'] ?? '') . 'ls-remote ' . escapeshellarg($d['url']) . ' ' . escapeshellarg('refs/heads/' . $d['branch']), 40);
+        [$c, $o] = rodar('git ' . auth_git($d['url'], token_deploy($d)) . 'ls-remote ' . escapeshellarg($d['url']) . ' ' . escapeshellarg('refs/heads/' . $d['branch']), 40);
         if ($c !== 0 || !preg_match('/^([0-9a-f]{40})\s/', $o, $m)) { $feitos[$n] = 'sem resposta do repositório'; continue; }
         if ($m[1] === ($d['sha'] ?? '')) { $feitos[$n] = 'em dia'; continue; }
         $r = git_atualizar((string)$n);

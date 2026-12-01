@@ -19,6 +19,7 @@ require __DIR__ . '/config.php';
 require __DIR__ . '/usuarios.php';
 require __DIR__ . '/arquivos.php';
 require __DIR__ . '/deploy.php';
+require __DIR__ . '/github.php';
 require __DIR__ . '/servidor.php';
 require __DIR__ . '/bancos.php';
 require __DIR__ . '/compartilhar.php';
@@ -636,6 +637,7 @@ function meta_sites(): array { return ler_json(DATA . '/sites.json'); }
 // ---------- rotas ----------
 if (str_starts_with($acao, 'arq_')) rota_arquivos($acao, $entrada, $metodo);
 if (in_array($acao, ['deploy_info', 'git_importar', 'git_atualizar', 'webhook_gerar', 'url_importar'], true)) rota_deploy($acao, $entrada);
+if (str_starts_with($acao, 'github_')) rota_github($acao, $entrada, $EU);
 if (in_array($acao, ['servidor', 'reiniciar_celular', 'limpar'], true)) rota_servidor($acao, $entrada, $EU);
 if (str_starts_with($acao, 'db_')) rota_bancos($acao, $entrada, $metodo, $EU);
 if (in_array($acao, ['comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar', 'pub_salvar', 'pub_remover'], true)) rota_comp($acao, $entrada, $EU);

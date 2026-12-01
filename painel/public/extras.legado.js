@@ -336,6 +336,8 @@ async function abaPublicar() {
       <div class="acts-row"><button class="btn btn-primary" data-enviar="${s.nome}" ${w ? "" : "disabled"}>publicar\u2026</button><span id="pub-versao"></span></div></section>
 
     <section class="pub"><h4>\u2387 do GitHub / GitLab</h4>
+      ${java ? "" : `<div class="acts-row"><button class="btn btn-primary" data-gh-conta="${s.nome}" ${w ? "" : "disabled"}>escolher da minha conta do GitHub</button></div>
+      <p class="hint">Conecte a conta uma vez e escolha o reposit\xF3rio: cada push publica sozinho. Ou cole o link abaixo (GitHub/GitLab com token).</p>`}
       <p class="c-muted">Cola o link do reposit\xF3rio e o painel baixa e publica. ${java ? "Para Java, informe o caminho do <b>.jar</b> dentro do reposit\xF3rio." : "Se o site final fica numa subpasta (ex.: <code>dist</code>, <code>public</code>), informe."}</p>
       <form id="f-git" class="grid" style="gap:10px">
         <input name="url" placeholder="https://github.com/usuario/projeto" value="${esc(d.url || "")}" required spellcheck="false">

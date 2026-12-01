@@ -96,3 +96,15 @@ Fontes principais:
 - https://argo-cd.readthedocs.io/en/release-3.2/operator-manual/high_availability/
 - https://github.com/probot/smee.io
 - https://github.com/piku/piku
+
+## Feito na 2.8.0: conectar a conta do GitHub
+
+Em vez de token colado à mão, o painel conecta a conta do GitHub pelo **GitHub App "Servidor Celular"** (`servidor-celular-guxta`, client ID `Iv23liy0A7TH3T9nF5Dc`, configurável com `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_SLUG` no `config.env`):
+
+1. **Conectar**: o painel pede um código (device flow). A pessoa abre `github.com/login/device`, digita e autoriza. Não há segredo do app no celular: o device flow só usa o client ID.
+2. **Escolher o repositório**: a lista vem dos repositórios liberados na instalação do app (botão *liberar repositórios*).
+3. **Publicar e sincronizar**: cria o site (se não existir), clona, acha a pasta do site (`dist/`, `public/`…), publica e cadastra o webhook com o próprio token.
+
+O token vale 8 h e é renovado sozinho (com trava, porque o refresh token só vale uma vez). Ele fica em `data/github.json` (0600). As permissões do app são Contents leitura, Metadata leitura e Webhooks escrita.
+
+Teste real em 01/12/2026: push → A5 e tablet com a versão nova em ~5 s, inclusive com o token renovado no meio do deploy.
