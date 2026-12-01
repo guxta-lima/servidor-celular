@@ -248,7 +248,7 @@
   function deployInfo(n) {
     siteOuErro(n);
     const d = S.deploys[n] ? clone(S.deploys[n]) : null;
-    if (d) { if (d.webhook) d.webhook_url = `${E.URL_EXT}/api?a=hook&site=${n}&token=${d.webhook}`; delete d.webhook; }
+    if (d) { if (d.webhook) { d.webhook_url = `${E.URL_EXT}/api?a=hook&site=${n}`; d.webhook_segredo = d.webhook; } delete d.webhook; }
     return { ok: true, deploy: d, sftp: { host: '192.168.0.94', fora_de_casa: 'no PC: ssh a5-fora (passa pela VPS)', porta: 8022, usuario: 'u0_a123', pasta: `${E.HOME}/sites/${n}` } };
   }
   function novoCommit(s, d, ok = true) {
@@ -279,7 +279,7 @@
     const s = siteOuErro(String(b.nome || '')), d = S.deploys[s.nome]; if (!d || !d.url) erro('Importe um repositório antes de ativar o deploy automático.');
     if (b.desativar === true) { d.webhook = null; return { ok: true, msg: 'Deploy automático desativado.' }; }
     d.webhook = aleat(32, '0123456789abcdef');
-    return { ok: true, url: `${E.URL_EXT}/api?a=hook&site=${s.nome}&token=${d.webhook}` };
+    return { ok: true, url: `${E.URL_EXT}/api?a=hook&site=${s.nome}`, segredo: d.webhook };
   }
   async function urlImportar(b) {
     const s = siteOuErro(String(b.nome || '')); let u;

@@ -51,6 +51,43 @@ function git_atualizar(string $n): array {
     $r = publicar_do_repo($n); registrar_deploy($n, $r[0], $r[1], $r[2] ?? '');
     return $r;
 }
+// ---- webhook cadastrado sozinho no GitHub ----
+// Com o token do repositório (precisa da permissão "Webhooks: leitura e escrita" no token fine-grained, ou do escopo
+// "repo"/"admin:repo_hook" no clássico), o painel cria o webhook no GitHub: cada push chega ao servidor na hora, sem
+// ninguém colar link nem segredo. Sem token ou sem permissão, o painel mostra os passos para fazer à mão.
+function github_repo(string $url): ?array {
+    return preg_match('#^https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?$#i', $url, $m) ? [$m[1], $m[2]] : null;
+}
+function github_api(string $metodo, string $caminho, string $token, ?array $corpo = null): array {
+    $ctx = stream_context_create(['http' => ['method' => $metodo, 'ignore_errors' => true, 'timeout' => 20,
+        'header' => "Authorization: Bearer $token\r\nAccept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\nUser-Agent: servidor-celular\r\n"
+            . ($corpo !== null ? "Content-Type: application/json\r\n" : ''),
+        'content' => $corpo !== null ? json_encode($corpo) : '']]);
+    $r = @file_get_contents('https://api.github.com' . $caminho, false, $ctx);
+    $st = preg_match('#^HTTP/\S+ (\d+)#', $http_response_header[0] ?? '', $m) ? (int)$m[1] : 0;
+    return [$st, json_decode((string)$r, true) ?: []];
+}
+// Cria (ou corrige) o webhook do site no GitHub. Devolve [id do webhook ou null, mensagem].
+function github_criar_webhook(string $n, array $d, string $segredo): array {
+    $repo = github_repo((string)($d['url'] ?? '')); $tok = (string)($d['token'] ?? '');
+    if (!$repo) return [null, 'O repositório não é do GitHub: cadastre o webhook à mão.'];
+    if ($tok === '') return [null, 'Sem token o painel não consegue cadastrar o webhook no GitHub: cadastre à mão, ou reimporte com um token que tenha a permissão "Webhooks".'];
+    if (!str_starts_with(URL_EXTERNA, 'https://') || URL_EXTERNA === 'https://') return [null, 'O servidor não tem endereço público: o GitHub não consegue avisar. A conferência a cada 10 min continua publicando.'];
+    [$o, $r] = $repo; $link = URL_EXTERNA . '/api?a=hook&site=' . $n;
+    $cfg = ['config' => ['url' => $link, 'content_type' => 'json', 'secret' => $segredo, 'insecure_ssl' => '0'], 'events' => ['push'], 'active' => true];
+    [$st, $lista] = github_api('GET', "/repos/$o/$r/hooks?per_page=100", $tok);
+    if ($st === 403 || $st === 404) return [null, 'O token não tem permissão para criar webhooks neste repositório (precisa de "Webhooks: leitura e escrita"). Cadastre à mão.'];
+    $id = null;
+    foreach ($st === 200 ? $lista : [] as $h) if (str_starts_with((string)($h['config']['url'] ?? ''), $link)) { $id = (int)$h['id']; break; }
+    [$st2, $h] = $id ? github_api('PATCH', "/repos/$o/$r/hooks/$id", $tok, $cfg) : github_api('POST', "/repos/$o/$r/hooks", $tok, ['name' => 'web'] + $cfg);
+    if (!in_array($st2, [200, 201], true)) return [null, 'O GitHub recusou criar o webhook (' . $st2 . ': ' . ($h['message'] ?? 'erro') . '). Cadastre à mão.'];
+    return [(int)$h['id'], 'Webhook cadastrado no GitHub: cada push publica na hora.'];
+}
+function github_apagar_webhook(array $d): void {
+    $repo = github_repo((string)($d['url'] ?? ''));
+    if ($repo && !empty($d['hook_id']) && !empty($d['token'])) github_api('DELETE', "/repos/{$repo[0]}/{$repo[1]}/hooks/" . (int)$d['hook_id'], (string)$d['token']);
+}
+
 // Bloqueia downloads para endereços internos (localhost, rede de casa etc.).
 function ip_publico(string $ip): bool { return (bool)filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE); }
 
@@ -61,7 +98,7 @@ function rota_deploy(string $acao, array $entrada): never {
     switch ($acao) {
     case 'deploy_info': {
         $d = deploys()[$n] ?? [];
-        unset($d['token']);
+        $d['tem_token'] = !empty($d['token']); unset($d['token']);
         if (!empty($d['webhook'])) {
             $d['webhook_url'] = URL_EXTERNA . '/api?a=hook&site=' . $n; $d['webhook_segredo'] = $d['webhook'];
             $cf = ler_json(DATA . '/repos-conferidos.json', []); if (isset($cf['sites'][$n])) $d['conferido'] = ['t' => $cf['t'], 'r' => $cf['sites'][$n]];
@@ -81,7 +118,10 @@ function rota_deploy(string $acao, array $entrada): never {
         rodar('rm -rf ' . escapeshellarg($clone));
         [$c, $o, $e] = rodar('git ' . auth_git($url, $token) . 'clone -q --depth 1 --branch ' . escapeshellarg($br) . ' ' . escapeshellarg($url) . ' ' . escapeshellarg($clone), 170);
         if ($c !== 0) erro('Não foi possível clonar: ' . trim(preg_replace('/Authorization: Basic \S+/', '***', $e ?: $o)) . ($token === '' ? ' (repositório privado? informe um token)' : ''));
-        $d = deploys(); $d[$n] = ['tipo' => 'git', 'url' => $url, 'branch' => $br, 'pasta' => $pasta, 'token' => $token, 'webhook' => $antigo['webhook'] ?? null, 'historico' => $antigo['historico'] ?? []];
+        $d = deploys(); $d[$n] = ['tipo' => 'git', 'url' => $url, 'branch' => $br, 'pasta' => $pasta, 'token' => $token, 'webhook' => $antigo['webhook'] ?? null,
+            'hook_id' => ($antigo['url'] ?? '') === $url ? ($antigo['hook_id'] ?? null) : null, 'hook_msg' => $antigo['hook_msg'] ?? null, 'historico' => $antigo['historico'] ?? []];
+        // deploy automático já ligado, mas o webhook ainda não está no GitHub (faltava token ou o repositório mudou): tenta de novo
+        if (!empty($d[$n]['webhook']) && empty($d[$n]['hook_id'])) [$d[$n]['hook_id'], $d[$n]['hook_msg']] = github_criar_webhook($n, $d[$n], (string)$d[$n]['webhook']);
         salvar_deploys($d);
         $r = publicar_do_repo($n); registrar_deploy($n, $r[0], $r[1], $r[2] ?? '');
         $r[0] ? resposta(['ok' => true, 'msg' => $r[1]]) : erro($r[1]);
@@ -92,9 +132,14 @@ function rota_deploy(string $acao, array $entrada): never {
     }
     case 'webhook_gerar': {
         $d = deploys(); if (empty($d[$n]['url'])) erro('Importe um repositório antes de ativar o deploy automático.');
-        if (($entrada['desativar'] ?? false) === true) { $d[$n]['webhook'] = null; salvar_deploys($d); resposta(['ok' => true, 'msg' => 'Deploy automático desativado.']); }
-        $d[$n]['webhook'] = bin2hex(random_bytes(20)); salvar_deploys($d);
-        resposta(['ok' => true, 'url' => URL_EXTERNA . '/api?a=hook&site=' . $n, 'segredo' => $d[$n]['webhook']]);
+        if (($entrada['desativar'] ?? false) === true) {
+            github_apagar_webhook($d[$n]); $d[$n]['webhook'] = null; $d[$n]['hook_id'] = null; $d[$n]['hook_msg'] = null; salvar_deploys($d);
+            resposta(['ok' => true, 'msg' => 'Deploy automático desativado.']);
+        }
+        $seg = bin2hex(random_bytes(20));
+        [$id, $msg] = github_criar_webhook($n, $d[$n], $seg);
+        $d = deploys(); $d[$n]['webhook'] = $seg; $d[$n]['hook_id'] = $id; $d[$n]['hook_msg'] = $msg; salvar_deploys($d);
+        resposta(['ok' => true, 'url' => URL_EXTERNA . '/api?a=hook&site=' . $n, 'segredo' => $seg, 'github' => $id !== null, 'msg' => $msg]);
     }
     case 'url_importar': {
         $url = trim((string)($entrada['url'] ?? ''));

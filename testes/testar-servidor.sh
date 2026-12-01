@@ -127,9 +127,19 @@ if [ $COMPLETO = 1 ]; then
   t "bloqueia escapar da pasta" "api -H 'Content-Type: application/json' -d '{\"nome\":\"zz-pub\",\"caminho\":\"../../x.php\",\"conteudo\":\"x\"}' $L/api?a=arq_salvar | grep -q inválido"
   t "importar do GitHub" "api -H 'Content-Type: application/json' -d '{\"nome\":\"zz-pub\",\"url\":\"https://github.com/octocat/Spoon-Knife\",\"branch\":\"main\"}' $L/api?a=git_importar | grep -q Publicado"
   t "atualizar do GitHub" "api -H 'Content-Type: application/json' -d '{\"nome\":\"zz-pub\"}' $L/api?a=git_atualizar | grep -q Publicado"
-  W=$(api -H 'Content-Type: application/json' -d '{"nome":"zz-pub"}' $L/api?a=webhook_gerar | sed -nE 's/.*"url":"([^"]+)".*/\1/p' | sed "s#$X#$L#")
-  t "webhook com token certo" "curl -s -X POST '$W' | grep -q iniciado"
-  t "webhook com token errado recusado" "curl -s -X POST '${W%?}0' | grep -q 'não autorizado'"
+  # deploy automático: link + segredo (assinatura X-Hub-Signature-256 do GitHub); o link antigo com &token= continua valendo
+  WR=$(api -H 'Content-Type: application/json' -d '{"nome":"zz-pub"}' $L/api?a=webhook_gerar)
+  W=$(sed -nE 's/.*"url":"([^"]+)".*/\1/p' <<<"$WR" | sed 's#\\/#/#g' | sed "s#$X#$L#"); SEG=$(sed -nE 's/.*"segredo":"([^"]+)".*/\1/p' <<<"$WR")
+  hook() { local c=$1; shift; curl -s -X POST -H 'Content-Type: application/json' "$@" -d "$c" "$W"; }
+  assin() { printf '%s' "$1" | openssl dgst -sha256 -hmac "$SEG" | awk '{print "sha256="$NF}'; }
+  CP='{"ref":"refs/heads/main","after":"1111111111111111111111111111111111111111"}'; CO='{"ref":"refs/heads/outra","after":"2222222222222222222222222222222222222222"}'
+  t "webhook assinado (GitHub) publica" "hook '$CP' -H 'X-GitHub-Event: push' -H \"X-Hub-Signature-256: \$(assin '$CP')\" | grep -q iniciado"
+  t "webhook: ping responde" "hook '{}' -H 'X-GitHub-Event: ping' -H \"X-Hub-Signature-256: \$(assin '{}')\" | grep -q pong"
+  t "webhook: push em outra branch ignorado" "hook '$CO' -H 'X-GitHub-Event: push' -H \"X-Hub-Signature-256: \$(assin '$CO')\" | grep -q ignorado"
+  t "webhook: link antigo com token publica" "curl -s -X POST '$W&token=$SEG' | grep -q iniciado"
+  t "webhook com assinatura errada recusado" "hook '$CP' -H 'X-GitHub-Event: push' -H 'X-Hub-Signature-256: sha256=00' | grep -q 'não autorizado'"
+  t "webhook sem assinatura recusado" "curl -s -X POST '$W' | grep -q 'não autorizado'"
+  sleep 8   # deixa o deploy disparado pelo webhook terminar antes dos próximos testes
   t "importar de link (zip)" "api -H 'Content-Type: application/json' -d '{\"nome\":\"zz-pub\",\"url\":\"https://github.com/octocat/Spoon-Knife/archive/refs/heads/main.zip\"}' $L/api?a=url_importar | grep -q publicado"
   t "link interno bloqueado" "api -H 'Content-Type: application/json' -d '{\"nome\":\"zz-pub\",\"url\":\"http://127.0.0.1:8090/\"}' $L/api?a=url_importar | grep -q públicos"
   sleep 3

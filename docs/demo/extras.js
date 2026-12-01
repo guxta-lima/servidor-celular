@@ -195,9 +195,15 @@ async function abaPublicar() {
         <div class="acts-row"><button class="btn btn-primary" ${w ? '' : 'disabled'}>${d.url ? 'reimportar' : 'importar e publicar'}</button>
           ${d.url ? `<button type="button" class="btn" id="git-pull" ${w ? '' : 'disabled'}>⟳ atualizar agora</button>` : ''}</div>
       </form>
-      ${d.url ? `<div class="auto ${d.webhook_url ? 'on' : ''}"><div><b>deploy automático</b><small class="c-muted">${d.webhook_url ? 'ativo: cada push no GitHub publica sozinho' : 'publica sozinho a cada push no GitHub'}</small></div>
+      ${d.url ? `<div class="auto ${d.webhook_url ? 'on' : ''}"><div><b>deploy automático</b><small class="c-muted">${d.webhook_url ? `ativo: cada push na branch <b>${esc(d.branch || 'main')}</b> publica sozinho` : 'publica sozinho a cada push no GitHub'}</small></div>
         <button class="btn btn-sm" id="hook-tg" ${w ? '' : 'disabled'}>${d.webhook_url ? 'desativar' : 'ativar'}</button></div>
-        ${d.webhook_url ? `<pre class="code sel">${esc(d.webhook_url)}</pre><p class="hint">No GitHub: repositório → <b>Settings → Webhooks → Add webhook</b>, cole o link em <b>Payload URL</b>, tipo <code>application/json</code>, evento <b>Just the push event</b>.</p>` : ''}
+        ${d.webhook_url ? (d.hook_id
+          ? `<p class="hint">✔ <b>Webhook cadastrado no GitHub pelo painel</b>: cada push chega ao servidor na hora e publica sozinho.</p>
+             <details><summary class="c-muted">link e segredo do webhook</summary><ul class="kv"><li><span>Payload URL</span><b class="mono sel">${esc(d.webhook_url)}</b></li><li><span>Secret</span><b class="mono sel">${esc(d.webhook_segredo || '')}</b></li></ul></details>`
+          : `${d.hook_msg ? `<p class="hint">⚠ ${esc(d.hook_msg)}</p>` : ''}<ul class="kv"><li><span>Payload URL</span><b class="mono sel">${esc(d.webhook_url)}</b></li><li><span>Secret</span><b class="mono sel">${esc(d.webhook_segredo || '')}</b></li></ul>
+          <p class="hint">No GitHub: repositório → <b>Settings → Webhooks → Add webhook</b>. Cole o link em <b>Payload URL</b> e o segredo em <b>Secret</b>, tipo <code>application/json</code>, evento <b>Just the push event</b>. (GitLab: o segredo vai em <b>Secret token</b>.)
+          ${d.tem_token ? '' : '<br>Para o painel cadastrar sozinho: reimporte informando um token com a permissão <b>Webhooks: leitura e escrita</b> (e <b>Contents: leitura</b>).'}</p>`)
+          + `<p class="hint">Se o celular estava sem internet na hora do push, o servidor confere o repositório a cada ~10 min e publica o que faltou.${d.conferido ? ` Última conferida: ${tempo(d.conferido.t)} (${esc(d.conferido.r)}).` : ''}</p>` : ''}
         ${(d.historico || []).length ? `<details><summary class="c-muted">histórico de deploys</summary><ul class="kv">${d.historico.map(h => `<li><span>${h.ok ? '✔' : '✘'} ${tempo(h.t)}</span><b>${esc(h.commit || h.msg)}</b></li>`).join('')}</ul></details>` : ''}` : ''}
     </section>
 
@@ -217,7 +223,8 @@ async function abaPublicar() {
   $('#git-pull')?.addEventListener('click', async e => { e.target.disabled = true; e.target.textContent = 'atualizando…';
     try { toast((await post('git_atualizar', { nome: s.nome })).msg); await carregarSites(); abaPublicar(); } catch (x) { toast(x.message, 'err'); e.target.disabled = false; } });
   $('#hook-tg')?.addEventListener('click', async () => {
-    try { await post('webhook_gerar', d.webhook_url ? { nome: s.nome, desativar: true } : { nome: s.nome }); toast(d.webhook_url ? 'deploy automático desativado' : 'deploy automático ativado'); abaPublicar(); }
+    try { const r = await post('webhook_gerar', d.webhook_url ? { nome: s.nome, desativar: true } : { nome: s.nome });
+      toast(d.webhook_url ? 'deploy automático desativado' : (r.github ? 'deploy automático ativado e cadastrado no GitHub' : 'deploy automático ativado: falta cadastrar o webhook no GitHub (veja abaixo)')); abaPublicar(); }
     catch (x) { toast(x.message, 'err'); } });
   $('#f-url').onsubmit = async e => { e.preventDefault(); const b = $('button', e.target); b.disabled = true; b.textContent = 'baixando…';
     try { toast((await post('url_importar', { nome: s.nome, url: e.target.url.value.trim() })).msg); e.target.reset(); carregarSites(); }

@@ -347,9 +347,10 @@ async function abaPublicar() {
       </form>
       ${d.url ? `<div class="auto ${d.webhook_url ? "on" : ""}"><div><b>deploy autom\xE1tico</b><small class="c-muted">${d.webhook_url ? `ativo: cada push na branch <b>${esc(d.branch || "main")}</b> publica sozinho` : "publica sozinho a cada push no GitHub"}</small></div>
         <button class="btn btn-sm" id="hook-tg" ${w ? "" : "disabled"}>${d.webhook_url ? "desativar" : "ativar"}</button></div>
-        ${d.webhook_url ? `<ul class="kv"><li><span>Payload URL</span><b class="mono sel">${esc(d.webhook_url)}</b></li><li><span>Secret</span><b class="mono sel">${esc(d.webhook_segredo || "")}</b></li></ul>
-          <p class="hint">No GitHub: reposit\xF3rio \u2192 <b>Settings \u2192 Webhooks \u2192 Add webhook</b>. Cole o link em <b>Payload URL</b> e o segredo em <b>Secret</b>, tipo <code>application/json</code>, evento <b>Just the push event</b>. (GitLab: o segredo vai em <b>Secret token</b>.)<br>
-          Mesmo sem o webhook, ou se o celular estava sem internet na hora do push, o servidor confere o reposit\xF3rio a cada ~10 min e publica o que faltou.${d.conferido ? ` \xDAltima conferida: ${tempo(d.conferido.t)} (${esc(d.conferido.r)}).` : ""}</p>` : ""}
+        ${d.webhook_url ? (d.hook_id ? `<p class="hint">\u2714 <b>Webhook cadastrado no GitHub pelo painel</b>: cada push chega ao servidor na hora e publica sozinho.</p>
+             <details><summary class="c-muted">link e segredo do webhook</summary><ul class="kv"><li><span>Payload URL</span><b class="mono sel">${esc(d.webhook_url)}</b></li><li><span>Secret</span><b class="mono sel">${esc(d.webhook_segredo || "")}</b></li></ul></details>` : `${d.hook_msg ? `<p class="hint">\u26A0 ${esc(d.hook_msg)}</p>` : ""}<ul class="kv"><li><span>Payload URL</span><b class="mono sel">${esc(d.webhook_url)}</b></li><li><span>Secret</span><b class="mono sel">${esc(d.webhook_segredo || "")}</b></li></ul>
+          <p class="hint">No GitHub: reposit\xF3rio \u2192 <b>Settings \u2192 Webhooks \u2192 Add webhook</b>. Cole o link em <b>Payload URL</b> e o segredo em <b>Secret</b>, tipo <code>application/json</code>, evento <b>Just the push event</b>. (GitLab: o segredo vai em <b>Secret token</b>.)
+          ${d.tem_token ? "" : "<br>Para o painel cadastrar sozinho: reimporte informando um token com a permiss\xE3o <b>Webhooks: leitura e escrita</b> (e <b>Contents: leitura</b>)."}</p>`) + `<p class="hint">Se o celular estava sem internet na hora do push, o servidor confere o reposit\xF3rio a cada ~10 min e publica o que faltou.${d.conferido ? ` \xDAltima conferida: ${tempo(d.conferido.t)} (${esc(d.conferido.r)}).` : ""}</p>` : ""}
         ${(d.historico || []).length ? `<details><summary class="c-muted">hist\xF3rico de deploys</summary><ul class="kv">${d.historico.map((h) => `<li><span>${h.ok ? "\u2714" : "\u2718"} ${tempo(h.t)}</span><b>${esc(h.commit || h.msg)}</b></li>`).join("")}</ul></details>` : ""}` : ""}
     </section>
 
@@ -394,8 +395,8 @@ git push celular main</pre></section>`}
   });
   (_g = $("#hook-tg")) == null ? void 0 : _g.addEventListener("click", async () => {
     try {
-      await post("webhook_gerar", d.webhook_url ? { nome: s.nome, desativar: true } : { nome: s.nome });
-      toast(d.webhook_url ? "deploy autom\xE1tico desativado" : "deploy autom\xE1tico ativado");
+      const r = await post("webhook_gerar", d.webhook_url ? { nome: s.nome, desativar: true } : { nome: s.nome });
+      toast(d.webhook_url ? "deploy autom\xE1tico desativado" : r.github ? "deploy autom\xE1tico ativado e cadastrado no GitHub" : "deploy autom\xE1tico ativado: falta cadastrar o webhook no GitHub (veja abaixo)");
       abaPublicar();
     } catch (x) {
       toast(x.message, "err");
