@@ -13,15 +13,22 @@ function rota_servidor(string $acao, array $entrada, string $EU): never {
     switch ($acao) {
     case 'servidor': {
         // CPU: uso por núcleo (diferença desde a última leitura) + frequência + temperatura
-        $agora = []; foreach (@file('/proc/stat') ?: [] as $l) if (preg_match('/^(cpu\d*)\s+(.*)$/', $l, $m)) {
-            $v = array_map('intval', preg_split('/\s+/', trim($m[2]))); $agora[$m[1]] = [array_sum(array_slice($v, 0, 8)), $v[3] + ($v[4] ?? 0)];
-        }
-        $ant = ler_json(DATA . '/cpu_nucleos.json'); gravar_json(DATA . '/cpu_nucleos.json', $agora);
+        // (amostra compartilhada: o painel aberto no celular e no PC ao mesmo tempo vê os mesmos números)
+        $agora = []; foreach (@file('/proc/stat') ?: [] as $l) if (preg_match('/^(cpu\d*)\s+(.*)$/', $l, $m)) $agora[$m[1]] = true;
+        $usoNucleos = amostra('cpu-nucleos-amostra', function () {
+            $v2 = []; foreach (@file('/proc/stat') ?: [] as $l) if (preg_match('/^(cpu\d*)\s+(.*)$/', $l, $m)) {
+                $v = array_map('intval', preg_split('/\s+/', trim($m[2]))); $v2[$m[1]] = [array_sum(array_slice($v, 0, 8)), $v[3] + ($v[4] ?? 0)];
+            }
+            return $v2;
+        }, function ($a, $b) {
+            $r = []; foreach ($b as $id => $x) if (isset($a[$id])) $r[$id] = max(0, min(100, round(100 * (1 - ($x[1] - $a[$id][1]) / max(1, $x[0] - $a[$id][0])))));
+            return $r;
+        }) ?? [];
         $nucleos = [];
         for ($i = 0; $i < 16; $i++) {
             if (!is_dir("/sys/devices/system/cpu/cpu$i")) break;
-            $id = "cpu$i"; $on = $agora ? isset($agora[$id]) : ler("/sys/devices/system/cpu/cpu$i/online") !== '0'; $uso = null;
-            if ($on && isset($ant[$id])) { $dt = max(1, $agora[$id][0] - $ant[$id][0]); $uso = max(0, min(100, round(100 * (1 - ($agora[$id][1] - $ant[$id][1]) / $dt)))); }
+            $id = "cpu$i"; $on = $agora ? isset($agora[$id]) : ler("/sys/devices/system/cpu/cpu$i/online") !== '0';
+            $uso = $on ? ($usoNucleos[$id] ?? null) : null;
             $nucleos[] = ['id' => $i, 'online' => $on, 'uso' => $uso, 'mhz' => $on ? (int)(((int)ler("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")) / 1000) : null,
                           'max_mhz' => (int)(((int)ler("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq")) / 1000) ?: null];
         }
@@ -32,9 +39,8 @@ function rota_servidor(string $acao, array $entrada, string $EU): never {
         $b = '/sys/class/power_supply/battery/';
         $rede = ['rx' => 0, 'tx' => 0];
         foreach (@file('/proc/net/dev') ?: [] as $l) if (preg_match('/^\s*wlan0:\s*(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+(\d+)/', $l, $m)) $rede = ['rx' => (float)$m[1], 'tx' => (float)$m[2]];
-        $redeAnt = ler_json(DATA . '/rede.json'); gravar_json(DATA . '/rede.json', $rede + ['t' => microtime(true)]);
-        $dtR = max(0.5, microtime(true) - ($redeAnt['t'] ?? microtime(true) - 1));
-        $taxa = isset($redeAnt['rx']) && $rede['rx'] >= $redeAnt['rx'] ? ['rx' => ($rede['rx'] - $redeAnt['rx']) / $dtR, 'tx' => ($rede['tx'] - $redeAnt['tx']) / $dtR] : ['rx' => 0, 'tx' => 0];
+        $taxa = amostra('rede-amostra', fn() => $rede, fn($a, $b, $dt) => $b['rx'] >= $a['rx'] && $b['tx'] >= $a['tx']
+            ? ['rx' => ($b['rx'] - $a['rx']) / $dt, 'tx' => ($b['tx'] - $a['tx']) / $dt] : ['rx' => 0, 'tx' => 0]) ?? ['rx' => 0, 'tx' => 0];
 
         // processos do servidor (o Android só mostra os do próprio Termux)
         $procs = [];

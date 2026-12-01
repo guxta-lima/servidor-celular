@@ -192,26 +192,37 @@ function bateria_estado(): array {
            'saude' => ucfirst(strtolower((string)($c['saude'] ?? ''))), 'mv' => (int)($c['mv'] ?? 0), 'ua' => (int)($c['ua'] ?? 0)]
         : ['nivel' => null, 'temp' => null, 'estado' => '', 'fonte' => null];
 }
+// Medidas por diferença (CPU, rede) precisam de uma janela de tempo. A amostra é uma só para todas as telas: dentro
+// da janela (2,5 s) todo mundo recebe o mesmo resultado. Antes, cada tela que pedia regravava a amostra, e com o
+// painel aberto no celular e no PC ao mesmo tempo uma via 5% e a outra 20% (janela de frações de segundo).
+function amostra(string $nome, callable $ler, callable $calcular, float $janela = 2.5) {
+    $f = DATA . "/$nome.json"; $ant = ler_json($f); $agora = microtime(true);
+    if (isset($ant['ts'], $ant['r']) && $agora - $ant['ts'] < $janela && $agora >= $ant['ts']) return $ant['r'];
+    $v = $ler();
+    $r = isset($ant['ts'], $ant['v']) && $agora > $ant['ts'] ? $calcular($ant['v'], $v, $agora - $ant['ts']) : null;
+    gravar_json($f, ['ts' => $agora, 'v' => $v, 'r' => $r]);
+    return $r;
+}
+
 // CPU: do aparelho todo (/proc/stat) ou, quando o Android esconde, só a dos programas do servidor (os processos do Termux)
 function cpu_uso(int $nucleos): array {
-    if (($st = ler_sistema('/proc/stat')) !== null) {
-        $l = explode(' ', preg_replace('/\s+/', ' ', trim((string)strtok($st, "\n"))));
-        $vals = array_map('intval', array_slice($l, 1, 8)); $total = array_sum($vals); $ocioso = ($vals[3] ?? 0) + ($vals[4] ?? 0);
-        $ant = ler_json(DATA . '/cpu.json', ['t' => $total, 'o' => $ocioso]);
-        $dt = max(1, $total - ($ant['t'] ?? $total)); gravar_json(DATA . '/cpu.json', ['t' => $total, 'o' => $ocioso]);
-        return ['uso' => max(0, min(100, round(100 * (1 - ($ocioso - ($ant['o'] ?? $ocioso)) / $dt), 1))), 'escopo' => 'aparelho'];
+    if (ler_sistema('/proc/stat') !== null) {
+        $uso = amostra('cpu-amostra', function () {
+            $l = explode(' ', preg_replace('/\s+/', ' ', trim((string)strtok((string)ler_sistema('/proc/stat'), "\n"))));
+            $vals = array_map('intval', array_slice($l, 1, 8));
+            return ['t' => array_sum($vals), 'o' => ($vals[3] ?? 0) + ($vals[4] ?? 0)];
+        }, fn($a, $b) => max(0, min(100, round(100 * (1 - ($b['o'] - $a['o']) / max(1, $b['t'] - $a['t'])), 1))));
+        return ['uso' => $uso ?? 0.0, 'escopo' => 'aparelho'];
     }
-    $ticks = 0;
-    foreach (glob('/proc/[0-9]*/stat') ?: [] as $f) {
-        $s = @file_get_contents($f); if (!$s || ($p = strrpos($s, ')')) === false) continue;
-        $c = explode(' ', substr($s, $p + 2)); $ticks += (int)($c[11] ?? 0) + (int)($c[12] ?? 0);
-    }
-    $agora = microtime(true); $ant = ler_json(DATA . '/cpu-proprio.json');
-    gravar_json(DATA . '/cpu-proprio.json', ['k' => $ticks, 't' => $agora]);
-    $uso = 0.0;
-    if (isset($ant['k'], $ant['t']) && $agora > $ant['t'] && $ticks >= $ant['k'])
-        $uso = max(0, min(100, round(($ticks - $ant['k']) / 100 / ($agora - $ant['t']) / max(1, $nucleos) * 100, 1)));
-    return ['uso' => $uso, 'escopo' => 'servidor'];
+    $uso = amostra('cpu-proprio-amostra', function () {
+        $ticks = 0;
+        foreach (glob('/proc/[0-9]*/stat') ?: [] as $f) {
+            $s = @file_get_contents($f); if (!$s || ($p = strrpos($s, ')')) === false) continue;
+            $c = explode(' ', substr($s, $p + 2)); $ticks += (int)($c[11] ?? 0) + (int)($c[12] ?? 0);
+        }
+        return $ticks;
+    }, fn($a, $b, $dt) => $b >= $a ? max(0, min(100, round(($b - $a) / 100 / $dt / max(1, $nucleos) * 100, 1))) : 0.0);
+    return ['uso' => $uso ?? 0.0, 'escopo' => 'servidor'];
 }
 
 // Rede atual: Wi-Fi (wlan0) ou dados móveis (rmnet*/ccmni*) e o IP local
