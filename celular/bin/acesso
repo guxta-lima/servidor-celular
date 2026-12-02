@@ -11,10 +11,13 @@ MODO=${MODO_ACESSO:-}
 case "${1:-aplicar}" in
   status)
     echo "modo de acesso: $MODO"
+    [ "$MODO" = vps ] && [ "${CF_JUNTO:-0}" = 1 ] && echo "cloudflare junto: sim"
     tunel-vps status 2>/dev/null | head -2; tunel-cf status 2>/dev/null | head -2; exit 0 ;;
   aplicar)
     case "$MODO" in
-      vps)        tunel-cf stop >/dev/null 2>&1; tunel-vps start ;;
+      vps)        # CF_JUNTO=1: o Cloudflare Tunnel fica ligado junto com a VPS (2 caminhos de fora)
+                  if [ "${CF_JUNTO:-0}" = 1 ] && [ -n "${CF_TOKEN:-}" ]; then tunel-cf start; else tunel-cf stop >/dev/null 2>&1; fi
+                  tunel-vps start ;;
       cloudflare) tunel-vps stop >/dev/null 2>&1; tunel-cf start ;;
       local)      tunel-vps stop >/dev/null 2>&1; tunel-cf stop >/dev/null 2>&1; echo "modo local: sem túnel (acesso só pela rede Wi-Fi)" ;;
       *)          echo "MODO_ACESSO inválido: $MODO"; exit 1 ;;

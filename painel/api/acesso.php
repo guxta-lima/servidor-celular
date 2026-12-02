@@ -33,15 +33,22 @@ function acesso_modo(): string {
 // Estado do acesso de fora no modo atual (usado no status do painel e pelo vigia)
 function acesso_estado(): array {
     $modo = acesso_modo();
-    if ($modo === 'vps') { $t = tunel_estado(); return ['modo' => 'vps', 'on' => $t['on'], 'detalhe' => $t['modo'], 'caiu' => $t['caiu'], 'ligado' => $t['modo'] !== 'parado']; }
-    if ($modo === 'cloudflare') {
-        parse_str(str_replace(' ', '&', trim((string)@file_get_contents(HOME_DIR . '/.tunel-cf-estado'))), $e);
-        $vivo = rodando('tunel-cf laco');
-        return ['modo' => 'cloudflare', 'on' => $vivo && ($e['modo'] ?? '') === 'cloudflare', 'detalhe' => $vivo ? ($e['modo'] ?? 'conectando') : 'parado',
-                'caiu' => (int)($e['caiu'] ?? 0), 'ligado' => $vivo];
+    if ($modo === 'vps') {
+        $t = tunel_estado(); $r = ['modo' => 'vps', 'on' => $t['on'], 'detalhe' => $t['modo'], 'caiu' => $t['caiu'], 'ligado' => $t['modo'] !== 'parado'];
+        if (cf_junto()) $r['cf'] = cf_estado();   // Cloudflare ligado junto com a VPS (2 caminhos de fora)
+        return $r;
     }
+    if ($modo === 'cloudflare') return ['modo' => 'cloudflare'] + cf_estado();
     return ['modo' => 'local', 'on' => true, 'detalhe' => 'só rede local', 'caiu' => 0, 'ligado' => true];
 }
+function cf_estado(): array {
+    parse_str(str_replace(' ', '&', trim((string)@file_get_contents(HOME_DIR . '/.tunel-cf-estado'))), $e);
+    $vivo = rodando('tunel-cf laco');
+    return ['on' => $vivo && ($e['modo'] ?? '') === 'cloudflare', 'detalhe' => $vivo ? ($e['modo'] ?? 'conectando') : 'parado',
+            'caiu' => (int)($e['caiu'] ?? 0), 'ligado' => $vivo];
+}
+// "os dois juntos": modo VPS com o Cloudflare Tunnel ligado ao mesmo tempo (CF_JUNTO=1 + CF_TOKEN)
+function cf_junto(): bool { $e = env_ler(ENV_TUNEL); return ($e['CF_JUNTO'] ?? '') === '1' && !empty($e['CF_TOKEN']); }
 
 function rota_acesso(string $acao, array $entrada, string $EU, string $PAPEL): never {
     $e = env_ler(ENV_TUNEL);
@@ -54,7 +61,7 @@ function rota_acesso(string $acao, array $entrada, string $EU, string $PAPEL): n
             'local' => ['ip' => $rede['ip'], 'porta' => PAINEL_PORTA],
             'vps' => ['host' => $e['VPS_HOST'] ?? '', 'porta' => $e['VPS_PORTA'] ?? '2222', 'usuario' => $e['TUNEL_USUARIO'] ?? 'tunel', 'base' => $e['TUNEL_BASE'] ?? '',
                       'caminho_ws' => $caminho, 'chave_publica' => $pub, 'repo' => REPO_GITHUB],
-            'cf' => ['tem_token' => !empty($e['CF_TOKEN']), 'versao' => trim((string)rodar('cloudflared --version 2>/dev/null | head -1', 10)[1])],
+            'cf' => ['tem_token' => !empty($e['CF_TOKEN']), 'junto' => cf_junto(), 'dominio' => $e['CF_DOMINIO'] ?? '', 'versao' => trim((string)rodar('cloudflared --version 2>/dev/null | head -1', 10)[1])],
         ]);
     }
     if ($PAPEL !== 'admin') erro('Só administradores mudam o acesso de fora.', 403);
@@ -93,12 +100,17 @@ function rota_acesso(string $acao, array $entrada, string $EU, string $PAPEL): n
                 if (!preg_match('/^eyJ[A-Za-z0-9_=-]{40,}$/', $tok)) erro('Token do Cloudflare inválido: copie o token (começa com "eyJ") da tela "Install connector".');
                 $novo['CF_TOKEN'] = $tok;
             } elseif (empty($e['CF_TOKEN'])) erro('Cole o token do túnel do Cloudflare.');
-        }
+            $novo['CF_DOMINIO'] = $dom;
+            // os dois juntos: continua no modo VPS (domínio e SSH de fora pela VPS) e liga o Cloudflare ao lado
+            $junto = !empty($entrada['junto']) && !empty($e['VPS_HOST']);
+            $novo['CF_JUNTO'] = $junto ? '1' : '0';
+            if ($junto) { $novo['MODO_ACESSO'] = 'vps'; $dom = ''; $modo = 'junto'; }
+        } elseif ($modo === 'local') $novo['CF_JUNTO'] = '0';
         env_gravar(ENV_TUNEL, $novo);
         if ($dom) { env_gravar(HOME_DIR . '/painel/config.env', ['DOMINIO' => $dom], true); }
         registrar_acesso($EU, true, "acesso de fora: modo $modo" . ($dom ? " ($dom)" : ''));
         rodar_solto('acesso aplicar'); // solto: trocar o túnel pode derrubar esta própria conexão
-        resposta(['ok' => true, 'msg' => ['local' => 'Modo só rede local: túneis desligados.', 'vps' => 'Túnel da VPS ligando…', 'cloudflare' => 'Túnel do Cloudflare ligando…'][$modo]]);
+        resposta(['ok' => true, 'msg' => ['local' => 'Modo só rede local: túneis desligados.', 'vps' => 'Túnel da VPS ligando…', 'cloudflare' => 'Túnel do Cloudflare ligando…', 'junto' => 'Cloudflare ligando junto com a VPS…'][$modo]]);
     }
     erro('ação desconhecida', 404);
 }

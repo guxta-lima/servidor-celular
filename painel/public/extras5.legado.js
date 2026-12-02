@@ -33,7 +33,7 @@ async function carregarAcesso() {
   const est = a.estado;
   c.innerHTML = `
     <article class="card">
-      <header class="card-h"><h2>acesso de fora</h2><span class="tag">${NOMEM[a.modo]}${a.modo !== "local" ? est.on ? " \xB7 conectado" : " \xB7 " + esc(est.detalhe) : ""}</span></header>
+      <header class="card-h"><h2>acesso de fora</h2><span class="tag">${NOMEM[a.modo]}${a.modo !== "local" ? est.on ? " \xB7 conectado" : " \xB7 " + esc(est.detalhe) : ""}${est.cf ? " + Cloudflare" + (est.cf.on ? " \xB7 conectado" : " \xB7 " + esc(est.cf.detalhe)) : ""}</span></header>
       <p class="c-muted" style="margin-top:0">Escolha como as pessoas chegam no servidor quando n\xE3o est\xE3o na mesma rede Wi-Fi do celular.
         ${a.dominio ? `Endere\xE7o atual: <b class="mono">https://${esc(a.dominio)}</b>` : ""}</p>
       <div class="modos">
@@ -81,7 +81,9 @@ function carregarAcessoPassos() {
           <p class="c-muted">Os sites aparecem em <code>painel.seudominio/palavra</code> (endere\xE7o p\xFAblico de cada site). Se quiser um site num subdom\xEDnio pr\xF3prio,
             adicione outro hostname apontando para <code>localhost:PORTA-DO-SITE</code> (ex.: 8081).</p>`)}
         ${passo(5, "Cole aqui e conecte", `<form id="f-acesso" class="grid" style="gap:10px;margin-top:6px">
-            <label class="field">endere\xE7o do painel (o hostname do passo 4)<input name="dominio" value="${esc(dom)}" placeholder="painel.seudominio.com.br" required spellcheck="false"></label>
+            <label class="field">endere\xE7o do painel (o hostname do passo 4)<input name="dominio" value="${esc(a.cf.dominio || (a.modo === "cloudflare" ? dom : ""))}" placeholder="painel.seudominio.com.br" required spellcheck="false"></label>
+            ${a.vps.host ? `<label class="toggle"><input type="checkbox" name="junto" ${a.cf.junto || a.modo === "vps" ? "checked" : ""}><i></i>manter a VPS ligada tamb\xE9m (os dois juntos)</label>
+              <small class="c-muted">O endere\xE7o principal${dom ? ` (<b class="mono">${esc(dom)}</b>)` : ""} e o SSH de fora continuam pela VPS; o Cloudflare vira um segundo caminho.</small>` : ""}
             <label class="field">token do t\xFAnel ${a.cf.tem_token ? '<span class="c-ok">(j\xE1 salvo \u2014 deixe vazio para manter)</span>' : ""}<textarea name="cf_token" rows="3" placeholder="eyJhIjoi\u2026 (ou o comando inteiro do Cloudflare)" spellcheck="false"></textarea></label>
             <div class="acts-row"><button class="btn btn-primary">salvar e conectar</button><button type="button" class="btn" id="acesso-testar">testar</button></div>
             <div class="hint" id="acesso-res"></div></form>`)}
@@ -149,12 +151,13 @@ tunel-hub adicionar ${nomeCel} ${D} "${chave}"`;
   }
   const f = $("#f-acesso");
   if (f) f.onsubmit = async (e) => {
-    var _a2;
+    var _a2, _b2;
     e.preventDefault();
     const d = { modo: m };
     new FormData(f).forEach((v, k) => d[k] = v);
     d.reserva = !!((_a2 = f.reserva) == null ? void 0 : _a2.checked);
-    if (a.modo !== m && location.hostname !== "127.0.0.1" && !/^(192\.168|10\.)/.test(location.hostname) && !confirm("Voc\xEA est\xE1 acessando de fora. Trocar o caminho pode derrubar esta conex\xE3o por alguns instantes (se o novo caminho n\xE3o funcionar, entre pela rede local para corrigir). Continuar?")) return;
+    d.junto = !!((_b2 = f.junto) == null ? void 0 : _b2.checked);
+    if (a.modo !== m && !d.junto && location.hostname !== "127.0.0.1" && !/^(192\.168|10\.)/.test(location.hostname) && !confirm("Voc\xEA est\xE1 acessando de fora. Trocar o caminho pode derrubar esta conex\xE3o por alguns instantes (se o novo caminho n\xE3o funcionar, entre pela rede local para corrigir). Continuar?")) return;
     try {
       const r = await post("acesso_salvar", d);
       toast(r.msg);

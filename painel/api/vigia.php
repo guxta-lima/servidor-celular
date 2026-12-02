@@ -65,6 +65,12 @@ function vigiar(): array {
         } elseif (!$t['on'] && $t['caiu'] && $t['caiu'] < time() - 120) {
             $add('tunel', 'critico', 'Acesso de fora caiu', 'Sem conexão com a VPS desde ' . date('H:i', $t['caiu']) . '. Sem internet, ou Wi-Fi com página de login?');
         } elseif ($t['modo'] === 'reserva') $add('tunel-reserva', 'info', 'Túnel na rota reserva (443)', 'Esta rede bloqueia a porta 2222. Funciona normal.');
+        // Cloudflare ligado junto com a VPS: vigia o segundo caminho também (aviso, a VPS continua atendendo)
+        if (isset($ac['cf']) && !isset($parados['tunel'])) {
+            if (!$ac['cf']['ligado']) $add('tunel-cf', 'aviso', 'Túnel do Cloudflare desligado', consertar($e, 'tunel-cf', 'tunel-cf start') ?? 'Já tentei religar há pouco. A VPS continua atendendo.');
+            elseif (!$ac['cf']['on'] && $ac['cf']['caiu'] && $ac['cf']['caiu'] < time() - 120)
+                $add('tunel-cf', 'aviso', 'Cloudflare sem conexão', 'Sem conexão com o Cloudflare desde ' . date('H:i', $ac['cf']['caiu']) . '. A VPS continua atendendo.');
+        }
         // a tela remota no painel usa uma cópia do noVNC (o droidVNC manda as páginas sem tipo e o navegador mostra o código):
         // se a cópia falta (aparelho novo, droidVNC instalado depois), o vigia faz sozinho, no máximo 1 vez por hora
         if (!is_file(HOME_DIR . '/painel/tela/vnc.html') && porta_aberta(5800) && ($e['tentativas']['tela-espelho'] ?? 0) < time() - 3600) {
