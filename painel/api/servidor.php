@@ -3,10 +3,29 @@
 declare(strict_types=1);
 
 function ler(string $f): string { return trim((string)@file_get_contents($f)); }
+// Sem abrir processos: cada "df", "getprop" ou "netstat" custava ~150 ms no celular, e a aba Servidor (que atualiza a
+// cada 4 s) abria 7 deles por vez (1 s inteiro só nisso).
 function df_kb(string $p): array {
-    [, $o] = rodar('df -k ' . escapeshellarg($p) . " | awk 'NR==2{print \$2, \$3, \$4}'", 5);
-    $v = array_map('intval', explode(' ', $o ?: '0 0 0'));
-    return ['total' => $v[0] ?? 0, 'usado' => $v[1] ?? 0, 'livre' => $v[2] ?? 0];
+    $t = (int)(@disk_total_space($p) / 1024); $l = (int)(@disk_free_space($p) / 1024);
+    return ['total' => $t, 'usado' => max(0, $t - $l), 'livre' => $l];
+}
+// Modelo, Android e kernel não mudam até reiniciar: lidos uma vez por boot
+function aparelho_fixo(): array {
+    $boot = ler('/proc/sys/kernel/random/boot_id') ?: (string)(time() - uptime_seg());
+    $c = ler_json(DATA . '/aparelho-fixo.json');
+    if (($c['boot'] ?? '') === $boot) return $c;
+    [, $android] = rodar('getprop ro.build.version.release', 3); [, $marca] = rodar('getprop ro.product.manufacturer', 3); [, $modelo] = rodar('getprop ro.product.model', 3);
+    $c = ['boot' => $boot, 'kernel' => php_uname('r'), 'android' => trim((string)$android), 'marca' => trim((string)$marca), 'modelo' => trim((string)$modelo)];
+    gravar_json(DATA . '/aparelho-fixo.json', $c);
+    return $c;
+}
+// Portas TCP escutando, direto de /proc/net (o Android 10+ esconde isso dos apps: aí a lista vem vazia, igual ao netstat)
+function portas_escutando(): array {
+    $p = [];
+    foreach (['/proc/net/tcp', '/proc/net/tcp6'] as $f) foreach (@file($f) ?: [] as $l)
+        if (preg_match('/^\s*\d+:\s+[0-9A-F]+:([0-9A-F]{4})\s+[0-9A-F]+:[0-9A-F]{4}\s+0A\s/i', $l, $m)) $p[hexdec($m[1])] = true;
+    ksort($p);
+    return array_keys($p);
 }
 
 function rota_servidor(string $acao, array $entrada, string $EU): never {
@@ -52,7 +71,7 @@ function rota_servidor(string $acao, array $entrada, string $EU): never {
         }
         usort($procs, fn($a, $c) => $c['mb'] <=> $a['mb']);
 
-        [, $portas] = rodar("netstat -ltn 2>/dev/null | awk 'NR>2{print \$4}' | sed 's/.*://' | sort -un | tr '\\n' ' '", 5);
+        $portas = portas_escutando();
         $desc = [22 => 'ssh', 3306 => 'MariaDB (só local)', 5800 => 'tela no navegador', 5900 => 'tela VNC', 8022 => 'SSH', 8090 => 'painel'];
         foreach (listar_confs() as $n => $s) $desc[$s['porta']] = "site $n";
         foreach (glob(HOME_DIR . '/sites/*/java.env') ?: [] as $e) { $c = @parse_ini_file($e) ?: []; if (!empty($c['PORTA_APP'])) $desc[(int)$c['PORTA_APP']] = 'app java ' . basename(dirname($e)); }
@@ -66,8 +85,7 @@ function rota_servidor(string $acao, array $entrada, string $EU): never {
             foreach ($pastas as $nome => $p) { [, $kb] = rodar('du -sk ' . escapeshellarg($p) . ' 2>/dev/null | cut -f1', 30); $cache['pastas'][] = ['nome' => $nome, 'kb' => (int)$kb]; }
             gravar_json(DATA . '/disco.json', $cache);
         }
-        [, $kernel] = rodar('uname -r', 3); [, $android] = rodar('getprop ro.build.version.release', 3);
-        [, $marca] = rodar('getprop ro.product.manufacturer', 3); [, $modelo] = rodar('getprop ro.product.model', 3);
+        $fx = aparelho_fixo(); $kernel = $fx['kernel']; $android = $fx['android']; $marca = $fx['marca']; $modelo = $fx['modelo'];
         $bs = bateria_estado();
         $up = uptime_seg();
         resposta(['ok' => true,
@@ -84,7 +102,7 @@ function rota_servidor(string $acao, array $entrada, string $EU): never {
                           'carga' => ler($b . 'charge_type'), 'ciclos' => ler($b . 'battery_cycle') !== '' ? (int)ler($b . 'battery_cycle') : null],
             'rede' => ['ip' => rede_atual()['ip'], 'rx_total' => $rede['rx'], 'tx_total' => $rede['tx'],
                        'rx_s' => round($taxa['rx']), 'tx_s' => round($taxa['tx'])],
-            'portas' => array_map(fn($p) => ['porta' => (int)$p, 'desc' => $desc[(int)$p] ?? ''], array_filter(explode(' ', trim($portas)))),
+            'portas' => array_map(fn($p) => ['porta' => (int)$p, 'desc' => $desc[(int)$p] ?? ''], $portas),
             'processos' => array_slice($procs, 0, 20),
         ]);
     }

@@ -38,8 +38,20 @@ gerar_caddy() {
   local bloco="$INI"$'\n'
   while read -r nome base dom chave; do
     bloco+="$dom {"$'\n'
-    [ -n "$IMPORT" ] && bloco+=$'\t'"import $IMPORT"$'\n'
-    bloco+=$'\t''header X-Robots-Tag "noindex, nofollow"'$'\n'
+    # Cabeçalhos próprios e completos (não usa o "import" de segurança da VPS: lá o Referrer-Policy é mais solto e,
+    # por também apagar cabeçalho, roda na mesma fase e ganhava deste bloco).
+    # Contra rastreamento e impressão digital: sem "Server"/"Via", referrer nunca sai, sem Topics/FLoC nem sensores,
+    # nada de indexação. "defer" aplica depois da resposta do celular (substitui o que vier de lá, sem duplicar)
+    bloco+=$'\t''header {'$'\n'
+    bloco+=$'\t\t''Strict-Transport-Security "max-age=31536000"'$'\n'
+    bloco+=$'\t\t''X-Content-Type-Options "nosniff"'$'\n'
+    bloco+=$'\t\t''-Server'$'\n'
+    bloco+=$'\t\t''-Via'$'\n'
+    bloco+=$'\t\t''Referrer-Policy "no-referrer"'$'\n'
+    bloco+=$'\t\t''Permissions-Policy "browsing-topics=(), interest-cohort=(), geolocation=(), camera=(), microphone=(), payment=(), usb=()"'$'\n'
+    bloco+=$'\t\t''X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"'$'\n'
+    bloco+=$'\t\t''defer'$'\n'
+    bloco+=$'\t''}'$'\n'
     bloco+=$'\t''request_body {'$'\n\t\t''max_size 66MB'$'\n\t''}'$'\n'
     bloco+=$'\t'"handle /$WS {"$'\n\t\t'"reverse_proxy tunel-ws:8080"$'\n\t''}'$'\n'
     bloco+=$'\t''handle {'$'\n\t\t'"reverse_proxy $HUB:$((base + 90))"$'\n\t''}'$'\n''}'$'\n'
@@ -57,7 +69,14 @@ gerar_caddy() {
     || { rm -f "$novo"; erro "o Caddy recusou a configuração nova (nada foi trocado)"; }
   cp -p "$CADDYFILE" "$CADDYFILE.antes-tunel-hub"
   cat "$novo" > "$CADDYFILE"; rm -f "$novo"      # cat > mantém o arquivo montado no container
-  docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || erro "o Caddy não recarregou"
+  # Recarrega a partir da cópia validada (dentro do container), não de /etc/caddy/Caddyfile: se o Caddyfile do host um
+  # dia foi trocado por outro arquivo (editor, cp, mv), o container continua preso ao arquivo antigo e o reload por
+  # aquele caminho não aplicava nada, em silêncio. No próximo reinício o Caddy lê o host, que tem o mesmo conteúdo.
+  docker exec "$CADDY" caddy reload --config /tmp/Caddyfile.tunel-hub --adapter caddyfile >/dev/null 2>&1 || erro "o Caddy não recarregou"
+  if ! docker exec "$CADDY" cmp -s /tmp/Caddyfile.tunel-hub /etc/caddy/Caddyfile 2>/dev/null; then
+    echo "aviso: o container do Caddy está lendo uma cópia antiga do Caddyfile (arquivo do host foi substituído)." >&2
+    echo "       Já apliquei a configuração nova; no próximo 'docker restart $CADDY' ele volta a ler o arquivo certo." >&2
+  fi
 }
 
 case "${1:-listar}" in

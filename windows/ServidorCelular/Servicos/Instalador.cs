@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -128,6 +129,42 @@ public class Instalador(string serial, InfoCelular info)
         return raiz != null ? Path.Combine(raiz, "instalador", "limpeza") : empacotada;
     }
 
+    // ------------------------------------------------------------------ servidor já instalado?
+
+    /// <summary>
+    /// Pergunta ao próprio aparelho se o painel já está rodando: pelo cabo, encaminha uma porta do PC até a 8090 do
+    /// celular (o nginx vê a conexão como 127.0.0.1, então a proteção de rede local não atrapalha) e chama
+    /// api?a=identidade. Devolve uma descrição ("versão 2.8.1 · tablet.lab…") ou null se não há servidor.
+    /// Necessário porque o Android 10+ esconde /proc/net/tcp e a detecção antiga (TemServidor) falhava.
+    /// </summary>
+    public static async Task<string?> ServidorExistente(string serial, CancellationToken ct = default)
+    {
+        if (Adb.EhRemoto(serial)) return "servidor já rodando (conectado sem cabo pelo Termux dele)";
+        var f = await Adb.Rodar($"-s {serial} forward tcp:0 tcp:8090", 15_000, ct);
+        if (!int.TryParse(f.Texto.Trim(), out var porta)) return null;
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
+            try
+            {
+                using var r = await http.GetAsync($"http://127.0.0.1:{porta}/api?a=identidade", ct);
+                if (r.IsSuccessStatusCode)
+                {
+                    using var j = System.Text.Json.JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+                    string Campo(string n) => j.RootElement.TryGetProperty(n, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() ?? "" : "";
+                    var ver = Campo("versao"); var dom = Campo("dominio");
+                    return "versão " + (ver != "" ? ver : "?") + (dom != "" ? " · " + dom : "");
+                }
+            }
+            catch (System.Text.Json.JsonException) { }
+            using var raiz = await http.GetAsync($"http://127.0.0.1:{porta}/", ct);   // painel antigo, sem identidade
+            return "versão antiga do servidor";
+        }
+        catch (HttpRequestException) { return null; }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return null; }
+        finally { await Adb.Rodar($"-s {serial} forward --remove tcp:{porta}", 10_000); }
+    }
+
     // ------------------------------------------------------------------ instalação
 
     public async Task<ResultadoInstalacao> Rodar(OpcoesInstalacao op, CancellationToken ct)
@@ -145,6 +182,11 @@ public class Instalador(string serial, InfoCelular info)
             var bkp = Path.Combine(Caminhos.Backups, $"pacotes-original-{Seguro(info.Modelo)}-{DateTime.Now:yyyyMMdd-HHmm}.txt");
             await File.WriteAllLinesAsync(bkp, pacotes, ct);
             P(0, 1, $"Backup da lista de apps ({pacotes.Count}) guardado.");
+            // já é um servidor: instala por cima SEM mexer na tela remota (senha e chave do droidVNC continuam as de
+            // antes). Antes gerava senhas novas e, se a instalação parasse no meio, o droidVNC ficava com a senha nova
+            // e o painel com a velha (tela remota quebrada).
+            var existente = await ServidorExistente(serial, ct);
+            if (existente != null) L($"Este aparelho já é um servidor ({existente}): atualizo os arquivos e mantenho as senhas da tela remota.");
 
             // 2. limpeza
             if (op.RemoverPacotes.Count > 0)
@@ -175,7 +217,7 @@ public class Instalador(string serial, InfoCelular info)
             P(2, 1, "Apps prontos.");
 
             // 4. ajustes
-            res.VncSenha = Senha(10); var vncChave = Senha(24); res.SenhaInicial = Senha(12);
+            res.VncSenha = existente != null ? "" : Senha(10); var vncChave = existente != null ? "" : Senha(24); res.SenhaInicial = Senha(12);
             P(3, 0.1, "Ajustando tela, energia e permissões…");
             await Adb.Shell(serial, "settings put global stay_on_while_plugged_in 3; settings put global auto_time 1", 15_000, ct);
             // Android 12+: sem isto o "phantom process killer" derruba túnel e vigia do Termux sem aviso
@@ -192,6 +234,9 @@ public class Instalador(string serial, InfoCelular info)
             }
             await Adb.Shell(serial, info.Sdk >= 30 ? "appops set com.termux MANAGE_EXTERNAL_STORAGE allow"
                 : "pm grant com.termux android.permission.READ_EXTERNAL_STORAGE; pm grant com.termux android.permission.WRITE_EXTERNAL_STORAGE", 15_000, ct);
+            if (existente != null) P(3, 0.7, "Tela remota: mantida como estava.");
+            else
+            {
             P(3, 0.7, "Configurando a tela remota (só por dentro do celular)…");
             var def = Path.Combine(Caminhos.Downloads, "defaults.json");
             await File.WriteAllTextAsync(def, System.Text.Json.JsonSerializer.Serialize(new
@@ -200,6 +245,7 @@ public class Instalador(string serial, InfoCelular info)
             var pr = await Adb.Push(serial, def, "/sdcard/Android/data/net.christianbeier.droidvnc_ng/files/defaults.json", ct);
             File.Delete(def);
             if (!pr.Texto.Contains("pushed")) L("  Não consegui pré-configurar a tela remota. Configure no app droidVNC-NG: interface lo, senha e iniciar no arranque.");
+            }
             P(3, 1, "Ajustes prontos.");
 
             // 5. projeto → Termux
@@ -257,6 +303,13 @@ public class Instalador(string serial, InfoCelular info)
             var topico = dados.GetValueOrDefault("ntfy_topico", "").Trim();
             res.TopicoNtfy = Avisos.TopicoValido().IsMatch(topico) ? topico : "";
             res.ArquivoCredenciais = Path.Combine(Caminhos.Dados, $"credenciais-{Seguro(info.Modelo)}.txt");
+            if (existente != null)
+            {
+                // tela remota não mudou: mantém no arquivo as senhas que já estavam lá
+                var antigos = File.Exists(res.ArquivoCredenciais) ? File.ReadAllLines(res.ArquivoCredenciais) : [];
+                string Antigo(string k) => antigos.FirstOrDefault(l => l.StartsWith(k + "="))?[(k.Length + 1)..] ?? "";
+                res.VncSenha = Antigo("vnc_senha") is { Length: > 0 } vs ? vs : "(a mesma de antes)"; vncChave = Antigo("vnc_chave_api");
+            }
             await File.WriteAllTextAsync(res.ArquivoCredenciais,
                 $"painel={res.Painel}\nusuario=root\nsenha_inicial={res.SenhaInicial}\nvnc_senha={res.VncSenha}\nvnc_chave_api={vncChave}\nssh=ssh -p 8022 {res.UsuarioSsh}@{res.Ip}\n" +
                 (res.TopicoNtfy != "" ? $"ntfy_topico={res.TopicoNtfy}\n" : ""), ct);
@@ -264,7 +317,13 @@ public class Instalador(string serial, InfoCelular info)
         }
         catch (OperationCanceledException) { res.Erro = "Instalação cancelada."; L(res.Erro); }
         catch (Exception e) { res.Erro = e.Message; L("ERRO: " + e.Message); }
-        finally { _log?.Dispose(); _log = null; }
+        finally
+        {
+            // parou no meio: não deixa as senhas (valores.env) no armazenamento compartilhado do celular, onde outros
+            // apps com permissão de arquivos conseguem ler (o Termux apaga ao usar; se não chegou a usar, apaga aqui)
+            if (!res.Ok) try { await Adb.Shell(serial, $"rm -f {D}/valores.env", 15_000); } catch { }
+            _log?.Dispose(); _log = null;
+        }
         return res;
     }
 

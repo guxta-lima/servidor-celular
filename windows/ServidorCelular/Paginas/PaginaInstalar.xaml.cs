@@ -159,7 +159,16 @@ public partial class PaginaInstalar : Page
 
     async Task Comecar(InfoCelular i)
     {
-        if (!i.TemServidor && _pessoal.TryGetValue(i.Serial, out var pp) && pp.sim && !await Ui.Confirmar("Instalar no seu celular do dia a dia?",
+        // o Android 10+ esconde as portas abertas (TemServidor pode dizer "não" com o servidor rodando): pergunta ao painel
+        var existente = await Instalador.ServidorExistente(i.Serial);
+        if (existente != null && !await Ui.Confirmar("Este aparelho já é um servidor",
+                $"Encontrei o servidor rodando nele ({existente}).\n\n" +
+                "• Para só atualizar: no painel, Aparelho → atualizar o servidor (mais rápido, não precisa de cabo).\n" +
+                "• Se algo está com defeito: Ferramentas → Diagnóstico confere e conserta.\n\n" +
+                "Instalar por cima reinstala os arquivos e mantém sites, bancos, configurações e as senhas da tela remota. " +
+                "Se for interromper no meio, prefira não começar agora.", "Instalar por cima", true))
+            return;
+        if (existente == null && !i.TemServidor && _pessoal.TryGetValue(i.Serial, out var pp) && pp.sim && !await Ui.Confirmar("Instalar no seu celular do dia a dia?",
                 $"Este aparelho {pp.porque}. O servidor deixa o celular ligado e ocupado o tempo todo e muda ajustes de energia e tela. " +
                 "O normal é usar um celular sobrando.", "Instalar mesmo assim", true))
             return;

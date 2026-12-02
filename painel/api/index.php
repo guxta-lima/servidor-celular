@@ -272,6 +272,16 @@ if (in_array($_GET['a'] ?? '', ['comp_check', 'comp_info', 'comp_entrar', 'comp_
     rota_comp_publica($_GET['a'], $_SERVER['REQUEST_METHOD'] ?? 'GET');
 }
 
+// Identidade (sem login e sem sessão, para não criar cookie em quem só pergunta): o app do Windows aprende o domínio
+// público do servidor e continua achando o aparelho quando ele muda de rede ou de IP. Para quem pergunta de fora vai só
+// o domínio (que já é público); nome do aparelho, versão e IP da rede local só para a própria rede (ou pelo cabo).
+if (($_GET['a'] ?? '') === 'identidade') {
+    $dom = DOMINIO !== 'localhost' ? DOMINIO : null;
+    resposta(ip_local(ip_cliente())
+        ? ['ok' => true, 'nome' => NOME_APARELHO, 'dominio' => $dom, 'versao' => VERSAO_SERVIDOR, 'ip' => rede_atual()['ip'] ?: null]
+        : ['ok' => true, 'dominio' => $dom]);
+}
+
 // ---------- sessão ----------
 $https = ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
 session_save_path(DATA . '/sess');
@@ -299,13 +309,6 @@ if ($acao === 'check_admin') { http_response_code($logado && !$primeiro && (usua
 if (ip_esta_bloqueado(ip_cliente())) erro('Acesso bloqueado para este endereço.', 403);
 // Webhook de deploy automático (GitHub/GitLab): não usa login, usa token.
 if ($acao === 'hook') { session_write_close(); rota_webhook(); }
-// Identidade (sem login): o app do Windows aprende o domínio público do servidor, para continuar achando o aparelho
-// quando ele muda de rede ou de IP. O IP da rede local só vai para quem pergunta de dentro da rede.
-if ($acao === 'identidade') {
-    session_write_close();
-    resposta(['ok' => true, 'nome' => NOME_APARELHO, 'dominio' => DOMINIO !== 'localhost' ? DOMINIO : null, 'versao' => VERSAO_SERVIDOR,
-              'ip' => ip_local(ip_cliente()) ? (rede_atual()['ip'] ?: null) : null]);
-}
 
 // ---------- login com bloqueio contra tentativas repetidas ----------
 function bloqueio_estado(): array { return ler_json(DATA . '/bloqueio.json', ['ips' => [], 'global' => []]); }
@@ -442,6 +445,18 @@ JL;
     $compLocs = comp_locations();
     $h = HOME_DIR; $sock = PHP_SOCK; $pp = PAINEL_PORTA; $inc = IPS_INC;
     if (!is_file($inc)) file_put_contents($inc, "# IPs bloqueados pelo painel\n");
+    // Contra rastreamento, só nas rotas do painel (os sites em /s/NOME ficam como o dono quiser):
+    // não manda o endereço do painel para outros sites (Referrer), desliga Topics/FLoC e sensores, não deixa outro
+    // site embutir o painel ou ler seus arquivos (frame/COOP/CORP), nada de indexação nem cópia em cache de busca.
+    $priv = <<<'HDR'
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Permissions-Policy "browsing-topics=(), interest-cohort=(), geolocation=(), camera=(), microphone=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()" always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Cross-Origin-Opener-Policy same-origin always;
+        add_header Cross-Origin-Resource-Policy same-origin always;
+        add_header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet" always;
+HDR;
     $conf = <<<NGX
 # Gerado pelo painel. Não edite à mão: é reescrito ao criar/excluir sites.
 map \$painel_site \$painel_porta {
@@ -464,20 +479,27 @@ server {
 
     location = / {
         add_header Cache-Control "no-cache" always;
-        add_header X-Content-Type-Options nosniff always;
-        add_header Referrer-Policy same-origin always;
+$priv
         try_files /index.html =404;
+    }
+    location = /robots.txt {   # pede aos buscadores para não indexar o painel
+        default_type text/plain;
+        return 200 "User-agent: *
+Disallow: /
+";
     }
     location ~* ^/[^/]+\.(css|js|png|svg|ico|woff2?)\$ {
         expires 30d;   # versionados com ?v=N no index.html: mudou a versão, o navegador baixa de novo
+$priv
     }
     location = /manifest.webmanifest {   # instalar o painel como app (Chrome/Edge): precisa do tipo certo
         types { }
         default_type application/manifest+json;
         add_header Cache-Control "no-cache" always;
-        add_header X-Content-Type-Options nosniff always;
+$priv
     }
     location = /api {
+$priv
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $h/painel/api/index.php;
         fastcgi_read_timeout 180;

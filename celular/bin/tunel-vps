@@ -34,7 +34,8 @@ while :; do
   done
   OPTS=(-N -i "$CHAVE" -p $PORTA -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3
         -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts_vps
-        -o "HostKeyAlias=[$VPS]:$PORTA" -o PermitLocalCommand=yes -o "LocalCommand=echo modo=$modo desde=\$(date +%%s) > $EST")
+        -o "HostKeyAlias=[$VPS]:$PORTA" -o PermitLocalCommand=yes -o "LocalCommand=echo modo=$modo desde=\$(date +%%s) > $EST"
+        -o "IPQoS=lowdelay lowdelay")   # sessão sem terminal sai como "volume" (fila de baixa prioridade no Wi-Fi): marca como baixa latência
   [ $modo = reserva ] && [ -n "$WS" ] && OPTS+=(-o "ProxyCommand=websocat -E --binary - $WS")
   ini=$(date +%s)
   ssh "${OPTS[@]}" "${ARGS[@]}" $USUARIO@$VPS &
