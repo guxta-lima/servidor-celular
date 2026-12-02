@@ -10,7 +10,7 @@ const AVISOS_CFG = DATA . '/avisos.json';
 // config.env (REPO_GITHUB=...). Padrão: o projeto original.
 define('REPO_GITHUB', preg_match('~^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$~', cfg('REPO_GITHUB', '')) ? cfg('REPO_GITHUB') : 'guxta-lima/servidor-celular');
 // Versão deste código. Sobe junto com cada versão publicada (tag vX.Y.Z no GitHub).
-const VERSAO_SERVIDOR = '2.8.4';
+const VERSAO_SERVIDOR = '2.8.5';
 
 // =====================================================================================================
 // Backups (o trabalho pesado é do script celular/bin/backup; aqui é agenda, lista e download)
@@ -115,12 +115,18 @@ function totp_codigo(string $segredo, int $passo): string {
 /** Aceita o código atual e o de 30 s antes/depois (relógio do celular um pouco fora). Não deixa reusar o mesmo código. */
 function totp_conferir(string $user, string $segredo, string $codigo): bool {
     $codigo = preg_replace('/\D/', '', $codigo); if (strlen($codigo) !== 6) return false;
-    $agora = intdiv(time(), 30); $usados = ler_json(DATA . '/totp-usados.json', []);
+    $agora = intdiv(time(), 30);
     foreach ([0, -1, 1] as $d) {
         $p = $agora + $d;
         if (hash_equals(totp_codigo($segredo, $p), $codigo)) {
-            if (($usados[$user] ?? 0) >= $p) return false;
-            $usados[$user] = $p; gravar_json(DATA . '/totp-usados.json', $usados); return true;
+            // "já foi usado?" e "marcar como usado" numa tacada só, com trava: dois pedidos simultâneos com o mesmo código
+            // liam os dois "ainda não usado" e os dois entravam (replay).
+            $aceito = false;
+            atualizar_json(DATA . '/totp-usados.json', function (array $usados) use ($user, $p, &$aceito) {
+                if (($usados[$user] ?? 0) < $p) { $usados[$user] = $p; $aceito = true; }
+                return $usados;
+            });
+            return $aceito;
         }
     }
     return false;
@@ -139,21 +145,21 @@ function rota_manutencao(string $acao, array $entrada, string $EU, string $PAPEL
         case 'totp_gerar': {
             if (totp_ativo($u)) erro('O login em duas etapas já está ligado. Desligue antes de gerar outro.');
             $s = base32_codificar(random_bytes(20));
-            $us[$EU]['totp'] = $s; $us[$EU]['totp_ativo'] = false; salvar_usuarios($us);
+            atualizar_usuarios(function (array $us) use ($EU, $s) { $us[$EU]['totp'] = $s; $us[$EU]['totp_ativo'] = false; return $us; });
             $rotulo = rawurlencode(NOME_APARELHO . ':' . $EU);
             resposta(['ok' => true, 'segredo' => $s, 'uri' => "otpauth://totp/$rotulo?secret=$s&issuer=" . rawurlencode('Servidor no celular') . '&digits=6&period=30']);
         }
         case 'totp_ativar': {
             if (empty($u['totp'])) erro('Gere o código QR primeiro.');
             if (!totp_conferir($EU, $u['totp'], (string)($entrada['codigo'] ?? ''))) erro('Código errado. Confira se o relógio do celular está certo e use o código que aparece agora.');
-            $us[$EU]['totp_ativo'] = true; salvar_usuarios($us);
+            atualizar_usuarios(function (array $us) use ($EU) { $us[$EU]['totp_ativo'] = true; return $us; });
             registrar_acesso($EU, true, 'ligou o login em duas etapas');
             resposta(['ok' => true, 'msg' => 'Login em duas etapas ligado. A partir de agora o painel pede o código no login.']);
         }
         case 'totp_desativar': {
             if (!totp_ativo($u)) resposta(['ok' => true, 'msg' => 'Já estava desligado.']);
             if (!totp_conferir($EU, $u['totp'], (string)($entrada['codigo'] ?? ''))) erro('Código errado.');
-            unset($us[$EU]['totp'], $us[$EU]['totp_ativo']); salvar_usuarios($us);
+            atualizar_usuarios(function (array $us) use ($EU) { unset($us[$EU]['totp'], $us[$EU]['totp_ativo']); return $us; });
             registrar_acesso($EU, true, 'desligou o login em duas etapas');
             resposta(['ok' => true, 'msg' => 'Login em duas etapas desligado.']);
         }

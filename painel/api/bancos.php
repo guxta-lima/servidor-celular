@@ -100,8 +100,8 @@ function rota_bancos(string $acao, array $entrada, string $metodo, string $EU): 
     case 'db_exportar': {
         $b = banco_ok((string)($_GET['db'] ?? '')); $c = ler_db();
         $tmp = DATA . '/tmp/dump-' . bin2hex(random_bytes(4)) . '.sql';
-        [$code, , $e] = rodar('MYSQL_PWD=' . escapeshellarg($c['DB_PASS']) . ' mariadb-dump -h 127.0.0.1 -u ' . escapeshellarg($c['DB_USER']) . ' --single-transaction --routines '
-            . escapeshellarg($b) . ' > ' . escapeshellarg($tmp), 170);
+        [$code, , $e] = rodar_args(['mariadb-dump', '-h', '127.0.0.1', '-u', $c['DB_USER'], '--single-transaction', '--routines', $b], 170,
+            ['env' => ['MYSQL_PWD' => $c['DB_PASS']], 'saida' => $tmp]);
         if ($code !== 0) { @unlink($tmp); erro('Falha ao exportar: ' . $e); }
         header_remove('Content-Type'); header('Content-Type: application/sql');
         header('Content-Disposition: attachment; filename="' . $b . '-' . date('Ymd-His') . '.sql"'); header('Content-Length: ' . filesize($tmp));
@@ -110,7 +110,7 @@ function rota_bancos(string $acao, array $entrada, string $metodo, string $EU): 
     case 'db_importar': {
         $b = banco_ok((string)($_POST['db'] ?? '')); $f = $_FILES['arquivo'] ?? null; $c = ler_db();
         if (!$f || $f['error'] !== UPLOAD_ERR_OK) erro('Envie um arquivo .sql (até 64 MB).');
-        [$code, , $e] = rodar('MYSQL_PWD=' . escapeshellarg($c['DB_PASS']) . ' mariadb -h 127.0.0.1 -u ' . escapeshellarg($c['DB_USER']) . ' ' . escapeshellarg($b) . ' < ' . escapeshellarg($f['tmp_name']), 170);
+        [$code, , $e] = rodar_args(['mariadb', '-h', '127.0.0.1', '-u', $c['DB_USER'], $b], 170, ['env' => ['MYSQL_PWD' => $c['DB_PASS']], 'stdin_arquivo' => $f['tmp_name']]);
         if ($code !== 0) erro('Erro ao importar: ' . mb_substr($e, 0, 400));
         registrar_acesso($EU, true, "importou SQL em $b");
         resposta(['ok' => true, 'msg' => 'Importado com sucesso.']);

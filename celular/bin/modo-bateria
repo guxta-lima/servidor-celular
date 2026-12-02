@@ -11,7 +11,7 @@ EST=$HOME/.modo-bateria; LOG=$HOME/modo-bateria.log; PIDF=$PREFIX/var/run/modo-b
 CONF=$HOME/.config/modo-bateria.conf; PS=${MB_PS:-/sys/class/power_supply}   # MB_PS: só para teste
 # confere pelo comando, não só pelo número: o Android reaproveita PIDs, e um PID velho de outro processo fazia o script
 # achar que continuava ligado (e nunca religar)
-vivo() { local p; p=$(cat "$PIDF" 2>/dev/null) && [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "modo-bateria laco"; }
+vivo() { local p; p=$(cat "$PIDF" 2>/dev/null) && [ -n "$p" ] && tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline" | grep -q "modo-bateria laco"; }
 case "${1:-start}" in
   stop)   vivo && kill "$(cat "$PIDF")"; rm -f "$PIDF"; echo "modo-bateria parado"; exit 0 ;;
   status) vivo && echo "modo-bateria: ligado" || echo "modo-bateria: desligado"; cat "$EST" 2>/dev/null; exit 0 ;;

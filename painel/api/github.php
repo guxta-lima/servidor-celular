@@ -109,7 +109,7 @@ function rota_github(string $acao, array $entrada, string $EU): never {
         $tok = github_token(); if ($tok === '') erro('Conecte a conta do GitHub primeiro.', 409);
         $repo = (string)($entrada['repo'] ?? ''); $br = trim((string)($entrada['branch'] ?? '')) ?: 'main';
         if (!preg_match('#^[\w.-]+/[\w.-]+$#', $repo)) erro('Repositório inválido.');
-        if (!preg_match('#^[\w./-]{1,100}$#', $br)) erro('Branch inválida.');
+        if (!branch_valida($br)) erro('Branch inválida.');
         $pasta = trim((string)($entrada['pasta'] ?? ''), " /"); if ($pasta !== '' && !preg_match('#^[\w./ -]{1,200}$#', $pasta)) erro('Pasta inválida.');
         $n = strtolower(trim((string)($entrada['nome'] ?? '')));
         if (!nome_valido($n)) erro('Nome de site inválido: use 2 a 30 letras minúsculas, números ou hífen.');
@@ -119,8 +119,8 @@ function rota_github(string $acao, array $entrada, string $EU): never {
             try { criar_site_envio($n, 'do GitHub: ' . $repo, $EU); } catch (Throwable $e) { erro($e->getMessage()); }
             escrever_conf_painel(); recarregar_nginx();
         }
-        @mkdir(DEPLOYS, 0700, true); $clone = DEPLOYS . "/$n"; rodar('rm -rf ' . escapeshellarg($clone));
-        [$c, $o, $e] = rodar('git ' . auth_git($url, $tok) . 'clone -q --depth 1 --branch ' . escapeshellarg($br) . ' ' . escapeshellarg($url) . ' ' . escapeshellarg($clone), 170);
+        @mkdir(DEPLOYS, 0700, true); $clone = DEPLOYS . "/$n"; rm_rf($clone);
+        [$c, $o, $e] = rodar_args(['git', ...auth_git($url, $tok), 'clone', '-q', '--depth', '1', '--branch', $br, '--', $url, $clone], 170);
         if ($c !== 0) erro('Não foi possível clonar: ' . trim(preg_replace('/Authorization: Basic \S+/', '***', $e ?: $o)));
         if ($pasta === '') $pasta = github_pasta_site($clone);
         $antigo = deploys()[$n] ?? [];

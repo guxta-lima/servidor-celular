@@ -12,7 +12,7 @@ const PARADOS_JSON = DATA . '/parados.json'; // serviços parados de propósito 
 
 function alertas_estado(): array { return ler_json(ALERTAS_JSON, []) + ['abertos' => [], 'historico' => [], 'tentativas' => [], 'contadores' => []]; }
 function marcar_parado(string $id, bool $parado): void {
-    $p = ler_json(PARADOS_JSON, []); if ($parado) $p[$id] = time(); else unset($p[$id]); gravar_json(PARADOS_JSON, $p);
+    atualizar_json(PARADOS_JSON, function (array $p) use ($id, $parado) { if ($parado) $p[$id] = time(); else unset($p[$id]); return $p; });
 }
 function alertas_nao_lidos(string $user): int {
     $lido = (int)(ler_json(LIDOS_JSON, [])[$user] ?? 0); $n = 0;
@@ -206,7 +206,7 @@ function vnc_exposto(): bool { // porta 5900 escutando em todas as interfaces (0
 }
 
 function rota_alertas(string $acao, array $entrada, string $EU): never {
-    if ($acao === 'alertas_lidos') { $l = ler_json(LIDOS_JSON, []); $l[$EU] = time(); gravar_json(LIDOS_JSON, $l); resposta(['ok' => true]); }
+    if ($acao === 'alertas_lidos') { atualizar_json(LIDOS_JSON, function (array $l) use ($EU) { $l[$EU] = time(); return $l; }); resposta(['ok' => true]); }
     if ($acao === 'alertas_vigiar') { $r = vigiar(); resposta(['ok' => true] + $r); } // "conferir agora"
     if ($acao === 'alertas_seguranca') resposta(['ok' => true] + seguranca_checklist());
     $e = alertas_estado(); $lido = (int)(ler_json(LIDOS_JSON, [])[$EU] ?? 0);

@@ -16,7 +16,7 @@ carregar() {
   # shellcheck disable=SC1091
   . "$D/java.env"
 }
-pid_vivo() { local p; p=$(cat "$D/app.pid" 2>/dev/null) && [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q java && echo "$p"; }   # pelo comando: PIDs são reaproveitados
+pid_vivo() { local p; p=$(cat "$D/app.pid" 2>/dev/null) && [ -n "$p" ] && tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline" | grep -q java && echo "$p"; }   # pelo comando: PIDs são reaproveitados
 
 iniciar() {
   carregar

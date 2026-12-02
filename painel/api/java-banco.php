@@ -29,13 +29,13 @@ function java_env_ler(string $n): array { return @parse_ini_file(HOME_DIR . "/si
 function java_tem_banco(string $n): bool { return str_contains((string)(java_env_ler($n)['JAVA_OPTS_EXTRA'] ?? ''), 'spring.datasource.url'); }
 
 /** Roda SQL como root do MariaDB (só pelo socket local do celular). */
-function sql_root(string $sql, int $t = 120): array { return rodar('mariadb -u root -N -e ' . escapeshellarg($sql), $t); }
+function sql_root(string $sql, int $t = 120): array { return rodar_args(['mariadb', '-u', 'root', '-N', '-e', $sql], $t); }
 function banco_existe(string $b): bool { [, $o] = sql_root("SHOW DATABASES LIKE '" . addslashes($b) . "'"); return trim($o) === $b; }
 
 /** Copia um banco para outro, contornando o defeito deste MariaDB com nomes de chave estrangeira ("#sql-…"):
  *  cria as tabelas sem as chaves, carrega os dados e recria as chaves com nomes novos. */
 function copiar_banco(string $de, string $para): string {
-    [$c, $dump, $e] = rodar('mariadb-dump -u root --single-transaction --routines --triggers ' . escapeshellarg($de), 300);
+    [$c, $dump, $e] = rodar_args(['mariadb-dump', '-u', 'root', '--single-transaction', '--routines', '--triggers', $de], 300);
     if ($c !== 0) falha("Não consegui ler o banco $de: $e");
     $saida = ''; $alters = []; $tabela = ''; $bloco = null;
     foreach (explode("\n", $dump) as $l) {
@@ -56,7 +56,7 @@ function copiar_banco(string $de, string $para): string {
         $saida .= $l . "\n";
     }
     $tmp = DATA . '/tmp/copia-' . bin2hex(random_bytes(4)) . '.sql'; file_put_contents($tmp, $saida); @chmod($tmp, 0600);
-    [$c, , $e] = rodar('mariadb -u root ' . escapeshellarg($para) . ' < ' . escapeshellarg($tmp), 600); @unlink($tmp);
+    [$c, , $e] = rodar_args(['mariadb', '-u', 'root', $para], 600, ['stdin_arquivo' => $tmp]); @unlink($tmp);
     if ($c !== 0) falha("A cópia de $de falhou: $e");
     $chaves = 0; foreach ($alters as $a) { [$c] = sql_root("USE `$para`; $a"); if ($c === 0) $chaves++; }
     return "dados copiados de $de" . ($alters ? " ($chaves de " . count($alters) . ' ligações entre tabelas)' : '');

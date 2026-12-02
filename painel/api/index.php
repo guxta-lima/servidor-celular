@@ -11,6 +11,7 @@ const PHP_SOCK = PREFIX . '/var/run/php-fpm.sock';
 const RESERVADOS = ['painel', 'api', 's', 'admin', 'root'];
 $GLOBALS['INC_SRV'] = PREFIX . '/etc/nginx/so-rede-confiavel.inc'; // ver rede.php
 
+require __DIR__ . '/util.php';
 require __DIR__ . '/config.php';
 
 @mkdir(DATA . '/sess', 0700, true);
@@ -96,7 +97,7 @@ processor") + (str_starts_with($ci, 'processor') ? 1 : 0));
     elseif ($cmd === 'java-banco' && nome_valido($argv[2] ?? '') && is_file(HOME_DIR . "/sites/{$argv[2]}/java.env")) {
         // php index.php java-banco SITE [BANCO_PARA_COPIAR]  — cria o banco do app (se ainda não tem) e religa
         try { $m = garantir_banco_java($argv[2], (string)($argv[3] ?? '')); @unlink(HOME_DIR . "/sites/{$argv[2]}/.nao-sobe");
-              rodar('java-app restart ' . escapeshellarg($argv[2]), 60); echo ($m ?: 'o app já tinha banco configurado') . "; app reiniciado\n"; }
+              rodar_args(['java-app', 'restart', $argv[2]], 60); echo ($m ?: 'o app já tinha banco configurado') . "; app reiniciado\n"; }
         catch (Throwable $e) { echo 'erro: ' . $e->getMessage() . "\n"; exit(1); }
     }
     elseif ($cmd === 'envio-finalizar' && isset($argv[2])) { finalizar_montagem((string)$argv[2], (int)($argv[3] ?? 1)); }
@@ -125,41 +126,7 @@ header('Cache-Control: no-store');
 // ---------- utilidades ----------
 function resposta(array $d, int $code = 200): never { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 function erro(string $msg, int $code = 400): never { resposta(['ok' => false, 'erro' => $msg], $code); }
-function ler_json(string $f, $padrao = []) { $s = @file_get_contents($f); $j = $s ? json_decode($s, true) : null; return is_array($j) ? $j : $padrao; }
-// Grava por arquivo temporário PRÓPRIO de cada processo (o nome fixo "$f.tmp" fazia dois gravadores pisarem um no outro) e renomeia (atômico).
-function gravar_json(string $f, $d): void {
-    $tmp = $f . '.' . getmypid() . '.' . bin2hex(random_bytes(3)) . '.tmp';
-    if (file_put_contents($tmp, json_encode($d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) === false) { @unlink($tmp); return; }
-    if (!@rename($tmp, $f)) @unlink($tmp);
-}
-// Ler-alterar-gravar sem perder a alteração de outro processo: segura uma trava (flock) do arquivo durante a troca.
-// A função $fn recebe o conteúdo atual e devolve o novo. Faça aqui só o que é rápido (nada de rede ou git).
-function atualizar_json(string $f, callable $fn, $padrao = []): array {
-    $h = @fopen($f . '.lock', 'c');
-    if ($h) flock($h, LOCK_EX);   // sem a pasta gravável, segue sem trava (como antes) em vez de travar o painel
-    try { $novo = $fn(ler_json($f, $padrao)); gravar_json($f, $novo); return $novo; }
-    finally { if ($h) { flock($h, LOCK_UN); fclose($h); } }
-}
-
-function rodar(string $cmd, int $timeout = 60): array {
-    $env = ['PATH' => PREFIX . '/bin', 'HOME' => HOME_DIR, 'PREFIX' => PREFIX, 'TMPDIR' => PREFIX . '/tmp', 'LANG' => 'C.UTF-8',
-            'ANDROID_DATA' => '/data', 'ANDROID_ROOT' => '/system', 'TZ' => 'America/Sao_Paulo'];
-    $p = proc_open(['/data/data/com.termux/files/usr/bin/bash', '-c', $cmd], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, HOME_DIR, $env);
-    if (!is_resource($p)) return [127, '', 'falha ao executar'];
-    stream_set_blocking($pipes[1], false); stream_set_blocking($pipes[2], false);
-    $out = $err = ''; $ini = time();
-    while (true) {
-        $out .= stream_get_contents($pipes[1]); $err .= stream_get_contents($pipes[2]);
-        $st = proc_get_status($p);
-        if (!$st['running']) { $out .= stream_get_contents($pipes[1]); $err .= stream_get_contents($pipes[2]); $code = $st['exitcode']; break; }
-        if (time() - $ini > $timeout) { proc_terminate($p, 9); $code = 124; break; }
-        usleep(20000);
-    }
-    fclose($pipes[1]); fclose($pipes[2]); proc_close($p);
-    return [$code, trim($out), trim($err)];
-}
-// Roda em segundo plano, sobrevivendo ao fim da requisição (ex.: reiniciar o próprio PHP).
-function rodar_solto(string $cmd): void { rodar('nohup bash -c ' . escapeshellarg('sleep 1; ' . $cmd) . ' >/dev/null 2>&1 &', 5); }
+// ler_json, gravar_json, atualizar_json, rodar, rodar_args, rodar_solto, rm_rf: em util.php (testável fora do celular)
 // Lista de processos lida UMA vez por pedido direto do /proc (antes era um "pgrep" por serviço: ~0,7 s por status no celular).
 function processos(): array {
     static $lista = null;
@@ -335,15 +302,18 @@ function bloqueado(string $ip): int {
     }
     return 0;
 }
+// Com trava: sem ela, palpites simultâneos podiam ler a mesma contagem e gravar o mesmo valor (perdendo falhas). A janela é curta, mas a contagem passa a ser exata.
 function registrar_falha(string $ip): void {
-    $b = bloqueio_estado(); $agora = time();
-    $f = ($b['ips'][$ip]['falhas'] ?? 0) + 1;
-    $b['ips'][$ip] = ['falhas' => $f, 'ate' => $f >= 5 ? $agora + 900 * (2 ** min($f - 5, 4)) : 0];
-    if (!ip_local($ip)) $b['global'][] = $agora;
-    $b['global'] = array_values(array_filter($b['global'], fn($t) => $t > $agora - 1800));
-    gravar_json(DATA . '/bloqueio.json', $b);
+    atualizar_json(DATA . '/bloqueio.json', function (array $b) use ($ip) {
+        $b += ['ips' => [], 'global' => []]; $agora = time();
+        $f = ($b['ips'][$ip]['falhas'] ?? 0) + 1;
+        $b['ips'][$ip] = ['falhas' => $f, 'ate' => $f >= 5 ? $agora + 900 * (2 ** min($f - 5, 4)) : 0];
+        if (!ip_local($ip)) $b['global'][] = $agora;
+        $b['global'] = array_values(array_filter($b['global'], fn($t) => $t > $agora - 1800));
+        return $b;
+    }, ['ips' => [], 'global' => []]);
 }
-function limpar_falhas(string $ip): void { $b = bloqueio_estado(); unset($b['ips'][$ip]); gravar_json(DATA . '/bloqueio.json', $b); }
+function limpar_falhas(string $ip): void { atualizar_json(DATA . '/bloqueio.json', function (array $b) use ($ip) { unset($b['ips'][$ip]); return $b; }, ['ips' => [], 'global' => []]); }
 
 if ($acao === 'login') {
     if ($metodo !== 'POST') erro('método inválido', 405);
@@ -370,7 +340,7 @@ if ($acao === 'login') {
     // senha inicial do servidor + admin = primeiro acesso: antes de tudo, a pessoa cria a conta dela
     $_SESSION['primeiro'] = $u['papel'] === 'admin' && senha_inicial_em_uso($u['hash'] ?? '');
     registrar_sessao(session_id(), $nomeIn);
-    $us[$nomeIn]['ultimo_login'] = date('c'); salvar_usuarios($us);
+    atualizar_usuarios(function (array $us) use ($nomeIn) { if (isset($us[$nomeIn])) $us[$nomeIn]['ultimo_login'] = date('c'); return $us; });
     registrar_acesso($nomeIn, true, $_SESSION['primeiro'] ? 'primeiro acesso (senha inicial)' : '');
     resposta(['ok' => true, 'user' => $nomeIn, 'papel' => $u['papel'], 'csrf' => $_SESSION['csrf'], 'senha_fraca' => senha_inicial_em_uso($u['hash'] ?? ''),
               'primeiro_acesso' => $_SESSION['primeiro']]);
@@ -397,9 +367,12 @@ if ($primeiro) {
         if (strlen($senha) < 8) erro('Use uma senha de pelo menos 8 caracteres.');
         if ($m = senha_ok($senha)) erro($m);
         if (password_verify($senha, $us[$velho]['hash'])) erro('Use uma senha diferente da senha inicial.');
-        $us[$nome] = ['hash' => password_hash($senha, PASSWORD_DEFAULT), 'papel' => 'admin', 'ativo' => true, 'criado' => date('c'), 'ultimo_login' => date('c')];
-        $us[$velho]['ativo'] = false;
-        salvar_usuarios($us);
+        $hashNovo = password_hash($senha, PASSWORD_DEFAULT);
+        atualizar_usuarios(function (array $us) use ($nome, $velho, $hashNovo) {
+            $us[$nome] = ['hash' => $hashNovo, 'papel' => 'admin', 'ativo' => true, 'criado' => date('c'), 'ultimo_login' => date('c')];
+            if (isset($us[$velho])) $us[$velho]['ativo'] = false;
+            return $us;
+        });
         session_regenerate_id(true);
         $_SESSION['user'] = $nome; $_SESSION['primeiro'] = false; $_SESSION['csrf'] = bin2hex(random_bytes(24));
         registrar_sessao(session_id(), $nome);
@@ -763,11 +736,11 @@ case 'sites': {
     $duCache = ler_json(DATA . '/du.json'); $mudou = false;
     foreach (listar_confs() as $n => $s) {
         if (($duCache[$n]['t'] ?? 0) < time() - 300 || isset($_GET['recalcular'])) { // tamanho da pasta: recalcula no máximo a cada 5 min
-            [, $kb] = rodar('du -sk ' . escapeshellarg($s['root']) . ' 2>/dev/null | cut -f1', 10);
+            [, $kb] = rodar_args(['du', '-sk', $s['root']], 10); $kb = explode("\t", $kb)[0];   // "1234<TAB>/pasta" → 1234
             $duCache[$n] = ['t' => time(), 'kb' => (int)$kb]; $mudou = true;
         }
         $du = $duCache[$n]['kb'];
-        [, $git] = rodar('git --git-dir=' . escapeshellarg(HOME_DIR . "/repos/$n.git") . " log -1 --format='%h|%s|%cr' 2>/dev/null", 10);
+        [, $git] = rodar_args(['git', '--git-dir=' . HOME_DIR . "/repos/$n.git", 'log', '-1', '--format=%h|%s|%cr'], 10);
         $g = $git ? explode('|', $git, 3) : null;
         $arqs = 0; foreach ((array)@scandir($s['root']) as $a) if ($a !== '.' && $a !== '..') $arqs++;
         $java = java_info($n);
@@ -787,7 +760,7 @@ case 'site_criar': {
     if (!nome_valido($n)) erro('Nome inválido: use 2 a 30 letras minúsculas, números ou hífen.');
     if (isset(listar_confs()[$n])) erro('Já existe um site com esse nome.');
     $porta = proxima_porta();
-    [$c, $o, $e] = rodar('novo-site ' . escapeshellarg($n) . ' ' . $porta, 60);
+    [$c, $o, $e] = rodar_args(['novo-site', $n, (string)$porta], 60);
     if ($c !== 0) erro('Falha ao criar: ' . ($e ?: $o));
     $dir = HOME_DIR . "/sites/$n"; $titulo = htmlspecialchars(trim((string)($entrada['desc'] ?? '')) ?: $n, ENT_QUOTES);
     @unlink("$dir/index.html");
@@ -802,8 +775,8 @@ case 'site_criar': {
     } else {
         file_put_contents("$dir/index.html", "<!doctype html><html lang=\"pt-br\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>$titulo</title>\n<style>body{font-family:system-ui;background:#0b0f14;color:#e6edf3;display:grid;place-items:center;min-height:100vh;margin:0}</style>\n<main><h1>$titulo</h1><p>Site novo no servidor do celular. Envie seus arquivos pelo painel ou com git push.</p></main></html>\n");
     }
-    $meta = meta_sites(); $meta[$n] = ['desc' => (string)($entrada['desc'] ?? ''), 'criado' => date('c'), 'cor' => $entrada['cor'] ?? null];
-    gravar_json(DATA . '/sites.json', $meta);
+    $descSite = (string)($entrada['desc'] ?? ''); $corSite = $entrada['cor'] ?? null;
+    atualizar_json(DATA . '/sites.json', function (array $meta) use ($n, $descSite, $corSite) { $meta[$n] = ['desc' => $descSite, 'criado' => date('c'), 'cor' => $corSite]; return $meta; });
     escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
     // O nginx recarrega em segundo plano: espera a porta nova abrir (até 6 s) antes de responder.
     for ($i = 0; $i < 30 && !porta_aberta($porta); $i++) usleep(200000);
@@ -816,13 +789,13 @@ case 'site_excluir': {
     if (!isset(listar_confs()[$n]) || ($entrada['confirmar'] ?? '') !== $n) erro('Confirmação inválida.');
     $root = listar_confs()[$n]['root'];
     if (!str_starts_with($root, HOME_DIR . '/sites/')) erro('Pasta fora do local esperado; exclusão recusada.');
-    if (is_file("$root/java.env")) rodar('java-app stop ' . escapeshellarg($n), 30);
+    if (is_file("$root/java.env")) rodar_args(['java-app', 'stop', $n], 30);
     @unlink(SITES_CONF . "/$n.conf");
-    rodar('rm -rf ' . escapeshellarg($root) . ' ' . escapeshellarg(HOME_DIR . "/repos/$n.git") . ' ' . escapeshellarg(DEPLOYS . "/$n") . ' ' . escapeshellarg(VERSOES . "/$n") . ' ' . escapeshellarg(VERSOES . "/$n.lock"));
-    $meta = meta_sites(); unset($meta[$n]); gravar_json(DATA . '/sites.json', $meta);
+    rm_rf($root, HOME_DIR . "/repos/$n.git", DEPLOYS . "/$n", VERSOES . "/$n", VERSOES . "/$n.lock");
+    atualizar_json(DATA . '/sites.json', function (array $meta) use ($n) { unset($meta[$n]); return $meta; });
     atualizar_deploys(function (array $d) use ($n) { unset($d[$n]); return $d; });
-    $cs = comps(); foreach ($cs as $t => $c) if ($c['site'] === $n) unset($cs[$t]); salvar_comps($cs);
-    $ps = publicos(); foreach ($ps as $sl => $p) if ($p['site'] === $n) unset($ps[$sl]); gravar_json(PUBLICOS_JSON, $ps);
+    atualizar_json(COMP_JSON, function (array $cs) use ($n) { foreach ($cs as $t => $c) if (($c['site'] ?? '') === $n) unset($cs[$t]); return $cs; }); @chmod(COMP_JSON, 0600);
+    atualizar_json(PUBLICOS_JSON, function (array $ps) use ($n) { foreach ($ps as $sl => $p) if (($p['site'] ?? '') === $n) unset($ps[$sl]); return $ps; });
     escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
     resposta(['ok' => $ok, 'log' => $log]);
 }
@@ -839,7 +812,8 @@ case 'senha': {
     if (!password_verify($atual, $us[$EU]['hash'])) { registrar_acesso($EU, false, 'troca de senha: senha atual errada'); usleep(600000); erro('Senha atual incorreta.'); }
     if ($m = senha_ok($nova)) erro($m);
     if ($nova === $atual) erro('A nova senha é igual à atual.');
-    $us[$EU]['hash'] = password_hash($nova, PASSWORD_DEFAULT); salvar_usuarios($us);
+    $hashNovo = password_hash($nova, PASSWORD_DEFAULT);
+    atualizar_usuarios(function (array $us) use ($EU, $hashNovo) { if (isset($us[$EU])) $us[$EU]['hash'] = $hashNovo; return $us; });
     $n = encerrar_sessoes_de($EU, $SID);
     registrar_acesso($EU, true, 'senha alterada');
     resposta(['ok' => true, 'msg' => 'Senha alterada.' . ($n ? " $n outra(s) sessão(ões) desse usuário foram encerradas." : '')]);
@@ -860,9 +834,12 @@ case 'usuario_salvar': {
     if ($senha !== '' && ($m = senha_ok($senha))) erro($m);
     $admins = count(array_filter($us, fn($u, $k) => $u['papel'] === 'admin' && !empty($u['ativo']) && $k !== $nome, ARRAY_FILTER_USE_BOTH));
     if (($papel !== 'admin' || !$ativo) && $admins === 0) erro('É preciso manter pelo menos um administrador ativo.');
-    $us[$nome] = ['hash' => $senha !== '' ? password_hash($senha, PASSWORD_DEFAULT) : $us[$nome]['hash'], 'papel' => $papel, 'ativo' => $ativo,
-                  'criado' => $us[$nome]['criado'] ?? date('c'), 'ultimo_login' => $us[$nome]['ultimo_login'] ?? null];
-    salvar_usuarios($us);
+    $hashNovo = $senha !== '' ? password_hash($senha, PASSWORD_DEFAULT) : null;
+    atualizar_usuarios(function (array $us) use ($nome, $papel, $ativo, $hashNovo) {   // o registro é refeito com os dados atuais (um login simultâneo não se perde)
+        $us[$nome] = ['hash' => $hashNovo ?? $us[$nome]['hash'], 'papel' => $papel, 'ativo' => $ativo,
+                      'criado' => $us[$nome]['criado'] ?? date('c'), 'ultimo_login' => $us[$nome]['ultimo_login'] ?? null];
+        return $us;
+    });
     if (!$ativo || ($senha !== '' && !$novo)) encerrar_sessoes_de($nome, $nome === $EU ? $SID : null);
     registrar_acesso($EU, true, ($novo ? 'criou' : 'alterou') . " usuário $nome ($papel" . ($ativo ? '' : ', desativado') . ')');
     resposta(['ok' => true, 'msg' => $novo ? "Usuário $nome criado." : "Usuário $nome atualizado."]);
@@ -872,7 +849,7 @@ case 'usuario_excluir': {
     if (!isset($us[$nome])) erro('Usuário não encontrado.');
     if ($nome === $EU) erro('Você não pode excluir o próprio usuário.');
     if ($us[$nome]['papel'] === 'admin' && count(array_filter($us, fn($u) => $u['papel'] === 'admin' && !empty($u['ativo']))) <= 1) erro('É o último administrador.');
-    unset($us[$nome]); salvar_usuarios($us); encerrar_sessoes_de($nome);
+    atualizar_usuarios(function (array $us) use ($nome) { unset($us[$nome]); return $us; }); encerrar_sessoes_de($nome);
     registrar_acesso($EU, true, "excluiu usuário $nome");
     resposta(['ok' => true, 'msg' => "Usuário $nome excluído."]);
 }
@@ -909,15 +886,15 @@ case 'ip_bloquear': {
     if (!ip_ou_faixa_valida($ip)) erro('Informe um IP (ex.: 45.12.3.4) ou faixa (ex.: 45.12.3.0/24).');
     if (ip_na_faixa(ip_cliente(), $ip)) erro('Esse bloqueio incluiria o seu próprio IP (' . ip_cliente() . ') e você perderia o acesso.');
     if (ip_na_faixa('127.0.0.1', $ip)) erro('Esse endereço é usado internamente pelo servidor; não pode ser bloqueado.');
-    $l = ips_bloqueados(); $l[$ip] = ['motivo' => $motivo, 'criado' => date('c'), 'por' => $EU];
-    gravar_json(DATA . '/ips_bloqueados.json', $l); aplicar_bloqueios_nginx($l);
+    $l = atualizar_json(DATA . '/ips_bloqueados.json', function (array $l) use ($ip, $motivo, $EU) { $l[$ip] = ['motivo' => $motivo, 'criado' => date('c'), 'por' => $EU]; return $l; });
+    aplicar_bloqueios_nginx($l);
     registrar_acesso($EU, true, "bloqueou o IP $ip" . ($motivo ? " ($motivo)" : ''));
     resposta(['ok' => true, 'msg' => "IP $ip bloqueado."]);
 }
 case 'ip_desbloquear': {
     $ip = (string)($entrada['ip'] ?? ''); $l = ips_bloqueados();
     if (!isset($l[$ip])) erro('Esse IP não está na lista.');
-    unset($l[$ip]); gravar_json(DATA . '/ips_bloqueados.json', $l); aplicar_bloqueios_nginx($l);
+    $l = atualizar_json(DATA . '/ips_bloqueados.json', function (array $l) use ($ip) { unset($l[$ip]); return $l; }); aplicar_bloqueios_nginx($l);
     registrar_acesso($EU, true, "desbloqueou o IP $ip");
     resposta(['ok' => true, 'msg' => "IP $ip liberado."]);
 }
@@ -938,9 +915,9 @@ case 'sessoes_encerrar_todas': {
     resposta(['ok' => true, 'msg' => "$n sessão(ões) encerrada(s)."]);
 }
 case 'bloqueio_limpar': {
-    $ip = (string)($entrada['ip'] ?? ''); $b = bloqueio_estado();
-    if ($ip === '*') { $b = ['ips' => [], 'global' => []]; } else { unset($b['ips'][$ip]); }
-    gravar_json(DATA . '/bloqueio.json', $b); registrar_acesso($EU, true, "desbloqueou $ip");
+    $ip = (string)($entrada['ip'] ?? '');
+    atualizar_json(DATA . '/bloqueio.json', function (array $b) use ($ip) { if ($ip === '*') return ['ips' => [], 'global' => []]; unset($b['ips'][$ip]); return $b; }, ['ips' => [], 'global' => []]);
+    registrar_acesso($EU, true, "desbloqueou $ip");
     resposta(['ok' => true, 'msg' => 'Desbloqueado.']);
 }
 }
@@ -972,23 +949,29 @@ function publicar_arquivo(string $n, string $tmpFile, string $nomeOriginal, bool
     $zip = new ZipArchive();
     if ($zip->open($tmpFile) !== true) erro('Envie um .zip, .html, .php ou .jar.');
     // Extrai entrada por entrada: aceita zips do Windows (com "\") e recusa caminhos que saiam da pasta.
-    $tmp = DATA . '/tmp/up-' . bin2hex(random_bytes(4)); mkdir($tmp, 0700);
+    if ($m = zip_limites($zip)) { $zip->close(); erro($m); }   // bomba de ZIP: confere ANTES de extrair
+    $tmp = DATA . '/tmp/up-' . bin2hex(random_bytes(4)); mkdir($tmp, 0700); $gravado = 0;
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $e = str_replace('\\', '/', (string)$zip->getNameIndex($i));
         $partes = array_filter(explode('/', $e), fn($p) => $p !== '' && $p !== '.');
-        if (str_starts_with($e, '/') || preg_match('/^[a-z]:/i', $e) || in_array('..', $partes, true)) { rodar('rm -rf ' . escapeshellarg($tmp)); erro('ZIP com caminho inseguro: ' . $e); }
+        if (str_starts_with($e, '/') || preg_match('/^[a-z]:/i', $e) || in_array('..', $partes, true)) { rm_rf($tmp); erro('ZIP com caminho inseguro: ' . $e); }
         if (!$partes) continue;
         $alvo = $tmp . '/' . implode('/', $partes);
         if (str_ends_with($e, '/')) { @mkdir($alvo, 0755, true); continue; }
         @mkdir(dirname($alvo), 0755, true);
         $in = $zip->getStream($zip->getNameIndex($i));
-        if ($in) { $out = fopen($alvo, 'w'); stream_copy_to_stream($in, $out); fclose($out); fclose($in); }
+        if ($in) {
+            $out = fopen($alvo, 'w'); $coube = zip_copiar($in, $out, $gravado); fclose($out); fclose($in);
+            if (!$coube) { $zip->close(); rm_rf($tmp); erro('O ZIP passou de ' . (ZIP_MAX_BYTES / 1048576) . ' MB depois de aberto; cancelei a extração.'); }
+        }
     }
     $zip->close();
     // Se tudo veio dentro de uma pasta só, usa o conteúdo dela.
     $itens = array_values(array_diff(scandir($tmp), ['.', '..', '__MACOSX']));
     $base = (count($itens) === 1 && is_dir("$tmp/{$itens[0]}")) ? "$tmp/{$itens[0]}" : $tmp;
-    [$c, , $e] = rodar('find ' . escapeshellarg($dest) . ' -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} + && cp -a ' . escapeshellarg($base) . '/. ' . escapeshellarg($dest) . '/ && rm -rf ' . escapeshellarg($tmp), 120);
+    [$c, , $e] = rodar_args(['find', $dest, '-mindepth', '1', '-maxdepth', '1', '!', '-name', '.git', '-exec', 'rm', '-rf', '{}', '+'], 120);
+    if ($c === 0) [$c, , $e] = rodar_args(['cp', '-a', $base . '/.', $dest . '/'], 120);
+    rm_rf($tmp);
     if ($c !== 0) erro('Falha ao publicar: ' . $e);
     return 'Site publicado a partir do ZIP.';
 }

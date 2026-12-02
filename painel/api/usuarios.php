@@ -41,6 +41,8 @@ function usuarios(): array {
     return $u;
 }
 function salvar_usuarios(array $u): void { gravar_json(DATA . '/usuarios.json', $u); @chmod(DATA . '/usuarios.json', 0600); }
+// Altera os usuários com trava: um login (que só atualiza "ultimo_login") gravando uma cópia velha desfazia, por exemplo, uma troca de senha feita ao mesmo tempo.
+function atualizar_usuarios(callable $fn): array { usuarios(); $r = atualizar_json(DATA . '/usuarios.json', $fn); @chmod(DATA . '/usuarios.json', 0600); return $r; }
 function usuario_valido(string $n): bool { return (bool)preg_match('/^[a-z][a-z0-9._-]{1,23}$/', $n); }
 // ---------- política de senhas (tamanho mínimo + lista de senhas proibidas) ----------
 function politica(): array { return ler_json(DATA . '/politica.json', []) + ['min' => 4, 'proibidas' => []]; }
@@ -88,15 +90,19 @@ function ler_acessos(int $n = 200): array {
 // ---------- sessões ----------
 function sessoes(): array { return ler_json(DATA . '/sessoes.json'); }
 function salvar_sessoes(array $s): void { gravar_json(DATA . '/sessoes.json', $s); @chmod(DATA . '/sessoes.json', 0600); }
+// Toda alteração das sessões passa pela trava: gravar uma cópia velha do arquivo inteiro desfazia o que outro pedido tinha feito
+// (inclusive RESSUSCITAR uma sessão que o admin acabou de encerrar).
+function atualizar_sessoes(callable $fn): array { $r = atualizar_json(DATA . '/sessoes.json', $fn); @chmod(DATA . '/sessoes.json', 0600); return $r; }
 function id_curto(string $sid): string { return substr(hash('sha256', $sid), 0, 16); }
 function registrar_sessao(string $sid, string $user): void {
-    $s = sessoes(); $agora = time();
-    foreach ($s as $k => $v) if (($v['visto'] ?? 0) < $agora - 43200) unset($s[$k]); // expiradas
-    $s[$sid] = ['user' => $user, 'ip' => ip_cliente(), 'ua' => mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 160), 'inicio' => $agora, 'visto' => $agora];
-    salvar_sessoes($s);
+    $agora = time(); $nova = ['user' => $user, 'ip' => ip_cliente(), 'ua' => mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 160), 'inicio' => $agora, 'visto' => $agora];
+    atualizar_sessoes(function (array $s) use ($sid, $nova, $agora) {
+        foreach ($s as $k => $v) if (($v['visto'] ?? 0) < $agora - 43200) unset($s[$k]); // expiradas
+        $s[$sid] = $nova; return $s;
+    });
 }
 function encerrar_sessao(string $sid): void {
-    $s = sessoes(); unset($s[$sid]); salvar_sessoes($s);
+    atualizar_sessoes(function (array $s) use ($sid) { unset($s[$sid]); return $s; });
     @unlink(DATA . '/sess/sess_' . preg_replace('/[^A-Za-z0-9,-]/', '', $sid));
 }
 function encerrar_sessoes_de(string $user, ?string $exceto = null): int {
@@ -107,7 +113,10 @@ function encerrar_sessoes_de(string $user, ?string $exceto = null): int {
 function validar_sessao(string $sid, string $user): bool {
     $s = sessoes(); $u = usuarios();
     if (!isset($s[$sid]) || empty($u[$user]['ativo'])) return false;
-    if (time() - ($s[$sid]['visto'] ?? 0) > 60) { $s[$sid]['visto'] = time(); $s[$sid]['ip'] = ip_cliente(); salvar_sessoes($s); }
+    if (time() - ($s[$sid]['visto'] ?? 0) > 60) {   // só mexe se a sessão ainda existe: nunca recria uma que acabou de ser encerrada
+        $ip = ip_cliente();
+        atualizar_sessoes(function (array $s) use ($sid, $ip) { if (isset($s[$sid])) { $s[$sid]['visto'] = time(); $s[$sid]['ip'] = $ip; } return $s; });
+    }
     return true;
 }
 function navegador(string $ua): string {

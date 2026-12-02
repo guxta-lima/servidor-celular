@@ -204,6 +204,18 @@ t "ZIP de ~700 KB que viraria 700 MB é recusado" "printf '%s' '$A' | grep -q 'd
 ID=$(enviar "$W/muitos.zip"); A=$(post envio_analisar "{\"id\":\"$ID\"}")
 t "ZIP com 20.001 arquivos é recusado" "printf '%s' '$A' | grep -q 'arquivos demais'"
 t "ZIP normal continua abrindo" "ID=\$(enviar \"$W/zipado/site.zip\"); post envio_analisar \"{\\\"id\\\":\\\"\$ID\\\"}\" | grep -q '\"ok\":true'"
+# o upload clássico de .zip (site_upload) e o importar-por-link usam outro extrator: também precisam do teto
+t "upload clássico (site_upload): ZIP bomba recusado" "api site_upload -F nome=teste-env-zip -F arquivo=@$W/bomba.zip | grep -q 'depois de aberto'"
+t "upload clássico (site_upload): ZIP com 20.001 arquivos recusado" "api site_upload -F nome=teste-env-zip -F arquivo=@$W/muitos.zip | grep -q 'arquivos demais'"
+t "upload clássico (site_upload): ZIP normal continua funcionando" "api site_upload -F nome=teste-env-zip -F arquivo=@$W/zipado/site.zip | grep -q '\"ok\":true'"
+
+echo "== 12. força bruta: palpites de senha em paralelo continuam bloqueando"
+post bloqueio_limpar '{"ip":"*"}' >/dev/null
+for i in $(seq 1 12); do curl -s -m 30 -o /dev/null -H 'Content-Type: application/json' -d "{\"user\":\"$USER\",\"pass\":\"errada-$i-xyz\"}" "$L/api?a=login" & done; wait
+# guarda contra regressão: com 12 palpites simultâneos o bloqueio precisa acontecer (o código sem trava também passava aqui: a janela da corrida é pequena)
+t "12 palpites errados simultâneos bloqueiam o IP (o seguinte recebe 429)" "[ \"\$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{\"user\":\"$USER\",\"pass\":\"errada-final\"}' $L/api?a=login)\" = 429 ]"
+post bloqueio_limpar '{"ip":"*"}' >/dev/null
+t "desbloqueio funciona e a senha certa entra de novo" "curl -s -H 'Content-Type: application/json' -d '{\"user\":\"$USER\",\"pass\":\"$PASS\"}' $L/api?a=login | grep -q '\"ok\":true'"
 
 echo "== limpando"
 for s in "${SITES[@]}"; do post site_excluir "{\"nome\":\"$s\",\"confirmar\":\"$s\"}" >/dev/null; done

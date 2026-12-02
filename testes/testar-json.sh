@@ -9,7 +9,7 @@ AQUI="$(cd "$(dirname "$0")" && pwd)"; CEL_PEDIDO=${CEL_SSH:-}; [ -f "$AQUI/.env
 SAIDA=$(ssh -o BatchMode=yes -o ConnectTimeout=15 ${CEL_SSH:-a5} 'bash -s' <<'REMOTO'
 cd ~/painel/api || { echo "FALHA sem pasta ~/painel/api"; exit 0; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-{ echo '<?php'; awk '/^function ler_json/{p=1} /^function rodar\(/{p=0} p' index.php; } > "$T/json.php"
+echo "<?php define('HOME_DIR', '$T'); define('PREFIX', '$T/usr'); require '$PWD/util.php';" > "$T/json.php"   # as funções reais (util.php)
 { echo '<?php'; awk '/^function ip_publico/{p=1} p{print} p&&/^}/{exit}' deploy.php; } > "$T/ip.php"
 [ -s "$T/json.php" ] && [ -s "$T/ip.php" ] && echo "OK funções extraídas do código" || echo "FALHA não achei as funções no código"
 

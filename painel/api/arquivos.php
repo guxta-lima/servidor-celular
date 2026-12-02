@@ -85,7 +85,7 @@ function rota_arquivos(string $acao, array $entrada, string $metodo): never {
         $alvo = caminho_seguro($raiz, (string)($entrada['caminho'] ?? ''));
         if ($alvo === $raiz) erro('Não dá para apagar a pasta raiz do site (exclua o site).');
         if (in_array(basename($alvo), ['java.env', 'app.pid'], true)) erro('Arquivo de controle do app Java: não apague.');
-        rodar('rm -rf ' . escapeshellarg($alvo), 60); resposta(['ok' => true]);
+        rm_rf($alvo); resposta(['ok' => true]);
     }
     case 'arq_enviar': {
         // Vários arquivos de uma vez, inclusive pastas inteiras (o navegador manda o caminho relativo em full_path).

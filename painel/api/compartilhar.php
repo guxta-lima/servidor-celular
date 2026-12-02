@@ -11,6 +11,9 @@ const COMP_JSON = DATA . '/compartilhar.json';
 
 function comps(): array { return ler_json(COMP_JSON); }
 function salvar_comps(array $c): void { gravar_json(COMP_JSON, $c); @chmod(COMP_JSON, 0600); }
+// Com trava: o nginx chama comp_check a CADA página vista de um site compartilhado, e cada chamada regravava o arquivo inteiro com uma cópia velha
+// (perdia contadores, senhas erradas e até links recém-criados).
+function atualizar_comps(callable $fn): array { $r = atualizar_json(COMP_JSON, $fn); @chmod(COMP_JSON, 0600); return $r; }
 function comp_token_valido(string $t): bool { return (bool)preg_match('/^[A-Za-z0-9_-]{22}$/', $t); }
 function comp_ativo(array $c): bool { return empty($c['expira']) || $c['expira'] > time(); }
 // Cookie de quem já digitou a senha de um link protegido (vale 12 h; muda se a senha do link mudar).
@@ -81,7 +84,7 @@ function publico_url(string $slug): string { return URL_EXTERNA . "/$slug/"; }
 function banco_do_site(string $n): ?string {
     $env = HOME_DIR . "/sites/$n/java.env";
     if (is_file($env) && preg_match('~jdbc:(?:mysql|mariadb)://[^/]+/([A-Za-z0-9_]+)~', (string)file_get_contents($env), $m)) return $m[1];
-    [, $o] = rodar('mariadb -u root -N -e ' . escapeshellarg("SHOW DATABASES LIKE '" . str_replace('-', '_', $n) . "'"), 10);
+    [, $o] = rodar_args(['mariadb', '-u', 'root', '-N', '-e', "SHOW DATABASES LIKE '" . str_replace('-', '_', $n) . "'"], 10);
     return trim($o) !== '' ? trim($o) : null;
 }
 // $publico: tira configurações com senha (java.env, .env, db.env), logs e arquivos internos.
@@ -103,7 +106,7 @@ function exportar_site(string $n, bool $comBanco, bool $publico): never {
     $db = $comBanco ? banco_do_site($n) : null;
     if ($db) {
         $sql = DATA . '/tmp/' . bin2hex(random_bytes(6)) . '.sql';
-        [$c] = rodar('mariadb-dump -u root --single-transaction --routines --databases ' . escapeshellarg($db) . ' > ' . escapeshellarg($sql) . ' 2>/dev/null', 300);
+        [$c] = rodar_args(['mariadb-dump', '-u', 'root', '--single-transaction', '--routines', '--databases', $db], 300, ['saida' => $sql]);
         if ($c === 0 && filesize($sql) > 0) $z->addFile($sql, "$n/_banco/$db.sql");
     }
     $z->addFromString("$n/LEIA-ME.txt", "Exportado do servidor A5 em " . date('d/m/Y H:i') . "\nSite: $n · $n_arq arquivos"
@@ -129,7 +132,7 @@ function rota_comp_publica(string $acao, string $metodo): never {
         // conta só páginas (não cada imagem/css)
         $resto = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
         if (!preg_match('~\.(css|js|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|map)$~i', $resto)) {
-            $todos[$t]['acessos'] = ($c['acessos'] ?? 0) + 1; $todos[$t]['ultimo'] = date('c'); salvar_comps($todos);
+            atualizar_comps(function (array $cs) use ($t) { if (isset($cs[$t])) { $cs[$t]['acessos'] = ($cs[$t]['acessos'] ?? 0) + 1; $cs[$t]['ultimo'] = date('c'); } return $cs; });
         }
         http_response_code(204); exit;
     }
@@ -145,11 +148,16 @@ function rota_comp_publica(string $acao, string $metodo): never {
         if (($c['falhas_ate'] ?? 0) > time()) erro('Muitas tentativas. Tente de novo em alguns minutos.', 429);
         $senha = (string)(json_decode(file_get_contents('php://input') ?: '{}', true)['senha'] ?? '');
         if (!password_verify($senha, $c['senha'])) {
-            usleep(800000); $f = ($c['falhas'] ?? 0) + 1;
-            $todos[$t]['falhas'] = $f >= 10 ? 0 : $f; if ($f >= 10) $todos[$t]['falhas_ate'] = time() + 900; salvar_comps($todos);
+            usleep(800000);
+            // contador de senha errada do link público (o único ponto atacável sem login): atômico, para palpites simultâneos contarem todos
+            atualizar_comps(function (array $cs) use ($t) {
+                if (!isset($cs[$t])) return $cs;
+                $f = ($cs[$t]['falhas'] ?? 0) + 1; $cs[$t]['falhas'] = $f >= 10 ? 0 : $f; if ($f >= 10) $cs[$t]['falhas_ate'] = time() + 900;
+                return $cs;
+            });
             erro('Senha incorreta.', 401);
         }
-        $todos[$t]['falhas'] = 0; salvar_comps($todos);
+        atualizar_comps(function (array $cs) use ($t) { if (isset($cs[$t])) $cs[$t]['falhas'] = 0; return $cs; });
         setcookie(comp_cookie_nome($t), comp_cookie_valor($t, $c), ['expires' => time() + 43200, 'path' => "/", 'httponly' => true,
             'samesite' => 'Lax', 'secure' => ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https']);
         resposta(['ok' => true]);
@@ -157,7 +165,7 @@ function rota_comp_publica(string $acao, string $metodo): never {
     if ($acao === 'comp_baixar') {
         if (empty($c['baixar'])) erro('Este link não permite baixar os arquivos.', 403);
         if (!comp_liberado($t, $c)) erro('Digite a senha do link primeiro.', 401);
-        $todos[$t]['downloads'] = ($c['downloads'] ?? 0) + 1; salvar_comps($todos);
+        atualizar_comps(function (array $cs) use ($t) { if (isset($cs[$t])) $cs[$t]['downloads'] = ($cs[$t]['downloads'] ?? 0) + 1; return $cs; });
         exportar_site($c['site'], !empty($c['baixar_banco']), true);
     }
     erro('ação desconhecida', 404);
@@ -187,17 +195,17 @@ function rota_comp(string $acao, array $entrada, string $EU): never {
         $senha = trim((string)($entrada['senha'] ?? ''));
         if ($senha !== '' && strlen($senha) < 4) erro('Senha do link: no mínimo 4 caracteres.');
         $t = rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '=');
-        $todos[$t] = ['site' => $n, 'criado' => date('c'), 'por' => $EU, 'expira' => $dias ? time() + $dias * 86400 : null,
+        $novo = ['site' => $n, 'criado' => date('c'), 'por' => $EU, 'expira' => $dias ? time() + $dias * 86400 : null,
             'senha' => $senha !== '' ? password_hash($senha, PASSWORD_DEFAULT) : null, 'baixar' => !empty($entrada['baixar']),
             'baixar_banco' => !empty($entrada['baixar']) && !empty($entrada['baixar_banco']), 'nota' => mb_substr(trim((string)($entrada['nota'] ?? '')), 0, 60), 'acessos' => 0];
-        salvar_comps($todos); escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
-        if (!$ok) { unset($todos[$t]); salvar_comps($todos); escrever_conf_painel(); recarregar_nginx(); erro('O nginx recusou a configuração: ' . $log, 500); }
+        atualizar_comps(function (array $cs) use ($t, $novo) { $cs[$t] = $novo; return $cs; }); escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
+        if (!$ok) { atualizar_comps(function (array $cs) use ($t) { unset($cs[$t]); return $cs; }); escrever_conf_painel(); recarregar_nginx(); erro('O nginx recusou a configuração: ' . $log, 500); }
         registrar_acesso($EU, true, "criou link de compartilhamento do site $n");
         resposta(['ok' => true, 'token' => $t, 'url' => comp_url($t), 'pagina' => URL_EXTERNA . "/compartilhado.html?t=$t"]);
     }
     case 'comp_revogar': {
         $t = (string)($entrada['token'] ?? ''); if (!isset($todos[$t])) erro('Link não encontrado.');
-        $site = $todos[$t]['site']; unset($todos[$t]); salvar_comps($todos); escrever_conf_painel(); recarregar_nginx();
+        $site = $todos[$t]['site']; atualizar_comps(function (array $cs) use ($t) { unset($cs[$t]); return $cs; }); escrever_conf_painel(); recarregar_nginx();
         registrar_acesso($EU, true, "removeu um link de compartilhamento do site $site");
         resposta(['ok' => true]);
     }
@@ -207,16 +215,16 @@ function rota_comp(string $acao, array $entrada, string $EU): never {
         if (!slug_valido($slug)) erro('Endereço inválido ou reservado: use 2 a 30 letras minúsculas, números ou hífen (ex.: loja, sigebom).');
         $pubs = publicos();
         if (isset($pubs[$slug]) && $pubs[$slug]['site'] !== $n) erro("O endereço /$slug já é do site {$pubs[$slug]['site']}.");
-        $pubs[$slug] = ['site' => $n, 'criado' => date('c'), 'por' => $EU];
-        gravar_json(PUBLICOS_JSON, $pubs); escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
-        if (!$ok) { unset($pubs[$slug]); gravar_json(PUBLICOS_JSON, $pubs); escrever_conf_painel(); recarregar_nginx(); erro('O nginx recusou: ' . $log, 500); }
+        $novoPub = ['site' => $n, 'criado' => date('c'), 'por' => $EU];
+        atualizar_json(PUBLICOS_JSON, function (array $p) use ($slug, $novoPub) { $p[$slug] = $novoPub; return $p; }); escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
+        if (!$ok) { atualizar_json(PUBLICOS_JSON, function (array $p) use ($slug) { unset($p[$slug]); return $p; }); escrever_conf_painel(); recarregar_nginx(); erro('O nginx recusou: ' . $log, 500); }
         registrar_acesso($EU, true, "abriu o endereço público /$slug para o site $n");
         resposta(['ok' => true, 'url' => publico_url($slug)]);
     }
     case 'pub_remover': {
         $slug = (string)($entrada['slug'] ?? ''); $pubs = publicos();
         if (!isset($pubs[$slug])) erro('Endereço não encontrado.');
-        unset($pubs[$slug]); gravar_json(PUBLICOS_JSON, $pubs); escrever_conf_painel(); recarregar_nginx();
+        atualizar_json(PUBLICOS_JSON, function (array $p) use ($slug) { unset($p[$slug]); return $p; }); escrever_conf_painel(); recarregar_nginx();
         registrar_acesso($EU, true, "fechou o endereço público /$slug");
         resposta(['ok' => true]);
     }

@@ -10,15 +10,18 @@ function salvar_deploys(array $d): void { gravar_json(DATA . '/deploy.json', $d)
 // Altera o deploy.json com trava: dois webhooks ou ações ao mesmo tempo não perdem o histórico um do outro.
 function atualizar_deploys(callable $fn): array { $d = atualizar_json(DATA . '/deploy.json', $fn); @chmod(DATA . '/deploy.json', 0600); return $d; }
 
-function auth_git(string $url, string $token): string {
-    if ($token === '') return '';
+// Argumentos do git para autenticar com token ([] sem token). Vão como lista para rodar_args (nada passa por shell).
+function auth_git(string $url, string $token): array {
+    if ($token === '') return [];
     $user = str_contains($url, 'gitlab') ? 'oauth2' : 'x-access-token';
-    return '-c http.extraHeader=' . escapeshellarg('Authorization: Basic ' . base64_encode("$user:$token")) . ' ';
+    return ['-c', 'http.extraHeader=Authorization: Basic ' . base64_encode("$user:$token")];
 }
+// Nome de branch aceito. Não pode começar com "-": virava OPÇÃO do git (ex.: --upload-pack=...), e escapar para o shell não impede isso.
+function branch_valida(string $b): bool { return (bool)preg_match('#^[\w][\w./-]{0,99}$#', $b); }
 function registrar_deploy(string $n, bool $ok, string $msg, string $commit = ''): void {
     $ultimo = ['t' => date('c'), 'ok' => $ok, 'msg' => mb_substr($msg, 0, 300), 'commit' => $commit]; $sha = null;
     // commit completo que está no ar (a conferência periódica compara com o GitHub). O git roda ANTES da trava: ela fica presa só o tempo de gravar.
-    if ($ok && is_dir(DEPLOYS . "/$n/.git")) { [, $s] = rodar('git -C ' . escapeshellarg(DEPLOYS . "/$n") . ' rev-parse HEAD', 10); if (preg_match('/^[0-9a-f]{40}$/', trim($s))) $sha = trim($s); }
+    if ($ok && is_dir(DEPLOYS . "/$n/.git")) { [, $s] = rodar_args(['git', '-C', DEPLOYS . "/$n", 'rev-parse', 'HEAD'], 10); if (preg_match('/^[0-9a-f]{40}$/', trim($s))) $sha = trim($s); }
     atualizar_deploys(function (array $d) use ($n, $ultimo, $sha) {
         $d[$n]['ultimo'] = $ultimo; if ($sha) $d[$n]['sha'] = $sha;
         $d[$n]['historico'] = array_slice(array_merge([$ultimo], $d[$n]['historico'] ?? []), 0, 15);
@@ -31,7 +34,7 @@ function publicar_do_repo(string $n): array {
     $d = deploys()[$n] ?? null; if (!$d) return [false, 'Site sem repositório configurado.'];
     $clone = DEPLOYS . "/$n"; $raiz = HOME_DIR . "/sites/$n";
     $origem = juntar($clone, $d['pasta'] ?? '');
-    [, $commit] = rodar('git -C ' . escapeshellarg($clone) . " log -1 --format='%h %s'", 10);
+    [, $commit] = rodar_args(['git', '-C', $clone, 'log', '-1', '--format=%h %s'], 10);
     if (is_file("$raiz/java.env")) {
         if (!is_file($origem) || !preg_match('/\.(jar|war)$/i', $origem)) return [false, 'App Java: informe em "pasta/arquivo" o caminho do .jar dentro do repositório (ex.: release/app.jar).'];
         copy($origem, "$raiz/app.jar.novo");
@@ -39,7 +42,7 @@ function publicar_do_repo(string $n): array {
         return [true, "Jar publicado ($commit). O app está reiniciando.", $commit];
     }
     if (!is_dir($origem)) return [false, 'A pasta "' . ($d['pasta'] ?? '') . '" não existe no repositório.'];
-    [$c, , $e] = rodar('rsync -a --delete --exclude=.git ' . escapeshellarg($origem . '/') . ' ' . escapeshellarg($raiz . '/'), 120);
+    [$c, , $e] = rodar_args(['rsync', '-a', '--delete', '--exclude=.git', $origem . '/', $raiz . '/'], 120);
     return $c === 0 ? [true, "Publicado: $commit", $commit] : [false, 'Falha ao copiar: ' . $e];
 }
 function git_atualizar(string $n): array {
@@ -49,9 +52,10 @@ function git_atualizar(string $n): array {
     @mkdir(DATA . '/tmp', 0700, true);
     $trava = fopen(DATA . "/tmp/deploy-$n.lock", 'c');
     for ($i = 0; $trava && !flock($trava, LOCK_EX | LOCK_NB); $i++) { if ($i >= 180) return [false, 'Já tem um deploy deste site rodando há mais de 3 min.']; sleep(1); }
-    $clone = DEPLOYS . "/$n"; $br = $d['branch'];
-    [$c, $o, $e] = rodar('git ' . auth_git($d['url'], token_deploy($d)) . '-C ' . escapeshellarg($clone) . ' fetch --depth 1 origin ' . escapeshellarg($br)
-        . ' && git -C ' . escapeshellarg($clone) . ' reset -q --hard FETCH_HEAD', 150);
+    $clone = DEPLOYS . "/$n"; $br = (string)$d['branch'];
+    if (!branch_valida($br)) return [false, 'Branch inválida no cadastro do site: reimporte o repositório.'];
+    [$c, $o, $e] = rodar_args(['git', ...auth_git($d['url'], token_deploy($d)), '-C', $clone, 'fetch', '--depth', '1', 'origin', $br], 150);
+    if ($c === 0) [$c, $o, $e] = rodar_args(['git', '-C', $clone, 'reset', '-q', '--hard', 'FETCH_HEAD'], 60);
     if ($c !== 0) { registrar_deploy($n, false, 'git: ' . ($e ?: $o)); return [false, 'Falha ao baixar do repositório: ' . ($e ?: $o)]; }
     $r = publicar_do_repo($n); registrar_deploy($n, $r[0], $r[1], $r[2] ?? '');
     return $r;
@@ -120,8 +124,8 @@ function baixar_url_segura(string $url, string $destino): array {
         if (!$ips || array_filter($ips, fn($ip) => !ip_publico($ip))) return [false, 'Só é permitido baixar de endereços públicos da internet.'];
         @unlink($destino);
         // ulimit -f: o curl não grava mais que 64 MB nem quando o servidor não informa o tamanho (--max-filesize só vale quando informa)
-        [$c, $o, $e] = rodar('ulimit -f ' . ($max / 1024) . '; curl -sS --max-redirs 0 --proto =http,https --max-filesize ' . $max . ' -m 160 --resolve '
-            . escapeshellarg("$host:$porta:{$ips[0]}") . ' -w "%{http_code} %{redirect_url}" -o ' . escapeshellarg($destino) . ' ' . escapeshellarg($url), 170);
+        [$c, $o, $e] = rodar_args(['curl', '-sS', '--max-redirs', '0', '--proto', '=http,https', '--max-filesize', (string)$max, '-m', '160', '--resolve', "$host:$porta:{$ips[0]}",
+            '-w', '%{http_code} %{redirect_url}', '-o', $destino, $url], 170, ['ulimit_f' => $max / 1024]);
         [$cod, $prox] = array_pad(explode(' ', trim($o), 2), 2, '');
         if (in_array($cod, ['301', '302', '303', '307', '308'], true) && $prox !== '') {
             if (!str_starts_with(strtolower($prox), 'https://')) { @unlink($destino); return [false, 'O link redireciona para um endereço sem HTTPS; bloqueado.']; }
@@ -155,13 +159,13 @@ function rota_deploy(string $acao, array $entrada): never {
         $url = trim((string)($entrada['url'] ?? '')); $br = trim((string)($entrada['branch'] ?? '')) ?: 'main';
         $pasta = trim((string)($entrada['pasta'] ?? ''), " /"); $token = trim((string)($entrada['token'] ?? ''));
         if (!preg_match('#^https://[a-z0-9.-]+\.[a-z]{2,}/[\w.\-/]+?(\.git)?$#i', $url)) erro('Use o link HTTPS do repositório (ex.: https://github.com/usuario/projeto).');
-        if (!preg_match('#^[\w./-]{1,100}$#', $br)) erro('Branch inválida.');
+        if (!branch_valida($br)) erro('Branch inválida.');
         if ($pasta !== '' && !preg_match('#^[\w./ -]{1,200}$#', $pasta)) erro('Pasta inválida.');
         $antigo = deploys()[$n] ?? [];
         if ($token === '' && ($antigo['url'] ?? '') === $url) $token = $antigo['token'] ?? '';
         @mkdir(DEPLOYS, 0700, true); $clone = DEPLOYS . "/$n";
-        rodar('rm -rf ' . escapeshellarg($clone));
-        [$c, $o, $e] = rodar('git ' . auth_git($url, $token) . 'clone -q --depth 1 --branch ' . escapeshellarg($br) . ' ' . escapeshellarg($url) . ' ' . escapeshellarg($clone), 170);
+        rm_rf($clone);
+        [$c, $o, $e] = rodar_args(['git', ...auth_git($url, $token), 'clone', '-q', '--depth', '1', '--branch', $br, '--', $url, $clone], 170);
         if ($c !== 0) erro('Não foi possível clonar: ' . trim(preg_replace('/Authorization: Basic \S+/', '***', $e ?: $o)) . ($token === '' ? ' (repositório privado? informe um token)' : ''));
         $novo = ['tipo' => 'git', 'url' => $url, 'branch' => $br, 'pasta' => $pasta, 'token' => $token, 'webhook' => $antigo['webhook'] ?? null,
             'hook_id' => ($antigo['url'] ?? '') === $url ? ($antigo['hook_id'] ?? null) : null, 'hook_msg' => $antigo['hook_msg'] ?? null, 'historico' => $antigo['historico'] ?? []];
@@ -235,9 +239,12 @@ function rota_webhook(): never {
     // a mesma entrega chegando duas vezes (reenvio, proxy repetindo) publica uma vez só
     $id = (string)($_SERVER['HTTP_X_GITHUB_DELIVERY'] ?? $_SERVER['HTTP_X_GITLAB_EVENT_UUID'] ?? '');
     if ($id !== '') {
-        $vistos = ler_json(DATA . '/hook-entregas.json', []);
-        if (in_array($id, $vistos, true)) resposta(['ok' => true, 'msg' => 'entrega repetida, ignorada']);
-        array_unshift($vistos, $id); gravar_json(DATA . '/hook-entregas.json', array_slice($vistos, 0, 200));
+        $repetida = false;   // "já vi?" e "anotar" numa tacada só, com trava: duas entregas simultâneas liam as duas "ainda não vi" e publicavam as duas
+        atualizar_json(DATA . '/hook-entregas.json', function (array $vistos) use ($id, &$repetida) {
+            if (in_array($id, $vistos, true)) { $repetida = true; return $vistos; }
+            array_unshift($vistos, $id); return array_slice($vistos, 0, 200);
+        });
+        if ($repetida) resposta(['ok' => true, 'msg' => 'entrega repetida, ignorada']);
     }
     rodar_solto('php ' . escapeshellarg(__DIR__ . '/index.php') . ' deploy ' . escapeshellarg($n));
     resposta(['ok' => true, 'msg' => "deploy de $n iniciado" . ($sha !== '' ? ' (' . substr($sha, 0, 7) . ')' : '')]);
@@ -251,10 +258,10 @@ function conferir_repos(): array {
     foreach (deploys() as $n => $d) {
         if (empty($d['webhook']) || empty($d['url']) || !nome_valido((string)$n) || !is_dir(DEPLOYS . "/$n/.git")) continue;
         if (empty($d['sha'])) { // site publicado antes desta versão: descobre o commit local
-            [, $s] = rodar('git -C ' . escapeshellarg(DEPLOYS . "/$n") . ' rev-parse HEAD', 10);
+            [, $s] = rodar_args(['git', '-C', DEPLOYS . "/$n", 'rev-parse', 'HEAD'], 10);
             if (preg_match('/^[0-9a-f]{40}$/', trim($s))) { $sha = trim($s); atualizar_deploys(function (array $t) use ($n, $sha) { if (isset($t[$n])) $t[$n]['sha'] = $sha; return $t; }); $d['sha'] = $sha; }
         }
-        [$c, $o] = rodar('git ' . auth_git($d['url'], token_deploy($d)) . 'ls-remote ' . escapeshellarg($d['url']) . ' ' . escapeshellarg('refs/heads/' . $d['branch']), 40);
+        [$c, $o] = rodar_args(['git', ...auth_git($d['url'], token_deploy($d)), 'ls-remote', $d['url'], 'refs/heads/' . $d['branch']], 40);
         if ($c !== 0 || !preg_match('/^([0-9a-f]{40})\s/', $o, $m)) { $feitos[$n] = 'sem resposta do repositório'; continue; }
         if ($m[1] === ($d['sha'] ?? '')) { $feitos[$n] = 'em dia'; continue; }
         $r = git_atualizar((string)$n);

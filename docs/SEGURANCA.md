@@ -51,6 +51,31 @@ também avisa no 🔔 quando:
    `atualizar_json()` (com `flock`) e o `deploy.json` passa por ele; o teste `testes/testar-json.sh` fecha 200 de 200.
 10. **Aparelho fora do ar sem ninguém saber:** ver "Alerta externo" em [VPS.md](VPS.md).
 
+**Corrigido na 2.8.5 (segunda rodada da mesma auditoria):**
+   **Sobre a gravidade (medida, não suposta):** a janela entre ler e gravar é de microssegundos e o painel atende no máximo 4 pedidos ao mesmo
+   tempo. Num teste de estresse com 8 processos gravando em laço, 25–40 % das alterações se perdiam (113 e 142 de 200); **pela rede, com 12 palpites de
+   senha simultâneos, o código antigo ainda bloqueou o IP** (não consegui reproduzir a perda por HTTP). Ou seja: é um risco de perder contagens
+   ocasionalmente, não uma brecha comprovadamente explorável. Mesmo assim, as correções abaixo tornam as operações exatas.
+11. **Contadores de senha errada:** o contador do login (`bloqueio.json`) e o dos **links públicos de compartilhamento** (o único ponto atacável
+    sem login) eram lidos-alterados-gravados sem trava e podiam perder contagens. Agora são atômicos.
+12. **Código de duas etapas:** "este código já foi usado?" e "marcar como usado" eram dois passos; dois pedidos simultâneos com o mesmo código
+    poderiam entrar os dois. Agora é um passo só, com trava. A deduplicação de webhooks (`X-GitHub-Delivery`) também.
+13. **Sessões e usuários:** a atualização do "visto" (a cada minuto) regravava o `sessoes.json` inteiro com uma cópia velha, o que podia desfazer um
+    "encerrar sessão" feito ao mesmo tempo (ou perder um login novo). Agora toda alteração de sessões e de usuários passa pela trava, e a
+    atualização do "visto" nunca recria uma sessão encerrada (um login também não desfaz mais uma troca de senha simultânea).
+14. **Segundo extrator de ZIP sem limite:** o upload clássico de `.zip` e o "importar por link" (um ZIP baixado da internet) usavam um extrator
+    à parte, sem o teto da 2.8.4. Agora os dois usam os mesmos limites (`zip_limites`/`zip_copiar`, em `util.php`).
+15. **Injeção de opção do git por nome de branch:** uma branch começando com `-` (ex.: `--upload-pack=...`) virava opção do `git fetch`;
+    escapar para o shell não impede isso. Agora `branch_valida()` recusa e o `git` roda com `--`.
+16. **Comandos sem shell:** as chamadas com argumentos variáveis (git, rsync, rm, curl, mariadb, java-app, novo-site…) passam por `rodar_args()`,
+    que usa o `proc_open` em forma de lista: espaço, aspas, `$()`, `;` e crase não significam nada. `MYSQL_PWD` vai por variável de ambiente.
+    Sobraram em `rodar()` (com `escapeshellarg`) só os pipelines e redirecionamentos de valor fixo.
+17. **Ruído de log nos scripts do celular:** `tr < /proc/PID/cmdline 2>/dev/null` mostrava erro quando o processo não existia (a redireção de erro vinha
+    depois da entrada). Corrigido nos 5 scripts.
+
+Testes: `php testes/unidade/executar.php` (CI e PC, 69 verificações com as funções reais), `testes/testar-json.sh` (no celular, PHP de 32 bits),
+`testes/testar-vigia-externo.sh` (alerta externo) e a seção 11/12 de `testes/testar-envio.sh` (SSRF, ZIP bomba e rajada de palpites no painel de verdade).
+
 **Ainda é risco, e é por isso que nada fica exposto direto:**
 - Android 7 sem atualização desde 2019.
 - Depuração USB ligada, usada para manutenção. Só é perigo se o celular for plugado num computador estranho.

@@ -24,7 +24,7 @@ function envio_dir(string $id): string {
 }
 function envio_info(string $id): array { return ler_json(envio_dir($id) . '/envio.json'); }
 /** Depois de publicar, apaga os arquivos recebidos (fica só o estado e o registro, para a tela acompanhar). */
-function envio_liberar(string $id): void { $d = ENVIOS . "/$id"; rodar('rm -rf ' . escapeshellarg("$d/conteudo") . ' ' . escapeshellarg("$d/arq"), 120); }
+function envio_liberar(string $id): void { $d = ENVIOS . "/$id"; rm_rf("$d/conteudo", "$d/arq"); }
 function envio_estado_gravar(string $id, array $mudar): void {
     $f = ENVIOS . "/$id/estado.json"; gravar_json($f, array_merge(ler_json($f), $mudar, ['quando' => date('c')]));
 }
@@ -32,7 +32,7 @@ function envio_limpar_velhos(): void {
     foreach (glob(ENVIOS . '/*', GLOB_ONLYDIR) ?: [] as $d) {
         $e = ler_json("$d/estado.json");
         if (($e['fase'] ?? '') === 'montando' && filemtime("$d/estado.json") > time() - 3600) continue;
-        if (filemtime($d) < time() - 86400) rodar('rm -rf ' . escapeshellarg($d), 60);
+        if (filemtime($d) < time() - 86400) rm_rf($d);
     }
 }
 function ignorado(string $rel): bool {
@@ -226,8 +226,8 @@ function com_trava(string $n, callable $f) {
 /** Troca a pasta do site pela nova (instantâneo) e guarda a atual como "anterior". */
 function trocar_pasta(string $n, string $nova, string $por): void {
     $site = HOME_DIR . "/sites/$n"; $v = versao_dir($n);
-    if (site_java($n)) rodar('java-app stop ' . escapeshellarg($n), 40);
-    rodar('rm -rf ' . escapeshellarg("$v/anterior"), 120);
+    if (site_java($n)) rodar_args(['java-app', 'stop', $n], 40);
+    rm_rf("$v/anterior");
     if (!@rename($site, "$v/anterior")) falha('Não consegui guardar a versão atual.');
     if (!@rename($nova, $site)) { @rename("$v/anterior", $site); falha('Não consegui colocar a versão nova no lugar.'); }
     gravar_json("$v/info.json", ['tipo' => 'pasta', 'quando' => date('c'), 'por' => $por]);
@@ -243,19 +243,19 @@ function acertar_site(string $n): void {
 
 function publicar_web(string $n, string $origem, array $an, bool $apagarResto, string $por): string {
     $site = HOME_DIR . "/sites/$n";
-    $excluir = '--exclude=.git --exclude=node_modules --exclude=.DS_Store --exclude=__MACOSX --exclude=Thumbs.db';
+    $excluir = ['--exclude=.git', '--exclude=node_modules', '--exclude=.DS_Store', '--exclude=__MACOSX', '--exclude=Thumbs.db'];
     foreach (['.env', '.env.*', '*.pem', '*.key', 'id_rsa*', 'id_ed25519*', 'id_ecdsa*', '.htpasswd', '.npmrc', '.git-credentials'] as $s)
-        if ($an['docroot'] === '') $excluir .= ' --exclude=' . escapeshellarg($s);
+        if ($an['docroot'] === '') $excluir[] = '--exclude=' . $s;
     return com_trava($n, function () use ($n, $site, $origem, $an, $apagarResto, $por, $excluir) {
         if (!$apagarResto && !site_java($n)) {
             // juntar: acrescenta/substitui só o que veio, sem trocar a pasta (o resto do site fica como está)
-            [$c, , $e] = rodar("rsync -a $excluir " . escapeshellarg("$origem/") . ' ' . escapeshellarg("$site/"), 600);
+            [$c, , $e] = rodar_args(['rsync', '-a', ...$excluir, "$origem/", "$site/"], 600);
             if ($c !== 0) falha('Falha ao copiar: ' . $e);
         } else {
             $nova = HOME_DIR . "/sites/.novo-$n";
-            rodar('rm -rf ' . escapeshellarg($nova), 120);
-            [$c, , $e] = rodar("rsync -a $excluir " . escapeshellarg("$origem/") . ' ' . escapeshellarg("$nova/"), 600);
-            if ($c !== 0) { rodar('rm -rf ' . escapeshellarg($nova), 120); falha('Falha ao copiar: ' . $e); }
+            rm_rf($nova);
+            [$c, , $e] = rodar_args(['rsync', '-a', ...$excluir, "$origem/", "$nova/"], 600);
+            if ($c !== 0) { rm_rf($nova); falha('Falha ao copiar: ' . $e); }
             trocar_pasta($n, $nova, $por);
         }
         if ($an['indice'] && !tem_index($site)) copy("$site/{$an['indice']}", $site . '/index.' . (str_ends_with(strtolower($an['indice']), '.php') ? 'php' : 'html'));
@@ -272,7 +272,7 @@ function publicar_jar(string $n, string $jar, string $xmx, string $por, string $
         $site = HOME_DIR . "/sites/$n";
         if (!site_java($n)) {
             // era um site web: guarda o conteúdo como versão anterior e começa uma pasta de app Java
-            $nova = HOME_DIR . "/sites/.novo-$n"; rodar('rm -rf ' . escapeshellarg($nova)); mkdir($nova, 0755);
+            $nova = HOME_DIR . "/sites/.novo-$n"; rm_rf($nova); mkdir($nova, 0755);
             trocar_pasta($n, $nova, $por);
             tornar_java($n, $xmx);
         }
@@ -292,16 +292,16 @@ function voltar_versao(string $n, string $por): string {
     $v = VERSOES . "/$n"; $info = ler_json("$v/info.json"); $site = HOME_DIR . "/sites/$n";
     return com_trava($n, function () use ($n, $v, $info, $site, $por) {
         if (($info['tipo'] ?? '') === 'jar' && site_java($n) && is_file("$site/app.jar.anterior")) {
-            rodar('java-app stop ' . escapeshellarg($n), 40);
+            rodar_args(['java-app', 'stop', $n], 40);
             rename("$site/app.jar", "$site/app.jar.troca"); rename("$site/app.jar.anterior", "$site/app.jar"); rename("$site/app.jar.troca", "$site/app.jar.anterior");
             rodar_solto('java-app start ' . escapeshellarg($n));
             gravar_json("$v/info.json", ['tipo' => 'jar', 'quando' => date('c'), 'por' => $por]);
             return 'Voltou para o .jar anterior. O app está reiniciando.';
         }
         if (!is_dir("$v/anterior")) falha('Não há versão anterior guardada deste site.');
-        if (site_java($n)) rodar('java-app stop ' . escapeshellarg($n), 40);
+        if (site_java($n)) rodar_args(['java-app', 'stop', $n], 40);
         $tmp = HOME_DIR . "/sites/.troca-$n";
-        rodar('rm -rf ' . escapeshellarg($tmp));
+        rm_rf($tmp);
         if (!rename($site, $tmp) || !rename("$v/anterior", $site) || !rename($tmp, "$v/anterior")) falha('Não consegui trocar as versões.');
         gravar_json("$v/info.json", ['tipo' => 'pasta', 'quando' => date('c'), 'por' => $por]);
         acertar_site($n);
@@ -315,9 +315,9 @@ function criar_site_envio(string $n, string $desc, string $por): string {
     if (!nome_valido($n)) falha('Nome inválido: use 2 a 30 letras minúsculas, números ou hífen.');
     if (isset(listar_confs()[$n])) falha('Já existe um site com esse nome.');
     $porta = proxima_porta();
-    [$c, $o, $e] = rodar('novo-site ' . escapeshellarg($n) . ' ' . $porta, 60);
+    [$c, $o, $e] = rodar_args(['novo-site', $n, (string)$porta], 60);
     if ($c !== 0) falha('Falha ao criar o site: ' . ($e ?: $o));
-    $meta = meta_sites(); $meta[$n] = ['desc' => $desc, 'criado' => date('c'), 'cor' => null]; gravar_json(DATA . '/sites.json', $meta);
+    atualizar_json(DATA . '/sites.json', function (array $meta) use ($n, $desc) { $meta[$n] = ['desc' => $desc, 'criado' => date('c'), 'cor' => null]; return $meta; });
     registrar_acesso($por, true, "criou o site $n (envio)");
     return $n;
 }
@@ -331,7 +331,7 @@ function publicar_envio(string $id, array $dec, string $por): string {
     $base = "$d/conteudo";
     if (($dec['modo'] ?? '') === 'juntar') {   // gerenciador de arquivos: põe tudo dentro de uma pasta do site
         $dest = caminho_seguro(HOME_DIR . "/sites/$n", (string)($dec['dir'] ?? ''));
-        [$c, , $e] = rodar('rsync -a --exclude=__MACOSX --exclude=.DS_Store ' . escapeshellarg("$base/") . ' ' . escapeshellarg("$dest/"), 600);
+        [$c, , $e] = rodar_args(['rsync', '-a', '--exclude=__MACOSX', '--exclude=.DS_Store', "$base/", "$dest/"], 600);
         if ($c !== 0) falha('Falha ao copiar: ' . $e);
         return $an['arquivos'] . ' arquivo(s) enviados.';
     }
@@ -350,19 +350,14 @@ function publicar_envio(string $id, array $dec, string $por): string {
 
 // ---------------------------------------------------------------- receber
 
-const ZIP_MAX_BYTES = 512 * 1024 * 1024;   // tamanho total DEPOIS de descompactado (um .zip de 1 MB pode virar GBs e encher o celular)
-const ZIP_MAX_ARQUIVOS = 20000;
-
 /** Abre um zip enviado sozinho dentro de "conteudo", recusando caminhos que saiam da pasta e "bombas" (zip minúsculo que explode ao abrir). */
 function extrair_zip(string $zipf, string $dest): void {
     try { extrair_zip_limitado($zipf, $dest); }
-    catch (Throwable $t) { rodar('rm -rf ' . escapeshellarg($dest)); throw $t; }   // não deixa pasta pela metade (o próximo passo acharia que já foi extraída)
+    catch (Throwable $t) { rm_rf($dest); throw $t; }   // não deixa pasta pela metade (o próximo passo acharia que já foi extraída)
 }
 function extrair_zip_limitado(string $zipf, string $dest): void {
     $z = new ZipArchive(); if ($z->open($zipf) !== true) falha('Esse .zip não abriu (arquivo corrompido?).');
-    if ($z->numFiles > ZIP_MAX_ARQUIVOS) falha('ZIP com arquivos demais (' . $z->numFiles . '; o máximo é ' . ZIP_MAX_ARQUIVOS . ').');
-    $declarado = 0; for ($i = 0; $i < $z->numFiles; $i++) $declarado += (int)($z->statIndex($i)['size'] ?? 0);
-    if ($declarado > ZIP_MAX_BYTES) falha('O ZIP ficaria com ' . round($declarado / 1048576) . ' MB depois de aberto; o máximo é ' . (ZIP_MAX_BYTES / 1048576) . ' MB.');
+    if ($m = zip_limites($z)) falha($m);
     $gravado = 0;   // o tamanho declarado no zip pode mentir: conta o que realmente sai
     for ($i = 0; $i < $z->numFiles; $i++) {
         $e = str_replace('\\', '/', (string)$z->getNameIndex($i));
@@ -375,13 +370,9 @@ function extrair_zip_limitado(string $zipf, string $dest): void {
         $in = $z->getStream($z->getNameIndex($i));
         if ($in) {
             $out = fopen($alvo, 'w');
-            while (!feof($in)) {
-                $b = fread($in, 262144); if ($b === false || $b === '') break;
-                $gravado += strlen($b);
-                if ($gravado > ZIP_MAX_BYTES) { fclose($out); fclose($in); $z->close(); falha('O ZIP passou de ' . (ZIP_MAX_BYTES / 1048576) . ' MB depois de aberto; cancelei a extração.'); }
-                fwrite($out, $b);
-            }
+            $coube = zip_copiar($in, $out, $gravado);
             fclose($out); fclose($in);
+            if (!$coube) { $z->close(); falha('O ZIP passou de ' . (ZIP_MAX_BYTES / 1048576) . ' MB depois de aberto; cancelei a extração.'); }
         }
     }
     $z->close();
@@ -394,7 +385,7 @@ function analisar_envio(string $id, bool $bruto = false): array {
     if (!is_dir("$d/conteudo")) {
         $arqs = $info['arquivos'];
         if (!$bruto && count($arqs) === 1 && preg_match('/\.zip$/i', $arqs[0]['caminho'])) {
-            mkdir("$d/conteudo", 0700); extrair_zip("$d/arq/{$arqs[0]['caminho']}", "$d/conteudo"); rodar('rm -rf ' . escapeshellarg("$d/arq"));
+            mkdir("$d/conteudo", 0700); extrair_zip("$d/arq/{$arqs[0]['caminho']}", "$d/conteudo"); rm_rf("$d/arq");
         } else rename("$d/arq", "$d/conteudo");
     }
     $an = $bruto ? ['tipo' => 'web', 'raiz' => '', 'docroot' => '', 'jar' => null, 'montar' => null, 'indice' => null, 'avisos' => [], 'candidatos' => [],
@@ -528,7 +519,7 @@ function rota_envio(string $acao, array $entrada, string $EU): never {
         case 'envio_cancelar': {
             $id = (string)($entrada['id'] ?? ''); $d = envio_dir($id);
             if ((ler_json("$d/estado.json")['fase'] ?? '') === 'montando') falha('Está montando agora; espere terminar.');
-            rodar('rm -rf ' . escapeshellarg($d), 60);
+            rm_rf($d);
             resposta(['ok' => true]);
         }
         case 'envio_voltar': {

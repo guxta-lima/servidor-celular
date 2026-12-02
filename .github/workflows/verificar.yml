@@ -66,4 +66,32 @@ jobs:
             echo "$f"
             bash -n "$f" || falhou=1
           done
+          for f in vps/vigia-externo/vigia-externo vps/tunel-hub/tunel-hub testes/*.sh; do
+            [ -f "$f" ] || continue
+            echo "$f"
+            bash -n "$f" || falhou=1
+          done
           exit $falhou
+
+  testes-unidade:
+    name: Testes de unidade do painel (PHP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: zip
+          coverage: none
+          tools: none
+      # trava do JSON (8 processos em paralelo), execução sem shell, ZIP bomba, anti-SSRF, nomes de branch
+      - name: Rodar testes/unidade
+        run: php -d memory_limit=1G testes/unidade/executar.php
+
+  alerta-externo:
+    name: vigia-externo (transições de estado)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simular aparelho que cai e volta
+        run: bash testes/testar-vigia-externo.sh

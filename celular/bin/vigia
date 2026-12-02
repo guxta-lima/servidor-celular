@@ -5,7 +5,7 @@
 PIDF=$PREFIX/var/run/vigia.pid; LOG=$HOME/vigia.log; API=$HOME/painel/api/index.php
 # confere pelo comando, não só pelo número: o Android reaproveita PIDs, e um PID velho de outro processo fazia o script
 # achar que continuava ligado (e nunca religar)
-vivo() { local p; p=$(cat "$PIDF" 2>/dev/null) && [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "vigia laco"; }
+vivo() { local p; p=$(cat "$PIDF" 2>/dev/null) && [ -n "$p" ] && tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline" | grep -q "vigia laco"; }
 case "${1:-start}" in
   stop)   vivo && kill "$(cat "$PIDF")"; rm -f "$PIDF"; echo "vigia parado"; exit 0 ;;
   status) vivo && echo "vigia: ligado" || echo "vigia: desligado"; exit 0 ;;
