@@ -22,6 +22,7 @@ function java_banco_projeto(string $jar): array {
     } elseif (preg_match('/^(mysql-connector|mariadb-java-client)/mi', $libs)) $r['tipo'] = 'mysql';
     elseif (preg_match('/^postgresql-/mi', $libs)) $r['tipo'] = 'postgres';
     if (preg_match('/ddl-auto\s*[=:]\s*([a-z-]+)/i', $texto, $m)) $r['ddl'] = strtolower($m[1]);
+    $r['migracoes'] = (bool)preg_match('/^(flyway-core|liquibase-core)/mi', $libs);   // o próprio app cria/atualiza as tabelas
     return $r;
 }
 
@@ -85,12 +86,32 @@ function garantir_banco_java(string $n, string $copiar = ''): string {
     $opts = "-Dspring.datasource.url=jdbc:mysql://127.0.0.1:3306/$banco?serverTimezone=America/Sao_Paulo -Dspring.datasource.username=$usuario"
         . " -Dspring.datasource.password=$senha -Dspring.jpa.show-sql=false -Dspring.jpa.database-platform=org.hibernate.dialect.MariaDBDialect"
         . ' -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false -Dspring.devtools.restart.enabled=false';
+    java_env_acrescentar($n, $opts);
+    return $msg;
+}
+/** Acrescenta opções do Java (-Dchave=valor) ao JAVA_OPTS_EXTRA do java.env do site. */
+function java_env_acrescentar(string $n, string $opts): void {
     $f = HOME_DIR . "/sites/$n/java.env"; $env = (string)@file_get_contents($f);
     $antes = trim((string)(java_env_ler($n)['JAVA_OPTS_EXTRA'] ?? ''));
     $linha = 'JAVA_OPTS_EXTRA="' . trim($antes . ' ' . $opts) . '"';
     $env = preg_match('/^JAVA_OPTS_EXTRA=.*$/m', $env) ? preg_replace('/^JAVA_OPTS_EXTRA=.*$/m', str_replace('$', '\\$', $linha), $env) : rtrim($env) . "\n$linha\n";
     file_put_contents($f, $env); @chmod($f, 0600);
-    return $msg;
+}
+/**
+ * O banco do app foi criado pelo painel e ainda não tem nenhuma tabela, e o app espera as tabelas prontas (ddl-auto=validate,
+ * none ou sem dizer — o padrão do Spring com MySQL) sem trazer migrações (Flyway/Liquibase): sem ajuda ele para em
+ * "Schema validation: missing table" e nunca sobe. Liga a criação das tabelas pelo próprio Hibernate (ddl-auto=update),
+ * que monta o banco a partir das classes do app. Devolve a frase para a pessoa ('' quando não precisou mexer).
+ */
+function java_tabelas_automaticas(string $n, array $proj): string {
+    if (!empty($proj['migracoes']) || in_array($proj['ddl'] ?? '', ['update', 'create', 'create-drop'], true)) return '';
+    $opts = (string)(java_env_ler($n)['JAVA_OPTS_EXTRA'] ?? '');
+    if (str_contains($opts, 'hibernate.ddl-auto')) return '';
+    if (!preg_match('#jdbc:mysql://127\.0\.0\.1:3306/([A-Za-z0-9_]+)#', $opts, $m)) return '';   // banco que não é do painel: não mexe
+    [$c, $qt] = sql_root("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='{$m[1]}'");
+    if ($c !== 0 || trim($qt) !== '0') return '';
+    java_env_acrescentar($n, '-Dspring.jpa.hibernate.ddl-auto=update');
+    return 'o banco estava vazio: o próprio app cria as tabelas na primeira subida';
 }
 
 /** Lê o fim do log do app (desde a última subida) e diz em português por que ele não sobe. */

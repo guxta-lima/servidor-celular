@@ -279,6 +279,13 @@ function publicar_jar(string $n, string $jar, string $xmx, string $por, string $
         if (!copy($jar, "$site/app.jar.novo")) falha('Não consegui copiar o .jar.');
         // o app usa MySQL/MariaDB e o site ainda não tem banco: cria o banco do site e entrega ao app
         $banco = $proj['tipo'] === 'mysql' ? garantir_banco_java($n, $copiarBanco) : '';
+        // banco do painel ainda vazio e o app espera as tabelas prontas (ddl-auto=validate): liga a criação automática
+        $tab = $proj['tipo'] === 'mysql' ? java_tabelas_automaticas($n, $proj) : '';
+        if ($tab) $banco = $banco ? "$banco; $tab" : $tab;
+        // o app fica atrás do nginx, em /NOME/ ou /s/NOME/: sem isto o Spring ignora o prefixo e o domínio vindos do nginx e
+        // redireciona para "http://127.0.0.1/login" (quebra o login e qualquer redirecionamento)
+        if (!str_contains((string)(java_env_ler($n)['JAVA_OPTS_EXTRA'] ?? ''), 'forward-headers-strategy'))
+            java_env_acrescentar($n, '-Dserver.forward-headers-strategy=framework');
         @unlink("$site/.nao-sobe");
         if (is_file("$site/app.jar")) gravar_json(versao_dir($n) . '/info.json', ['tipo' => 'jar', 'quando' => date('c'), 'por' => $por]);
         aplicar_nginx();
