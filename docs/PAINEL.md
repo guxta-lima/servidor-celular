@@ -50,6 +50,12 @@ Todas as chamadas são `GET/POST /api?a=AÇÃO` com JSON. Escrita exige o cabeç
 - **Arquivos**: `arq_listar|ler|salvar|pasta|renomear|excluir|enviar|baixar`
 - **Deploy**: `deploy_info`, `git_importar`, `git_atualizar`, `url_importar`, `webhook_gerar`, `hook` (público: assinatura X-Hub-Signature-256, X-Gitlab-Token ou token antigo)
 - **Conta do GitHub** (GitHub App "Servidor Celular", login por código): `github_status`, `github_conectar`, `github_conferir`, `github_desconectar` (só admin), `github_repos`, `github_publicar`
+  - `github_publicar` (e cada push que chega pelo webhook) passa pelo **mesmo caminho do envio inteligente**: o clone vira um envio,
+    o painel descobre o tipo (site pronto, React/Vite, PHP/Laravel, `.jar`, código-fonte Java com Maven/Gradle), monta no celular se
+    precisar e publica. Resposta: `fase` = `publicado` ou `montando` (com `envio`, para acompanhar em `envio_estado`), `url` e `sincronizado`.
+  - Com `publico: true` (padrão da tela) já abre o endereço `https://DOMINIO/NOME/`.
+  - Uma montagem por site de cada vez; se um commit falhar ao montar, a conferência a cada 10 min não repete o mesmo commit
+    (espera um push novo ou o botão "atualizar agora").
 - **Bancos**: `bancos`, `db_tabelas|dados|linha_salvar|linha_excluir|sql|excluir|tabela_excluir|exportar|importar`
 - **Usuários e segurança**: `usuarios`, `usuario_salvar`, `usuario_excluir`, `acessos`, `bloqueios`, `bloqueio_limpar`,
   `ips`, `ip_bloquear`, `ip_desbloquear`, `politica`

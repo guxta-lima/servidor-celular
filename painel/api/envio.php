@@ -322,6 +322,46 @@ function criar_site_envio(string $n, string $desc, string $por): string {
     return $n;
 }
 
+// ---------------------------------------------------------------- publicar uma pasta (GitHub) pelo mesmo caminho do envio
+/** Copia uma pasta (ex.: o clone do GitHub, sem o .git) para um envio novo. Daí em diante é igual a um envio feito pelo navegador:
+ *  detecta o tipo, monta no celular se for código-fonte (npm, Maven, Gradle), cria o banco do app Java e guarda a versão anterior. */
+function envio_de_pasta(string $origem, string $por): string {
+    if (!is_dir($origem)) falha('A pasta do projeto não existe no repositório.');
+    $id = bin2hex(random_bytes(8)); $d = ENVIOS . "/$id"; @mkdir("$d/conteudo", 0700, true);
+    [$c, , $e] = rodar_args(['rsync', '-a', '--exclude=.git', '--exclude=node_modules', "$origem/", "$d/conteudo/"], 600);
+    if ($c !== 0) { rm_rf($d); falha('Falha ao copiar o projeto: ' . $e); }
+    gravar_json("$d/envio.json", ['usuario' => $por, 'criado' => date('c'), 'arquivos' => [], 'bytes' => 0, 'origem' => 'pasta']);
+    envio_estado_gravar($id, ['fase' => 'recebido']);
+    return $id;
+}
+/** Site com uma montagem ainda rodando (a próxima espera, em vez de montar duas vezes ao mesmo tempo no celular). */
+function montagem_em_andamento(string $n): ?string {
+    foreach (glob(ENVIOS . '/*/decisao.json') ?: [] as $f) {
+        $d = dirname($f); $est = ler_json("$d/estado.json");
+        if (($est['fase'] ?? '') !== 'montando' || (ler_json($f)['site'] ?? '') !== $n) continue;
+        if (strtotime((string)($est['inicio'] ?? '')) > time() - (int)($est['limite'] ?? 2700) - 60) return basename($d);
+    }
+    return null;
+}
+/** Detecta o tipo da pasta, monta no celular se precisar e publica no site $n.
+ *  Devolve ['fase' => publicado|montando, 'msg', 'envio', 'rotulo']. Erros saem como FalhaEnvio. */
+function publicar_inteligente(string $n, string $origem, string $por, array $extra = []): array {
+    $id = envio_de_pasta($origem, $por);
+    try {
+        $an = analisar_envio($id);
+        if (!empty($an['montar'])) {
+            iniciar_montagem($id, ['site' => $n] + $extra, $por);
+            return ['fase' => 'montando', 'envio' => $id, 'rotulo' => $an['rotulo'], 'msg' => $an['rotulo']];
+        }
+        $msg = publicar_envio($id, ['site' => $n] + $extra, $por);
+        envio_estado_gravar($id, ['fase' => 'publicado', 'msg' => $msg]); envio_liberar($id);
+        return ['fase' => 'publicado', 'envio' => $id, 'rotulo' => $an['rotulo'], 'msg' => $msg];
+    } catch (Throwable $t) {
+        envio_estado_gravar($id, ['fase' => 'erro', 'msg' => $t->getMessage()]); envio_liberar($id);
+        throw $t;
+    }
+}
+
 /** Publica um envio já analisado, com a decisão da pessoa. Usado pela API e pela montagem em segundo plano. */
 function publicar_envio(string $id, array $dec, string $por): string {
     $d = envio_dir($id); $an = ler_json("$d/analise.json");
@@ -430,8 +470,14 @@ function finalizar_montagem(string $id, int $codigo): void {
         $msg = publicar_envio($id, ['tipo' => $an['tipo'], 'raiz' => $an['raiz'], 'jar' => $an['jar']] + $dec, (string)($dec['por'] ?? 'montagem'));
         envio_estado_gravar($id, ['fase' => 'publicado', 'msg' => $msg]); envio_liberar($id);
         registrar_acesso((string)($dec['por'] ?? '?'), true, "publicou {$dec['site']} (montado no celular)");
+        // veio do GitHub (importar ou push): o histórico de deploy do site mostra o resultado da montagem
+        if (!empty($dec['deploy'])) registrar_deploy((string)$dec['site'], true, 'Publicado: ' . ($dec['commit'] ?? '') . ' · ' . $msg, (string)($dec['commit'] ?? ''));
     } catch (Throwable $e) {
         envio_estado_gravar($id, ['fase' => 'erro', 'msg' => $e->getMessage()]);
+        if (!empty($dec['deploy'])) {
+            registrar_deploy((string)($dec['site'] ?? ''), false, 'Falhou ao montar ' . ($dec['commit'] ?? '') . ': ' . $e->getMessage(), (string)($dec['commit'] ?? ''));
+            marcar_falha_sha((string)($dec['site'] ?? ''), (string)($dec['sha'] ?? ''));
+        }
     }
 }
 

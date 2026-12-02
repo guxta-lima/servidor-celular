@@ -79,6 +79,21 @@ function slug_valido(string $s): bool {
         && !str_starts_with($s, '_tunel') && !is_file(HOME_DIR . "/painel/public/$s");
 }
 function publico_url(string $slug): string { return URL_EXTERNA . "/$slug/"; }
+// Abre o endereço público https://DOMINIO/$slug/ para o site $n. Devolve [ok, url ou mensagem de erro]. Usado pela aba do site e pelo GitHub.
+function publico_abrir(string $n, string $slug, string $por): array {
+    if (!isset(listar_confs()[$n])) return [false, 'Site não encontrado.'];
+    if (!slug_valido($slug)) return [false, 'Endereço inválido ou reservado: use 2 a 30 letras minúsculas, números ou hífen (ex.: loja, sigebom).'];
+    $pubs = publicos();
+    if (isset($pubs[$slug]) && $pubs[$slug]['site'] !== $n) return [false, "O endereço /$slug já é do site {$pubs[$slug]['site']}."];
+    if (isset($pubs[$slug])) return [true, publico_url($slug)];   // já estava aberto
+    $novoPub = ['site' => $n, 'criado' => date('c'), 'por' => $por];
+    atualizar_json(PUBLICOS_JSON, function (array $p) use ($slug, $novoPub) { $p[$slug] = $novoPub; return $p; }); escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
+    if (!$ok) { atualizar_json(PUBLICOS_JSON, function (array $p) use ($slug) { unset($p[$slug]); return $p; }); escrever_conf_painel(); recarregar_nginx(); return [false, 'O nginx recusou: ' . $log]; }
+    registrar_acesso($por, true, "abriu o endereço público /$slug para o site $n");
+    return [true, publico_url($slug)];
+}
+// Endereço público que o site já tem (o primeiro), ou null.
+function publico_do_site(string $n): ?string { foreach (publicos() as $slug => $p) if (($p['site'] ?? '') === $n) return publico_url((string)$slug); return null; }
 
 // ---------- exportar (.zip com os arquivos do site + dump do banco) ----------
 function banco_do_site(string $n): ?string {
@@ -211,15 +226,8 @@ function rota_comp(string $acao, array $entrada, string $EU): never {
     }
     case 'pub_salvar': {
         $n = (string)($entrada['nome'] ?? ''); $slug = strtolower(trim((string)($entrada['slug'] ?? '')));
-        if (!isset(listar_confs()[$n])) erro('Site não encontrado.');
-        if (!slug_valido($slug)) erro('Endereço inválido ou reservado: use 2 a 30 letras minúsculas, números ou hífen (ex.: loja, sigebom).');
-        $pubs = publicos();
-        if (isset($pubs[$slug]) && $pubs[$slug]['site'] !== $n) erro("O endereço /$slug já é do site {$pubs[$slug]['site']}.");
-        $novoPub = ['site' => $n, 'criado' => date('c'), 'por' => $EU];
-        atualizar_json(PUBLICOS_JSON, function (array $p) use ($slug, $novoPub) { $p[$slug] = $novoPub; return $p; }); escrever_conf_painel(); [$ok, $log] = recarregar_nginx();
-        if (!$ok) { atualizar_json(PUBLICOS_JSON, function (array $p) use ($slug) { unset($p[$slug]); return $p; }); escrever_conf_painel(); recarregar_nginx(); erro('O nginx recusou: ' . $log, 500); }
-        registrar_acesso($EU, true, "abriu o endereço público /$slug para o site $n");
-        resposta(['ok' => true, 'url' => publico_url($slug)]);
+        [$ok, $r] = publico_abrir($n, $slug, $EU);
+        $ok ? resposta(['ok' => true, 'url' => $r]) : erro($r, str_starts_with($r, 'O nginx') ? 500 : 400);
     }
     case 'pub_remover': {
         $slug = (string)($entrada['slug'] ?? ''); $pubs = publicos();

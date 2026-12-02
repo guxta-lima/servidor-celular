@@ -109,41 +109,109 @@ async function githubLista(alvo) {
   });
 }
 function githubForm(alvo, repo) {
+  var _a;
   const sug = alvo || nomeDoRepo(repo.nome), existe = (n) => st.sites.some((s) => s.nome === n);
+  const dom = ((_a = st.status) == null ? void 0 : _a.dominio) && st.status.dominio !== "localhost" ? st.status.dominio : "";
   $("#gh-tela").innerHTML = `
-    <form id="gh-f" class="grid" style="gap:12px">
-      <p><b>${esc(repo.nome)}</b>${repo.privado ? ' <small class="c-muted">\u{1F512} privado</small>' : ""}</p>
+    <form id="gh-f" class="grid" style="gap:14px">
+      <p style="margin:0"><b>${esc(repo.nome)}</b>${repo.privado ? ' <small class="c-muted">\u{1F512} privado</small>' : ""}
+        ${repo.descricao ? `<br><small class="c-muted">${esc(repo.descricao)}</small>` : ""}</p>
       <label class="field">nome do site<input name="nome" value="${esc(sug)}" pattern="[a-z0-9][a-z0-9\\-]{1,29}" required spellcheck="false" autocapitalize="off" ${alvo ? "readonly" : ""}></label>
-      <p class="hint" id="gh-aviso"></p>
-      <div class="form-inline"><label class="field">branch<input name="branch" value="${esc(repo.branch)}" spellcheck="false"></label>
-        <label class="field">subpasta (opcional)<input name="pasta" placeholder="o painel acha dist/, public/\u2026" spellcheck="false"></label></div>
-      <div class="acts-row"><button class="btn btn-primary">publicar e sincronizar</button><button type="button" class="btn" id="gh-volta">voltar</button></div>
-      <p class="hint">O painel baixa o reposit\xF3rio, publica e cadastra o aviso no GitHub: cada push na branch publica sozinho, em segundos.</p>
+      ${dom ? `<label class="toggle"><input type="checkbox" name="publico" checked><i></i>deixar aberto na internet em <b class="mono" id="gh-url"></b></label>` : ""}
+      <p class="hint" id="gh-aviso" style="margin:0"></p>
+      <details><summary class="c-muted" style="cursor:pointer">op\xE7\xF5es (branch e subpasta)</summary>
+        <div class="form-inline" style="margin-top:10px"><label class="field">branch<input name="branch" value="${esc(repo.branch)}" spellcheck="false"></label>
+          <label class="field">subpasta<input name="pasta" placeholder="autom\xE1tico" spellcheck="false"></label></div></details>
+      <div class="acts-row"><button class="btn btn-primary">publicar</button><button type="button" class="btn" id="gh-volta">voltar</button></div>
+      <p class="hint" style="margin:0">O painel descobre sozinho o tipo do projeto (site pronto, React/Vite, PHP, Java/Spring), monta no celular se precisar
+        e liga a sincroniza\xE7\xE3o: depois, cada push no GitHub atualiza o site.</p>
     </form>`;
   const f = $("#gh-f");
   const avisar = () => {
-    $("#gh-aviso").textContent = existe(f.nome.value.trim()) ? `O site ${f.nome.value.trim()} j\xE1 existe: o conte\xFAdo dele ser\xE1 trocado pelo do reposit\xF3rio.` : "Um site novo ser\xE1 criado com esse nome.";
+    const n = f.nome.value.trim().toLowerCase();
+    $("#gh-aviso").textContent = existe(n) ? `O site ${n} j\xE1 existe: o conte\xFAdo dele ser\xE1 trocado pelo do reposit\xF3rio.` : "";
+    if ($("#gh-url")) $("#gh-url").textContent = `https://${dom}/${n || "\u2026"}/`;
   };
   f.nome.oninput = avisar;
   avisar();
   $("#gh-volta").onclick = () => githubLista(alvo);
   f.onsubmit = async (e) => {
+    var _a2;
     e.preventDefault();
-    const b = $("button", f);
-    b.disabled = true;
-    b.textContent = "baixando e publicando\u2026 (at\xE9 1 min)";
+    const pedido = { repo: repo.nome, nome: f.nome.value.trim().toLowerCase(), branch: f.branch.value.trim(), pasta: f.pasta.value.trim(), publico: !!((_a2 = f.publico) == null ? void 0 : _a2.checked) };
+    githubTela("\u23F3 Baixando do GitHub", `<p>Baixando <b>${esc(repo.nome)}</b> e descobrindo o tipo do projeto\u2026</p>`);
     try {
-      const r = await post("github_publicar", { repo: repo.nome, nome: f.nome.value.trim().toLowerCase(), branch: f.branch.value.trim(), pasta: f.pasta.value.trim() });
-      toast(r.msg);
-      fechar();
-      await carregarSites();
-      abrirSite(r.site, "publicar");
+      const r = await post("github_publicar", pedido);
+      carregarSites();
+      r.fase === "montando" ? githubAcompanhar(r, alvo, repo) : githubPronto(r, alvo);
     } catch (x) {
-      toast(x.message, "err");
-      b.disabled = false;
-      b.textContent = "publicar e sincronizar";
+      githubFalhou({ site: pedido.nome }, x.message, "", alvo, repo);
     }
   };
+}
+function githubTela(titulo, corpo) {
+  const t = $("#gh-tela");
+  if (t) t.innerHTML = `<div class="grid" style="gap:12px"><p style="font-size:18px;margin:0"><b>${titulo}</b></p>${corpo}</div>`;
+}
+const ultimasLinhas = (log, n = 12) => String(log || "").trim().split("\n").slice(-n).join("\n");
+function githubAcompanhar(r, alvo, repo) {
+  const ini = Date.now(), java = /java|maven|gradle/i.test(r.msg || "");
+  const passo = async () => {
+    var _a;
+    if (!ghAberta()) return;
+    let e;
+    try {
+      e = await api("envio_estado", { query: `&id=${r.envio}` });
+    } catch (e2) {
+      return setTimeout(passo, 5e3);
+    }
+    const fase = (_a = e.estado) == null ? void 0 : _a.fase;
+    if (fase === "publicado") return githubPronto(r, alvo, e.estado.msg);
+    if (fase === "erro") return githubFalhou(r, e.estado.msg, e.log, alvo, repo);
+    const min = Math.floor((Date.now() - ini) / 6e4);
+    githubTela(`\u{1F527} Montando no celular${min ? ` \xB7 ${min} min` : ""}`, `
+      <p>${esc((r.msg || "").split(" \u2014 ")[1] || "O projeto precisa ser montado antes de ir ao ar.")}</p>
+      <p class="hint">${java ? "A primeira montagem de um projeto Java baixa o Maven e as depend\xEAncias: pode levar de 5 a 15 minutos. As pr\xF3ximas s\xE3o mais r\xE1pidas." : "Instalando as depend\xEAncias e montando: costuma levar de 1 a 5 minutos."}
+        Pode fechar esta janela: o site \xE9 publicado sozinho quando terminar.</p>
+      <pre class="code" style="max-height:34vh;overflow:auto;font-size:12px;white-space:pre-wrap;margin:0">${esc(ultimasLinhas(e.log) || "come\xE7ando\u2026")}</pre>`);
+    setTimeout(passo, 4e3);
+  };
+  passo();
+}
+function githubPronto(r, alvo, msgFinal) {
+  const url = r.url || `/s/${r.site}/`;
+  githubTela(`\u2705 ${esc(r.site)} est\xE1 no ar`, `
+    <p style="margin:0"><a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener">abrir o site</a></p>
+    <p class="mono sel" style="margin:0">${esc(r.url || location.origin + url)}</p>
+    ${r.url ? "" : '<p class="hint" style="margin:0">Este endere\xE7o s\xF3 abre para quem est\xE1 logado no painel. Para abrir a todos, use <b>endere\xE7o p\xFAblico</b> na aba do site.</p>'}
+    ${r.aviso_publico ? `<p class="hint" style="margin:0">\u26A0 N\xE3o deu para abrir o endere\xE7o p\xFAblico: ${esc(r.aviso_publico)}</p>` : ""}
+    <p class="hint" style="margin:0">${r.sincronizado ? "\u{1F504} Sincronizado: cada push na branch atualiza o site sozinho." : "\u26A0 " + esc((r.msg || "").split(" \xB7 ").pop())}</p>
+    ${msgFinal ? `<p class="hint" style="margin:0">${esc(msgFinal)}</p>` : ""}
+    <div class="acts-row"><button class="btn" id="gh-ver">abrir no painel</button><button class="btn" id="gh-outro">publicar outro</button></div>`);
+  carregarSites();
+  $("#gh-ver").onclick = async () => {
+    fechar();
+    await carregarSites();
+    abrirSite(r.site, "publicar");
+  };
+  $("#gh-outro").onclick = () => githubLista(alvo);
+}
+function githubFalhou(r, msg, log, alvo, repo) {
+  var _a, _b;
+  githubTela("\u274C N\xE3o deu para publicar", `
+    <p style="margin:0">${esc(msg || "erro desconhecido")}</p>
+    ${log ? `<details open><summary class="c-muted" style="cursor:pointer">registro da montagem</summary><pre class="code" style="max-height:30vh;overflow:auto;font-size:12px;white-space:pre-wrap">${esc(ultimasLinhas(log, 30))}</pre></details>` : ""}
+    <div class="acts-row">${r.envio ? '<button class="btn btn-primary" id="gh-denovo">tentar de novo</button>' : ""}
+      ${repo ? '<button class="btn" id="gh-volta2">voltar</button>' : ""}</div>`);
+  (_a = $("#gh-denovo")) == null ? void 0 : _a.addEventListener("click", async () => {
+    try {
+      await post("envio_remontar", { id: r.envio });
+      githubAcompanhar(r, alvo, repo);
+    } catch (x) {
+      toast(x.message, "err");
+    }
+  });
+  (_b = $("#gh-volta2")) == null ? void 0 : _b.addEventListener("click", () => githubForm(alvo, repo));
 }
 const acoplarNovoAntes = window.acoplarNovo;
 window.acoplarNovo = (tipo) => tipo === "github" ? gavetaGithub() : acoplarNovoAntes(tipo);

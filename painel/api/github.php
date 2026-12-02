@@ -68,6 +68,9 @@ function github_repos(string $tok): array {
 function github_pasta_site(string $clone): string {
     $tem = fn(string $d) => is_file("$d/index.html") || is_file("$d/index.php") || is_file("$d/index.htm");
     if ($tem($clone)) return '';
+    // a raiz é um projeto (npm, Maven, Gradle, Composer): quem decide é a detecção do envio inteligente, olhando a raiz inteira
+    // (em React, public/index.html é só o modelo antes de montar; num Spring, docs/ seria a documentação, não o app)
+    foreach (['package.json', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'mvnw', 'gradlew', 'composer.json'] as $f) if (is_file("$clone/$f")) return '';
     foreach (['dist', 'build', 'public', 'docs', 'site', 'www', 'out'] as $p) if ($tem("$clone/$p")) return $p;
     return '';
 }
@@ -117,7 +120,8 @@ function rota_github(string $acao, array $entrada, string $EU): never {
         $novo = !isset(listar_confs()[$n]);
         if ($novo) {
             try { criar_site_envio($n, 'do GitHub: ' . $repo, $EU); } catch (Throwable $e) { erro($e->getMessage()); }
-            escrever_conf_painel(); recarregar_nginx();
+            escrever_conf_painel(); [$okNg, $logNg] = recarregar_nginx();
+            if (!$okNg) erro('O site foi criado, mas o nginx recusou a configuração, então ele não entraria no ar: ' . mb_substr(trim($logNg), 0, 300));
         }
         @mkdir(DEPLOYS, 0700, true); $clone = DEPLOYS . "/$n"; rm_rf($clone);
         [$c, $o, $e] = rodar_args(['git', ...auth_git($url, $tok), 'clone', '-q', '--depth', '1', '--branch', $br, '--', $url, $clone], 170);
@@ -125,16 +129,20 @@ function rota_github(string $acao, array $entrada, string $EU): never {
         if ($pasta === '') $pasta = github_pasta_site($clone);
         $antigo = deploys()[$n] ?? [];
         if (!empty($antigo['hook_id']) && ($antigo['url'] ?? '') !== $url) github_apagar_webhook($antigo); // trocou de repositório
-        $novo = ['tipo' => 'git', 'app' => true, 'url' => $url, 'branch' => $br, 'pasta' => $pasta, 'token' => '', 'webhook' => $antigo['webhook'] ?? bin2hex(random_bytes(20)),
-                 'hook_id' => ($antigo['url'] ?? '') === $url ? ($antigo['hook_id'] ?? null) : null, 'historico' => $antigo['historico'] ?? []];
-        [$novo['hook_id'], $novo['hook_msg']] = github_criar_webhook($n, $novo, (string)$novo['webhook']);   // rede: fora da trava
-        atualizar_deploys(function (array $d) use ($n, $novo) { $d[$n] = $novo; return $d; });
-        $r = publicar_do_repo($n); registrar_deploy($n, $r[0], $r[1], $r[2] ?? '');
+        $cfg = ['tipo' => 'git', 'app' => true, 'url' => $url, 'branch' => $br, 'pasta' => $pasta, 'token' => '', 'webhook' => $antigo['webhook'] ?? bin2hex(random_bytes(20)),
+                'hook_id' => ($antigo['url'] ?? '') === $url ? ($antigo['hook_id'] ?? null) : null, 'historico' => $antigo['historico'] ?? []];
+        [$cfg['hook_id'], $cfg['hook_msg']] = github_criar_webhook($n, $cfg, (string)$cfg['webhook']);   // rede: fora da trava
+        atualizar_deploys(function (array $d) use ($n, $cfg) { $d[$n] = $cfg; return $d; });
+        $r = publicar_do_repo($n, $EU); registrar_deploy($n, $r[0], $r[1], $r[2] ?? '');
         registrar_acesso($EU, $r[0], "publicou $repo no site $n");
-        if ($novo) for ($i = 0; $i < 30 && !porta_aberta((int)(listar_confs()[$n]['porta'] ?? 0)); $i++) usleep(200000);
-        $r[0] ? resposta(['ok' => true, 'site' => $n, 'novo' => $novo, 'pasta' => $pasta, 'sincronizado' => $d[$n]['hook_id'] !== null,
-                          'msg' => $r[1] . ($d[$n]['hook_id'] ? ' · cada push publica na hora' : ' · ' . $d[$n]['hook_msg'])])
-              : erro($r[1]);
+        if (!$r[0]) erro($r[1]);
+        // já deixa o site aberto na internet em https://DOMINIO/NOME/ (o padrão da tela; dá para desmarcar)
+        $url = publico_do_site($n); $avisoPub = null;
+        if (!$url && !empty($entrada['publico'])) { [$okP, $u] = publico_abrir($n, $n, $EU); if ($okP) $url = $u; else $avisoPub = $u; }
+        if ($novo && !isset($r[3])) for ($i = 0; $i < 30 && !porta_aberta((int)(listar_confs()[$n]['porta'] ?? 0)); $i++) usleep(200000);
+        resposta(['ok' => true, 'site' => $n, 'novo' => $novo, 'pasta' => $pasta, 'sincronizado' => $cfg['hook_id'] !== null,
+                  'fase' => isset($r[3]) ? 'montando' : 'publicado', 'envio' => $r[3] ?? null, 'url' => $url, 'aviso_publico' => $avisoPub,
+                  'msg' => $r[1] . ($cfg['hook_id'] ? ' · cada push publica na hora' : ' · ' . $cfg['hook_msg'])]);
     }
     }
     erro('ação desconhecida', 404);

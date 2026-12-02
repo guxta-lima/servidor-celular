@@ -445,6 +445,9 @@ JL;
 HDR;
     $conf = <<<NGX
 # Gerado pelo painel. Não edite à mão: é reescrito ao criar/excluir sites.
+# Nomes de site mais longos (ex.: "servidor-celular") não cabem no tamanho padrão do map em alguns celulares (aarch64: 32)
+# e o nginx recusa TODA a configuração. 128 cobre nomes de até 30 letras com folga.
+map_hash_bucket_size 128;
 map \$painel_site \$painel_porta {
     default "";
 $map}

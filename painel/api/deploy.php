@@ -29,21 +29,34 @@ function registrar_deploy(string $n, bool $ok, string $msg, string $commit = '')
     });
 }
 
-// Copia o conteúdo baixado do repositório para a pasta do site (ou o .jar, se for app Java).
-function publicar_do_repo(string $n): array {
+// Publica o que veio do repositório pelo mesmo caminho do envio inteligente: descobre o tipo (site estático, pasta dist/,
+// código npm, PHP/Laravel, .jar ou código-fonte Java com Maven/Gradle), monta no celular se precisar e publica.
+// Devolve [ok, mensagem, commit, envio (só quando ficou montando)].
+function publicar_do_repo(string $n, string $por = 'github'): array {
     $d = deploys()[$n] ?? null; if (!$d) return [false, 'Site sem repositório configurado.'];
     $clone = DEPLOYS . "/$n"; $raiz = HOME_DIR . "/sites/$n";
     $origem = juntar($clone, $d['pasta'] ?? '');
     [, $commit] = rodar_args(['git', '-C', $clone, 'log', '-1', '--format=%h %s'], 10);
-    if (is_file("$raiz/java.env")) {
-        if (!is_file($origem) || !preg_match('/\.(jar|war)$/i', $origem)) return [false, 'App Java: informe em "pasta/arquivo" o caminho do .jar dentro do repositório (ex.: release/app.jar).'];
+    [, $sha] = rodar_args(['git', '-C', $clone, 'rev-parse', 'HEAD'], 10);
+    // jeito antigo, que continua valendo: "pasta" aponta para um .jar pronto dentro do repositório
+    if (is_file($origem) && preg_match('/\.(jar|war)$/i', $origem) && is_file("$raiz/java.env")) {
         copy($origem, "$raiz/app.jar.novo");
-        rodar_solto('java-app stop ' . escapeshellarg($n) . ' && mv ' . escapeshellarg("$raiz/app.jar.novo") . ' ' . escapeshellarg("$raiz/app.jar") . ' && java-app start ' . escapeshellarg($n));
+        rodar_solto(sh_cmd(['java-app', 'stop', $n]) . ' && ' . sh_cmd(['mv', "$raiz/app.jar.novo", "$raiz/app.jar"]) . ' && ' . sh_cmd(['java-app', 'start', $n]));
         return [true, "Jar publicado ($commit). O app está reiniciando.", $commit];
     }
     if (!is_dir($origem)) return [false, 'A pasta "' . ($d['pasta'] ?? '') . '" não existe no repositório.'];
-    [$c, , $e] = rodar_args(['rsync', '-a', '--delete', '--exclude=.git', $origem . '/', $raiz . '/'], 120);
-    return $c === 0 ? [true, "Publicado: $commit", $commit] : [false, 'Falha ao copiar: ' . $e];
+    if ($em = montagem_em_andamento($n))   // não monta duas vezes ao mesmo tempo: este commit entra na conferência seguinte
+        return [false, 'Ainda está montando a versão anterior; esta entra na próxima conferência (até 10 min).', $commit];
+    try { $r = publicar_inteligente($n, $origem, $por, ['deploy' => true, 'commit' => $commit, 'sha' => trim($sha)]); }
+    catch (Throwable $t) { marcar_falha_sha($n, trim($sha)); return [false, $t->getMessage(), $commit]; }
+    if ($r['fase'] === 'montando')
+        return [true, "Montando no celular ($commit) — {$r['rotulo']}. Leva alguns minutos; o site é trocado quando terminar.", $commit, $r['envio']];
+    return [true, "Publicado: $commit · {$r['msg']}", $commit];
+}
+// Este commit falhou ao publicar/montar: a conferência periódica não tenta de novo o MESMO commit (montar Java no celular é pesado);
+// o próximo push ou o botão "atualizar agora" tentam.
+function marcar_falha_sha(string $n, string $sha): void {
+    if (preg_match('/^[0-9a-f]{40}$/', $sha)) atualizar_deploys(function (array $d) use ($n, $sha) { if (isset($d[$n])) $d[$n]['falhou_sha'] = $sha; return $d; });
 }
 function git_atualizar(string $n): array {
     $d = deploys()[$n] ?? null; if (!$d) return [false, 'Site sem repositório configurado.'];
@@ -264,6 +277,7 @@ function conferir_repos(): array {
         [$c, $o] = rodar_args(['git', ...auth_git($d['url'], token_deploy($d)), 'ls-remote', $d['url'], 'refs/heads/' . $d['branch']], 40);
         if ($c !== 0 || !preg_match('/^([0-9a-f]{40})\s/', $o, $m)) { $feitos[$n] = 'sem resposta do repositório'; continue; }
         if ($m[1] === ($d['sha'] ?? '')) { $feitos[$n] = 'em dia'; continue; }
+        if ($m[1] === ($d['falhou_sha'] ?? '')) { $feitos[$n] = 'último commit falhou ao publicar; esperando um push novo'; continue; }
         $r = git_atualizar((string)$n);
         $feitos[$n] = ($r[0] ? 'publicado: ' : 'falhou: ') . $r[1];
     }
