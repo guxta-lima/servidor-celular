@@ -38,6 +38,19 @@ também avisa no 🔔 quando:
 5. O droidVNC aceitava conexões da rede com senha fraca. Passou para a interface `lo`.
 6. A senha do painel estava fixa no código. Agora vem do `config.env`, ou é gerada no primeiro acesso.
 
+**Corrigido na 2.8.4 (auditoria de 02/12/2026):**
+7. **"Importar por link" (SSRF):** o endereço era conferido numa consulta de DNS e o `curl` consultava de novo, então um DNS
+   que trocasse para um endereço interno (rebinding) passava, e a checagem do IP final vinha depois do pedido já feito. Agora cada
+   salto (o link e cada redirecionamento) é resolvido uma vez, conferido e **fixado no curl** (`--resolve`) antes de conectar.
+   Bloqueia também CGNAT/Tailscale (100.64.0.0/10), IPv4 dentro de IPv6, link com usuário e senha e redirecionamento sem HTTPS.
+   O download tem teto real de 64 MB (`ulimit -f`), pois `--max-filesize` não vale quando o servidor não informa o tamanho.
+8. **ZIP que explode ao abrir:** um `.zip` de ~700 KB podia virar 700 MB e encher o armazenamento. Agora há teto de 512 MB
+   descompactados e 20.000 arquivos, checados antes e durante a extração (o tamanho declarado no zip pode mentir).
+9. **Perda de alterações nos JSON:** dois processos gravando ao mesmo tempo perdiam atualizações (medido: 8 processos somavam
+   113 de 200). `gravar_json` usava sempre o mesmo `.tmp`, e o `deploy.json` era lido-alterado-gravado sem trava. Agora existe
+   `atualizar_json()` (com `flock`) e o `deploy.json` passa por ele; o teste `testes/testar-json.sh` fecha 200 de 200.
+10. **Aparelho fora do ar sem ninguém saber:** ver "Alerta externo" em [VPS.md](VPS.md).
+
 **Ainda é risco, e é por isso que nada fica exposto direto:**
 - Android 7 sem atualização desde 2019.
 - Depuração USB ligada, usada para manutenção. Só é perigo se o celular for plugado num computador estranho.

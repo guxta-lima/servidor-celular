@@ -183,6 +183,28 @@ ID=$(enviar "$W/zipado/site.zip"); post envio_analisar "{\"id\":\"$ID\",\"bruto\
 t "junta na pasta docs" "post envio_publicar '{\"id\":\"$ID\",\"site\":\"teste-env-zip\",\"modo\":\"juntar\",\"dir\":\"\"}' | grep -q '\"ok\":true'"
 t "zip ficou como arquivo e o site continua" "pagina teste-env-zip site.zip | head -c 2 | grep -q PK && pagina teste-env-zip | grep -q zip-ok"
 
+echo "== 11. segurança: importar por link só de endereço público; ZIP que explode ao abrir"
+for u in http://127.0.0.1:8090/ http://localhost/ http://192.168.1.1/ http://10.0.0.1/ http://169.254.169.254/latest/meta-data/ http://100.64.0.1/ 'http://[::1]/' http://0.0.0.0/ http://2130706433/ http://127.1/; do
+  t "link interno recusado: $u" "post url_importar '{\"nome\":\"teste-env-zip\",\"url\":\"$u\"}' | grep -q 'endereços públicos'"
+done
+t "link com usuário e senha recusado" "post url_importar '{\"nome\":\"teste-env-zip\",\"url\":\"https://usuario:senha@example.com/\"}' | grep -q 'usuário e senha'"
+t "file:// e gopher:// recusados" "post url_importar '{\"nome\":\"teste-env-zip\",\"url\":\"file:///etc/passwd\"}' | grep -q 'http(s) válido' && post url_importar '{\"nome\":\"teste-env-zip\",\"url\":\"gopher://127.0.0.1:6379/\"}' | grep -q 'http(s) válido'"
+t "link público de verdade ainda funciona (example.com)" "post url_importar '{\"nome\":\"teste-env-zip\",\"url\":\"https://example.com/\"}' | grep -q '\"ok\":true'"
+python - "$W/bomba.zip" "$W/muitos.zip" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:      # 700 MB de zeros viram ~700 KB
+    with z.open('grande.bin', 'w', force_zip64=True) as f:
+        bloco = bytes(1024 * 1024)
+        for _ in range(700): f.write(bloco)
+with zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_STORED) as z:                         # 20.001 arquivos vazios
+    for i in range(20001): z.writestr('d/%d.txt' % i, '')
+PY
+ID=$(enviar "$W/bomba.zip"); A=$(post envio_analisar "{\"id\":\"$ID\"}")
+t "ZIP de ~700 KB que viraria 700 MB é recusado" "printf '%s' '$A' | grep -q 'depois de aberto'"
+ID=$(enviar "$W/muitos.zip"); A=$(post envio_analisar "{\"id\":\"$ID\"}")
+t "ZIP com 20.001 arquivos é recusado" "printf '%s' '$A' | grep -q 'arquivos demais'"
+t "ZIP normal continua abrindo" "ID=\$(enviar \"$W/zipado/site.zip\"); post envio_analisar \"{\\\"id\\\":\\\"\$ID\\\"}\" | grep -q '\"ok\":true'"
+
 echo "== limpando"
 for s in "${SITES[@]}"; do post site_excluir "{\"nome\":\"$s\",\"confirmar\":\"$s\"}" >/dev/null; done
 t "sites de teste removidos" "! api sites | grep -q teste-env-"

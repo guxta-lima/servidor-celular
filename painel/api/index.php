@@ -126,7 +126,20 @@ header('Cache-Control: no-store');
 function resposta(array $d, int $code = 200): never { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 function erro(string $msg, int $code = 400): never { resposta(['ok' => false, 'erro' => $msg], $code); }
 function ler_json(string $f, $padrao = []) { $s = @file_get_contents($f); $j = $s ? json_decode($s, true) : null; return is_array($j) ? $j : $padrao; }
-function gravar_json(string $f, $d): void { $tmp = $f . '.tmp'; file_put_contents($tmp, json_encode($d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)); rename($tmp, $f); }
+// Grava por arquivo temporário PRÓPRIO de cada processo (o nome fixo "$f.tmp" fazia dois gravadores pisarem um no outro) e renomeia (atômico).
+function gravar_json(string $f, $d): void {
+    $tmp = $f . '.' . getmypid() . '.' . bin2hex(random_bytes(3)) . '.tmp';
+    if (file_put_contents($tmp, json_encode($d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) === false) { @unlink($tmp); return; }
+    if (!@rename($tmp, $f)) @unlink($tmp);
+}
+// Ler-alterar-gravar sem perder a alteração de outro processo: segura uma trava (flock) do arquivo durante a troca.
+// A função $fn recebe o conteúdo atual e devolve o novo. Faça aqui só o que é rápido (nada de rede ou git).
+function atualizar_json(string $f, callable $fn, $padrao = []): array {
+    $h = @fopen($f . '.lock', 'c');
+    if ($h) flock($h, LOCK_EX);   // sem a pasta gravável, segue sem trava (como antes) em vez de travar o painel
+    try { $novo = $fn(ler_json($f, $padrao)); gravar_json($f, $novo); return $novo; }
+    finally { if ($h) { flock($h, LOCK_UN); fclose($h); } }
+}
 
 function rodar(string $cmd, int $timeout = 60): array {
     $env = ['PATH' => PREFIX . '/bin', 'HOME' => HOME_DIR, 'PREFIX' => PREFIX, 'TMPDIR' => PREFIX . '/tmp', 'LANG' => 'C.UTF-8',
@@ -807,7 +820,7 @@ case 'site_excluir': {
     @unlink(SITES_CONF . "/$n.conf");
     rodar('rm -rf ' . escapeshellarg($root) . ' ' . escapeshellarg(HOME_DIR . "/repos/$n.git") . ' ' . escapeshellarg(DEPLOYS . "/$n") . ' ' . escapeshellarg(VERSOES . "/$n") . ' ' . escapeshellarg(VERSOES . "/$n.lock"));
     $meta = meta_sites(); unset($meta[$n]); gravar_json(DATA . '/sites.json', $meta);
-    $d = deploys(); if (isset($d[$n])) { unset($d[$n]); salvar_deploys($d); }
+    atualizar_deploys(function (array $d) use ($n) { unset($d[$n]); return $d; });
     $cs = comps(); foreach ($cs as $t => $c) if ($c['site'] === $n) unset($cs[$t]); salvar_comps($cs);
     $ps = publicos(); foreach ($ps as $sl => $p) if ($p['site'] === $n) unset($ps[$sl]); gravar_json(PUBLICOS_JSON, $ps);
     escrever_conf_painel(); [$ok, $log] = recarregar_nginx();

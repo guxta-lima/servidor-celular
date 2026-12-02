@@ -7,6 +7,8 @@ const DEPLOYS = HOME_DIR . '/deploys';
 
 function deploys(): array { return ler_json(DATA . '/deploy.json'); }
 function salvar_deploys(array $d): void { gravar_json(DATA . '/deploy.json', $d); @chmod(DATA . '/deploy.json', 0600); }
+// Altera o deploy.json com trava: dois webhooks ou ações ao mesmo tempo não perdem o histórico um do outro.
+function atualizar_deploys(callable $fn): array { $d = atualizar_json(DATA . '/deploy.json', $fn); @chmod(DATA . '/deploy.json', 0600); return $d; }
 
 function auth_git(string $url, string $token): string {
     if ($token === '') return '';
@@ -14,11 +16,14 @@ function auth_git(string $url, string $token): string {
     return '-c http.extraHeader=' . escapeshellarg('Authorization: Basic ' . base64_encode("$user:$token")) . ' ';
 }
 function registrar_deploy(string $n, bool $ok, string $msg, string $commit = ''): void {
-    $d = deploys(); $d[$n]['ultimo'] = ['t' => date('c'), 'ok' => $ok, 'msg' => mb_substr($msg, 0, 300), 'commit' => $commit];
-    // commit completo que está no ar (a conferência periódica compara com o GitHub)
-    if ($ok && is_dir(DEPLOYS . "/$n/.git")) { [, $sha] = rodar('git -C ' . escapeshellarg(DEPLOYS . "/$n") . ' rev-parse HEAD', 10); if (preg_match('/^[0-9a-f]{40}$/', trim($sha))) $d[$n]['sha'] = trim($sha); }
-    $d[$n]['historico'] = array_slice(array_merge([$d[$n]['ultimo']], $d[$n]['historico'] ?? []), 0, 15);
-    salvar_deploys($d);
+    $ultimo = ['t' => date('c'), 'ok' => $ok, 'msg' => mb_substr($msg, 0, 300), 'commit' => $commit]; $sha = null;
+    // commit completo que está no ar (a conferência periódica compara com o GitHub). O git roda ANTES da trava: ela fica presa só o tempo de gravar.
+    if ($ok && is_dir(DEPLOYS . "/$n/.git")) { [, $s] = rodar('git -C ' . escapeshellarg(DEPLOYS . "/$n") . ' rev-parse HEAD', 10); if (preg_match('/^[0-9a-f]{40}$/', trim($s))) $sha = trim($s); }
+    atualizar_deploys(function (array $d) use ($n, $ultimo, $sha) {
+        $d[$n]['ultimo'] = $ultimo; if ($sha) $d[$n]['sha'] = $sha;
+        $d[$n]['historico'] = array_slice(array_merge([$ultimo], $d[$n]['historico'] ?? []), 0, 15);
+        return $d;
+    });
 }
 
 // Copia o conteúdo baixado do repositório para a pasta do site (ou o .jar, se for app Java).
@@ -88,8 +93,48 @@ function github_apagar_webhook(array $d): void {
     if ($repo && !empty($d['hook_id']) && ($tok = token_deploy($d)) !== '') github_api('DELETE', "/repos/{$repo[0]}/{$repo[1]}/hooks/" . (int)$d['hook_id'], $tok);
 }
 
-// Bloqueia downloads para endereços internos (localhost, rede de casa etc.).
-function ip_publico(string $ip): bool { return (bool)filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE); }
+// Bloqueia downloads para endereços internos: localhost, rede de casa, reservados, CGNAT (100.64/10, usado por Tailscale) e IPv4 escondido em IPv6.
+function ip_publico(string $ip): bool {
+    $ip = trim($ip, '[]'); if (stripos($ip, '::ffff:') === 0) $ip = substr($ip, 7);
+    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return false;
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {   // compara por octetos: o PHP de celular ARM é 32 bits e estoura com máscaras de 32 bits
+        [$a, $b, $c] = array_map('intval', explode('.', $ip));
+        if ($a === 100 && $b >= 64 && $b <= 127) return false;   // 100.64.0.0/10  CGNAT (Tailscale)
+        if ($a === 192 && $b === 0 && $c === 0) return false;     // 192.0.0.0/24
+        if ($a === 198 && ($b === 18 || $b === 19)) return false; // 198.18.0.0/15
+    }
+    return true;
+}
+
+// Baixa $url para $destino. Cada salto (o link e cada redirecionamento) é resolvido UMA vez, conferido e fixado no curl (--resolve):
+// o DNS não consegue trocar para um endereço interno entre a conferência e a conexão (DNS rebinding), e nenhum pedido sai antes da conferência.
+// Devolve [ok, mensagem de erro].
+function baixar_url_segura(string $url, string $destino): array {
+    $max = 64 * 1024 * 1024;
+    for ($salto = 0; $salto <= 5; $salto++) {
+        $p = parse_url($url);
+        if (!in_array($p['scheme'] ?? '', ['http', 'https'], true) || empty($p['host'])) return [false, 'Informe um link http(s) válido.'];
+        if (isset($p['user']) || isset($p['pass'])) return [false, 'Links com usuário e senha não são aceitos.'];
+        $host = trim($p['host'], '[]'); $porta = (int)($p['port'] ?? ($p['scheme'] === 'https' ? 443 : 80));
+        $ips = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? [$host] : (filter_var($host, FILTER_VALIDATE_IP) ? [] : (@gethostbynamel($host) ?: []));
+        if (!$ips || array_filter($ips, fn($ip) => !ip_publico($ip))) return [false, 'Só é permitido baixar de endereços públicos da internet.'];
+        @unlink($destino);
+        // ulimit -f: o curl não grava mais que 64 MB nem quando o servidor não informa o tamanho (--max-filesize só vale quando informa)
+        [$c, $o, $e] = rodar('ulimit -f ' . ($max / 1024) . '; curl -sS --max-redirs 0 --proto =http,https --max-filesize ' . $max . ' -m 160 --resolve '
+            . escapeshellarg("$host:$porta:{$ips[0]}") . ' -w "%{http_code} %{redirect_url}" -o ' . escapeshellarg($destino) . ' ' . escapeshellarg($url), 170);
+        [$cod, $prox] = array_pad(explode(' ', trim($o), 2), 2, '');
+        if (in_array($cod, ['301', '302', '303', '307', '308'], true) && $prox !== '') {
+            if (!str_starts_with(strtolower($prox), 'https://')) { @unlink($destino); return [false, 'O link redireciona para um endereço sem HTTPS; bloqueado.']; }
+            $url = $prox; continue;
+        }
+        if (in_array($c, [23, 63, 153], true)) { @unlink($destino); return [false, 'Arquivo grande demais (máximo 64 MB).']; }
+        if ($c !== 0) { @unlink($destino); return [false, 'Download falhou: ' . trim($e ?: "código $c")]; }
+        if ($cod !== '200' || !is_file($destino)) { @unlink($destino); return [false, "O servidor do link respondeu HTTP $cod."]; }
+        if (filesize($destino) > $max) { @unlink($destino); return [false, 'Arquivo grande demais (máximo 64 MB).']; }
+        return [true, ''];
+    }
+    @unlink($destino); return [false, 'Redirecionamentos demais.'];
+}
 
 function rota_deploy(string $acao, array $entrada): never {
     $n = (string)($entrada['nome'] ?? $_GET['nome'] ?? '');
@@ -118,11 +163,11 @@ function rota_deploy(string $acao, array $entrada): never {
         rodar('rm -rf ' . escapeshellarg($clone));
         [$c, $o, $e] = rodar('git ' . auth_git($url, $token) . 'clone -q --depth 1 --branch ' . escapeshellarg($br) . ' ' . escapeshellarg($url) . ' ' . escapeshellarg($clone), 170);
         if ($c !== 0) erro('Não foi possível clonar: ' . trim(preg_replace('/Authorization: Basic \S+/', '***', $e ?: $o)) . ($token === '' ? ' (repositório privado? informe um token)' : ''));
-        $d = deploys(); $d[$n] = ['tipo' => 'git', 'url' => $url, 'branch' => $br, 'pasta' => $pasta, 'token' => $token, 'webhook' => $antigo['webhook'] ?? null,
+        $novo = ['tipo' => 'git', 'url' => $url, 'branch' => $br, 'pasta' => $pasta, 'token' => $token, 'webhook' => $antigo['webhook'] ?? null,
             'hook_id' => ($antigo['url'] ?? '') === $url ? ($antigo['hook_id'] ?? null) : null, 'hook_msg' => $antigo['hook_msg'] ?? null, 'historico' => $antigo['historico'] ?? []];
-        // deploy automático já ligado, mas o webhook ainda não está no GitHub (faltava token ou o repositório mudou): tenta de novo
-        if (!empty($d[$n]['webhook']) && empty($d[$n]['hook_id'])) [$d[$n]['hook_id'], $d[$n]['hook_msg']] = github_criar_webhook($n, $d[$n], (string)$d[$n]['webhook']);
-        salvar_deploys($d);
+        // deploy automático já ligado, mas o webhook ainda não está no GitHub (faltava token ou o repositório mudou): tenta de novo (rede: fora da trava)
+        if (!empty($novo['webhook']) && empty($novo['hook_id'])) [$novo['hook_id'], $novo['hook_msg']] = github_criar_webhook($n, $novo, (string)$novo['webhook']);
+        atualizar_deploys(function (array $d) use ($n, $novo) { $d[$n] = $novo; return $d; });
         $r = publicar_do_repo($n); registrar_deploy($n, $r[0], $r[1], $r[2] ?? '');
         $r[0] ? resposta(['ok' => true, 'msg' => $r[1]]) : erro($r[1]);
     }
@@ -133,25 +178,21 @@ function rota_deploy(string $acao, array $entrada): never {
     case 'webhook_gerar': {
         $d = deploys(); if (empty($d[$n]['url'])) erro('Importe um repositório antes de ativar o deploy automático.');
         if (($entrada['desativar'] ?? false) === true) {
-            github_apagar_webhook($d[$n]); $d[$n]['webhook'] = null; $d[$n]['hook_id'] = null; $d[$n]['hook_msg'] = null; salvar_deploys($d);
+            github_apagar_webhook($d[$n]);
+            atualizar_deploys(function (array $d) use ($n) { if (isset($d[$n])) { $d[$n]['webhook'] = null; $d[$n]['hook_id'] = null; $d[$n]['hook_msg'] = null; } return $d; });
             resposta(['ok' => true, 'msg' => 'Deploy automático desativado.']);
         }
         $seg = bin2hex(random_bytes(20));
         [$id, $msg] = github_criar_webhook($n, $d[$n], $seg);
-        $d = deploys(); $d[$n]['webhook'] = $seg; $d[$n]['hook_id'] = $id; $d[$n]['hook_msg'] = $msg; salvar_deploys($d);
+        atualizar_deploys(function (array $d) use ($n, $seg, $id, $msg) { if (isset($d[$n])) { $d[$n]['webhook'] = $seg; $d[$n]['hook_id'] = $id; $d[$n]['hook_msg'] = $msg; } return $d; });
         resposta(['ok' => true, 'url' => URL_EXTERNA . '/api?a=hook&site=' . $n, 'segredo' => $seg, 'github' => $id !== null, 'msg' => $msg]);
     }
     case 'url_importar': {
         $url = trim((string)($entrada['url'] ?? ''));
         $p = parse_url($url);
-        if (!in_array($p['scheme'] ?? '', ['http', 'https'], true) || empty($p['host'])) erro('Informe um link http(s) válido.');
-        $ips = @gethostbynamel($p['host']) ?: [];
-        if (!$ips || array_filter($ips, fn($ip) => !ip_publico($ip))) erro('Só é permitido baixar de endereços públicos da internet.');
         $tmp = DATA . '/tmp/url-' . bin2hex(random_bytes(4));
-        [$c, $o, $e] = rodar('curl -fsSL --proto =http,https --proto-redir =https --max-redirs 5 --max-filesize 67108864 -m 160 -w "%{remote_ip}" -o '
-            . escapeshellarg($tmp) . ' ' . escapeshellarg($url), 170);
-        if ($c !== 0 || !is_file($tmp)) { @unlink($tmp); erro('Download falhou: ' . ($e ?: "código $c")); }
-        if (!ip_publico(trim($o))) { @unlink($tmp); erro('O link redirecionou para um endereço interno; bloqueado.'); }
+        [$ok, $msgErro] = baixar_url_segura($url, $tmp);   // confere o endereço ANTES de conectar, em cada redirecionamento
+        if (!$ok) erro($msgErro);
         $arq = basename($p['path'] ?? '') ?: 'download';
         if (!preg_match('/\.(zip|html?|php|jar|war)$/i', $arq)) {
             $tipo = (string)@mime_content_type($tmp);
@@ -211,7 +252,7 @@ function conferir_repos(): array {
         if (empty($d['webhook']) || empty($d['url']) || !nome_valido((string)$n) || !is_dir(DEPLOYS . "/$n/.git")) continue;
         if (empty($d['sha'])) { // site publicado antes desta versão: descobre o commit local
             [, $s] = rodar('git -C ' . escapeshellarg(DEPLOYS . "/$n") . ' rev-parse HEAD', 10);
-            if (preg_match('/^[0-9a-f]{40}$/', trim($s))) { $t = deploys(); $t[$n]['sha'] = trim($s); salvar_deploys($t); $d['sha'] = trim($s); }
+            if (preg_match('/^[0-9a-f]{40}$/', trim($s))) { $sha = trim($s); atualizar_deploys(function (array $t) use ($n, $sha) { if (isset($t[$n])) $t[$n]['sha'] = $sha; return $t; }); $d['sha'] = $sha; }
         }
         [$c, $o] = rodar('git ' . auth_git($d['url'], token_deploy($d)) . 'ls-remote ' . escapeshellarg($d['url']) . ' ' . escapeshellarg('refs/heads/' . $d['branch']), 40);
         if ($c !== 0 || !preg_match('/^([0-9a-f]{40})\s/', $o, $m)) { $feitos[$n] = 'sem resposta do repositório'; continue; }

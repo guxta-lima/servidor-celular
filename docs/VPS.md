@@ -107,6 +107,30 @@ Host celular-fora
 
 (`10022` = faixa do celular + 22.)
 
+## Alerta externo: avisa quando um celular some
+
+O vigia do painel roda **dentro** do celular. Se ele reinicia e o Termux não sobe, ou falta energia ou Wi-Fi, ninguém avisa
+de nada (já aconteceu: um A5 ficou ~1h20 fora do ar sem alerta). O `vps/vigia-externo/vigia-externo` roda **na VPS** (cron a cada
+2 min), confere `https://ENDEREÇO/api?a=identidade` (sem login) e avisa só quando o estado **muda**:
+
+| Estado | Quando | Aviso |
+|---|---|---|
+| `parcial` | um caminho (ex.: Cloudflare ou VPS) falhou 3 vezes seguidas, outro responde | 🟡 "um caminho caiu" |
+| `sumiu` | nenhum caminho responde (3 falhas ≈ 6 min) | 🔴 "sumiu" |
+| `ok` | voltou | 🟢 "voltou (ficou ruim por X min)" |
+
+Instalar (na VPS):
+```bash
+cp vps/vigia-externo/vigia-externo /srv/tunel-hub/ && chmod 755 /srv/tunel-hub/vigia-externo
+cp vps/vigia-externo/vigia-externo.env.exemplo /srv/tunel-hub/vigia-externo.env && chmod 600 /srv/tunel-hub/vigia-externo.env
+nano /srv/tunel-hub/vigia-externo.env          # ALVOS (um aparelho por linha, com todos os endereços dele) + NTFY_TOPICO ou TELEGRAM_*
+/srv/tunel-hub/vigia-externo status            # confere cada endereço agora
+/srv/tunel-hub/vigia-externo teste             # manda um aviso de teste
+( crontab -l; echo '*/2 * * * * /srv/tunel-hub/vigia-externo >> /var/log/vigia-externo.log 2>&1' ) | crontab -
+```
+Use o **mesmo canal dos avisos do painel** (Sistema → avisos). O tópico ntfy e o token do Telegram vão pela entrada padrão do
+`curl`, então não aparecem na lista de processos. O arquivo de configuração fica fora do Git (`chmod 600`).
+
 ## Consumo
 
 Parado, o túnel e o servidor gastam cerca de 0,4 KB/s, o que dá uns 37 MB por dia ou cerca de 1 GB por mês. Cada

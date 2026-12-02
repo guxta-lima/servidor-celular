@@ -350,9 +350,20 @@ function publicar_envio(string $id, array $dec, string $por): string {
 
 // ---------------------------------------------------------------- receber
 
-/** Abre um zip enviado sozinho dentro de "conteudo", recusando caminhos que saiam da pasta. */
+const ZIP_MAX_BYTES = 512 * 1024 * 1024;   // tamanho total DEPOIS de descompactado (um .zip de 1 MB pode virar GBs e encher o celular)
+const ZIP_MAX_ARQUIVOS = 20000;
+
+/** Abre um zip enviado sozinho dentro de "conteudo", recusando caminhos que saiam da pasta e "bombas" (zip minúsculo que explode ao abrir). */
 function extrair_zip(string $zipf, string $dest): void {
+    try { extrair_zip_limitado($zipf, $dest); }
+    catch (Throwable $t) { rodar('rm -rf ' . escapeshellarg($dest)); throw $t; }   // não deixa pasta pela metade (o próximo passo acharia que já foi extraída)
+}
+function extrair_zip_limitado(string $zipf, string $dest): void {
     $z = new ZipArchive(); if ($z->open($zipf) !== true) falha('Esse .zip não abriu (arquivo corrompido?).');
+    if ($z->numFiles > ZIP_MAX_ARQUIVOS) falha('ZIP com arquivos demais (' . $z->numFiles . '; o máximo é ' . ZIP_MAX_ARQUIVOS . ').');
+    $declarado = 0; for ($i = 0; $i < $z->numFiles; $i++) $declarado += (int)($z->statIndex($i)['size'] ?? 0);
+    if ($declarado > ZIP_MAX_BYTES) falha('O ZIP ficaria com ' . round($declarado / 1048576) . ' MB depois de aberto; o máximo é ' . (ZIP_MAX_BYTES / 1048576) . ' MB.');
+    $gravado = 0;   // o tamanho declarado no zip pode mentir: conta o que realmente sai
     for ($i = 0; $i < $z->numFiles; $i++) {
         $e = str_replace('\\', '/', (string)$z->getNameIndex($i));
         $partes = array_values(array_filter(explode('/', $e), fn($p) => $p !== '' && $p !== '.'));
@@ -362,7 +373,16 @@ function extrair_zip(string $zipf, string $dest): void {
         if (str_ends_with($e, '/')) { @mkdir($alvo, 0755, true); continue; }
         @mkdir(dirname($alvo), 0755, true);
         $in = $z->getStream($z->getNameIndex($i));
-        if ($in) { $out = fopen($alvo, 'w'); stream_copy_to_stream($in, $out); fclose($out); fclose($in); }
+        if ($in) {
+            $out = fopen($alvo, 'w');
+            while (!feof($in)) {
+                $b = fread($in, 262144); if ($b === false || $b === '') break;
+                $gravado += strlen($b);
+                if ($gravado > ZIP_MAX_BYTES) { fclose($out); fclose($in); $z->close(); falha('O ZIP passou de ' . (ZIP_MAX_BYTES / 1048576) . ' MB depois de aberto; cancelei a extração.'); }
+                fwrite($out, $b);
+            }
+            fclose($out); fclose($in);
+        }
     }
     $z->close();
 }

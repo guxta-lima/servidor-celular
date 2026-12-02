@@ -125,11 +125,10 @@ function rota_github(string $acao, array $entrada, string $EU): never {
         if ($pasta === '') $pasta = github_pasta_site($clone);
         $antigo = deploys()[$n] ?? [];
         if (!empty($antigo['hook_id']) && ($antigo['url'] ?? '') !== $url) github_apagar_webhook($antigo); // trocou de repositório
-        $d = deploys();
-        $d[$n] = ['tipo' => 'git', 'app' => true, 'url' => $url, 'branch' => $br, 'pasta' => $pasta, 'token' => '', 'webhook' => $antigo['webhook'] ?? bin2hex(random_bytes(20)),
-                  'hook_id' => ($antigo['url'] ?? '') === $url ? ($antigo['hook_id'] ?? null) : null, 'historico' => $antigo['historico'] ?? []];
-        [$d[$n]['hook_id'], $d[$n]['hook_msg']] = github_criar_webhook($n, $d[$n], (string)$d[$n]['webhook']);
-        salvar_deploys($d);
+        $novo = ['tipo' => 'git', 'app' => true, 'url' => $url, 'branch' => $br, 'pasta' => $pasta, 'token' => '', 'webhook' => $antigo['webhook'] ?? bin2hex(random_bytes(20)),
+                 'hook_id' => ($antigo['url'] ?? '') === $url ? ($antigo['hook_id'] ?? null) : null, 'historico' => $antigo['historico'] ?? []];
+        [$novo['hook_id'], $novo['hook_msg']] = github_criar_webhook($n, $novo, (string)$novo['webhook']);   // rede: fora da trava
+        atualizar_deploys(function (array $d) use ($n, $novo) { $d[$n] = $novo; return $d; });
         $r = publicar_do_repo($n); registrar_deploy($n, $r[0], $r[1], $r[2] ?? '');
         registrar_acesso($EU, $r[0], "publicou $repo no site $n");
         if ($novo) for ($i = 0; $i < 30 && !porta_aberta((int)(listar_confs()[$n]['porta'] ?? 0)); $i++) usleep(200000);
