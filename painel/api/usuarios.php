@@ -8,11 +8,11 @@ const PERMISSOES = [
     'dev' => ['status', 'sites', 'info', 'logs', 'bancos', 'site_criar', 'site_excluir', 'site_upload', 'site_arquivos', 'java',
               'envio_iniciar', 'envio_parte', 'envio_analisar', 'envio_publicar', 'envio_estado', 'envio_cancelar', 'envio_voltar', 'envio_versoes', 'envio_remontar',
               'arq_listar', 'arq_ler', 'arq_salvar', 'arq_pasta', 'arq_renomear', 'arq_excluir', 'arq_enviar', 'arq_baixar',
-              'deploy_info', 'git_importar', 'git_atualizar', 'url_importar', 'webhook_gerar', 'servidor', 'github_status', 'github_repos', 'github_publicar',
+              'deploy_info', 'git_importar', 'git_atualizar', 'url_importar', 'webhook_gerar', 'servidor', 'github_status', 'github_repos', 'github_publicar', 'cf_estado', 'cf_site_endereco', 'site_verificar',
               'db_tabelas', 'db_dados', 'db_linha_salvar', 'db_linha_excluir', 'db_sql', 'db_excluir', 'db_tabela_excluir', 'db_exportar', 'db_importar',
               'comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar', 'pub_salvar', 'pub_remover', 'rede_info', 'acesso_info', 'alertas', 'alertas_lidos', 'alertas_vigiar',
               'senha', 'sessoes', 'sessao_encerrar', 'logout', 'totp_info', 'totp_gerar', 'totp_ativar', 'totp_desativar'],
-    'leitura' => ['status', 'sites', 'info', 'logs', 'site_arquivos', 'arq_listar', 'arq_ler', 'arq_baixar', 'deploy_info', 'servidor',
+    'leitura' => ['status', 'sites', 'info', 'logs', 'site_arquivos', 'arq_listar', 'arq_ler', 'arq_baixar', 'deploy_info', 'servidor', 'site_verificar',
                   'db_tabelas', 'db_dados', 'comp_listar', 'rede_info', 'alertas', 'alertas_lidos', 'senha', 'sessoes', 'sessao_encerrar', 'logout',
                   'totp_info', 'totp_gerar', 'totp_ativar', 'totp_desativar'],
 ];

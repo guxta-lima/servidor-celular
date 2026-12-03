@@ -178,17 +178,72 @@ function githubAcompanhar(r, alvo, repo) {
   };
   passo();
 }
-function githubPronto(r, alvo, msgFinal) {
-  const url = r.url || `/s/${r.site}/`;
-  githubTela(`\u2705 ${esc(r.site)} est\xE1 no ar`, `
-    <p style="margin:0"><a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener">abrir o site</a></p>
-    <p class="mono sel" style="margin:0">${esc(r.url || location.origin + url)}</p>
-    ${r.url ? "" : '<p class="hint" style="margin:0">Este endere\xE7o s\xF3 abre para quem est\xE1 logado no painel. Para abrir a todos, use <b>endere\xE7o p\xFAblico</b> na aba do site.</p>'}
-    ${r.aviso_publico ? `<p class="hint" style="margin:0">\u26A0 N\xE3o deu para abrir o endere\xE7o p\xFAblico: ${esc(r.aviso_publico)}</p>` : ""}
+async function githubPronto(r, alvo, msgFinal) {
+  const ini = Date.now();
+  let v = null;
+  const olhar = async () => {
+    try {
+      v = await api("site_verificar", { query: `&nome=${encodeURIComponent(r.site)}` });
+    } catch (x) {
+      v = { estado: "erro", msg: x.message };
+    }
+  };
+  const passo = async () => {
+    if (!ghAberta()) return;
+    await olhar();
+    if (v.estado === "iniciando" && Date.now() - ini < 4 * 6e4) {
+      githubTela(`\u23F3 ${esc(r.site)}: o app est\xE1 iniciando`, `<p>${esc(v.msg)}</p><p class="hint">Conferindo a cada poucos segundos\u2026</p>`);
+      return setTimeout(passo, 5e3);
+    }
+    githubResultado(r, v, alvo, msgFinal);
+  };
+  githubTela(`\u{1F50E} Conferindo ${esc(r.site)}`, "<p>Abrindo o site como um visitante abriria\u2026</p>");
+  passo();
+}
+function githubResultado(r, v, alvo, msgFinal) {
+  const url = v.host ? `https://${v.host}/` : r.url || `/s/${r.site}/`;
+  const ok = v.estado === "no_ar";
+  githubTela(ok ? `\u2705 ${esc(r.site)} est\xE1 no ar` : v.estado === "fora" ? `\u26A0 ${esc(r.site)} foi publicado, mas n\xE3o abre direito` : `\u274C ${esc(r.site)}: publicado, mas o site n\xE3o abre`, `
+    ${ok ? `<p style="margin:0"><a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener">abrir o site</a></p>
+           <p class="mono sel" style="margin:0">${esc(url.startsWith("http") ? url : location.origin + url)}</p>` : `<p style="margin:0">${esc(v.msg || "")}</p>${v.onde ? `<p class="hint" style="margin:0">Parou em: <span class="mono">${esc(v.onde)}</span> (HTTP ${v.codigo})</p>` : ""}`}
+    ${v.estado === "fora" && !v.host ? '<div class="acts-row" id="gh-acoes-cf"></div>' : ""}
+    ${r.aviso_publico ? `<p class="hint" style="margin:0">\u26A0 ${esc(r.aviso_publico)}</p>` : ""}
     <p class="hint" style="margin:0">${r.sincronizado ? "\u{1F504} Sincronizado: cada push na branch atualiza o site sozinho." : "\u26A0 " + esc((r.msg || "").split(" \xB7 ").pop())}</p>
     ${msgFinal ? `<p class="hint" style="margin:0">${esc(msgFinal)}</p>` : ""}
     <div class="acts-row"><button class="btn" id="gh-ver">abrir no painel</button><button class="btn" id="gh-outro">publicar outro</button></div>`);
   carregarSites();
+  if ($("#gh-acoes-cf")) {
+    api("cf_estado").then((c) => {
+      const el = $("#gh-acoes-cf");
+      if (!el) return;
+      if (c.tem_chave) {
+        el.innerHTML = '<button class="btn btn-primary" id="gh-host">criar endere\xE7o pr\xF3prio para este site</button>';
+        $("#gh-host").onclick = async (e) => {
+          e.target.disabled = true;
+          e.target.textContent = "criando\u2026";
+          try {
+            const h = await post("cf_site_endereco", { nome: r.site });
+            toast("endere\xE7o criado: " + h.host);
+            r.url = h.url;
+            githubPronto(r, alvo, msgFinal);
+          } catch (x) {
+            toast(x.message, "err");
+            e.target.disabled = false;
+            e.target.textContent = "criar endere\xE7o pr\xF3prio para este site";
+          }
+        };
+      } else {
+        el.innerHTML = '<button class="btn btn-primary" id="gh-chave">configurar a chave do Cloudflare (1 vez)</button>';
+        $("#gh-chave").onclick = () => {
+          fechar();
+          acessoEscolha = "cloudflare";
+          location.hash = "#acesso";
+          irPara("acesso");
+        };
+      }
+    }).catch(() => {
+    });
+  }
   $("#gh-ver").onclick = async () => {
     fechar();
     await carregarSites();

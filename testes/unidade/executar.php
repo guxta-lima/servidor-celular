@@ -96,6 +96,9 @@ if ($criou) { mkdir("$RAIZ/dest-slip"); try { extrair_zip($slip, "$RAIZ/dest-sli
 else t('zip-slip: a biblioteca nem deixa criar o ZIP malicioso (ok)', true);
 
 // ------------------------------------------------------------------------------------------------
+require __DIR__ . '/cloudflare-teste.php';   // conferir como visitante + endereço próprio pelo Cloudflare (servidor de mentira)
+
+// ------------------------------------------------------------------------------------------------
 limpar($RAIZ);
 echo "\nRESULTADO: $OK ok, " . count($FALHAS) . " falha(s)\n"; foreach ($FALHAS as $f) echo "  - $f\n";
 exit($FALHAS ? 1 : 0);

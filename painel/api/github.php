@@ -136,9 +136,15 @@ function rota_github(string $acao, array $entrada, string $EU): never {
         $r = publicar_do_repo($n, $EU); registrar_deploy($n, $r[0], $r[1], $r[2] ?? '');
         registrar_acesso($EU, $r[0], "publicou $repo no site $n");
         if (!$r[0]) erro($r[1]);
-        // já deixa o site aberto na internet em https://DOMINIO/NOME/ (o padrão da tela; dá para desmarcar)
-        $url = publico_do_site($n); $avisoPub = null;
-        if (!$url && !empty($entrada['publico'])) { [$okP, $u] = publico_abrir($n, $n, $EU); if ($okP) $url = $u; else $avisoPub = $u; }
+        // Endereço do site. Com a chave do Cloudflare: um endereço PRÓPRIO, na raiz (https://NOME.dominio/), que serve qualquer tipo
+        // de projeto. Sem ela: o caminho do painel (https://dominio/NOME/), onde apps que usam "/login" ou "/api" fixos dão 404.
+        $url = null; $avisoPub = null; $host = site_host($n);
+        if (!$host && cf_ligado()) { [$host, $avisoPub] = cf_host_para_site($n, $n); if ($host) site_host_gravar($n, $host); }
+        if ($host) $url = "https://$host/";
+        else {
+            $url = publico_do_site($n);
+            if (!$url && !empty($entrada['publico'])) { [$okP, $u] = publico_abrir($n, $n, $EU); if ($okP) $url = $u; else $avisoPub = $u; }
+        }
         if ($novo && !isset($r[3])) for ($i = 0; $i < 30 && !porta_aberta((int)(listar_confs()[$n]['porta'] ?? 0)); $i++) usleep(200000);
         resposta(['ok' => true, 'site' => $n, 'novo' => $novo, 'pasta' => $pasta, 'sincronizado' => $cfg['hook_id'] !== null,
                   'fase' => isset($r[3]) ? 'montando' : 'publicado', 'envio' => $r[3] ?? null, 'url' => $url, 'aviso_publico' => $avisoPub,

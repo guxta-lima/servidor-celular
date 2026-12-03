@@ -88,3 +88,21 @@ para quem está no mesmo Wi-Fi. O firewall da rede local (Segurança) continua v
 A qualquer momento, pelo menu **Acesso**. Se você estiver acessando **de fora**, a conexão cai por alguns segundos
 durante a troca. Se o novo caminho não funcionar, entre pela rede local para corrigir. No terminal: `acesso status` e
 `acesso aplicar`.
+
+## Endereço próprio para cada site (Cloudflare com chave de API)
+
+Sem a chave, os sites abrem **dentro** do endereço do painel (`painel.dominio/nome/`). Apps que usam caminhos fixos
+(`/login`, `/api`, `/static`: Spring Boot, Next, React com rotas) redirecionam para fora dessa subpasta e o nginx responde
+**"404 Not Found"**. Com a chave, cada site ganha um endereço **na raiz** (`nome.dominio`), que serve qualquer tipo de projeto.
+
+1. No Cloudflare: **perfil → API Tokens → Create Token → Create Custom Token**.
+2. Permissões: **Account · Cloudflare Tunnel · Edit** e **Zone · DNS · Edit**. Zone Resources: *Include · Specific zone · seu domínio*.
+3. Cole a chave no painel: **Acesso → Cloudflare → passo 6**. O painel confere antes de guardar.
+
+A partir daí, ao publicar um site (do GitHub, do envio inteligente ou criando), o painel cria sozinho a **rota no túnel** deste aparelho e o
+**registro de DNS** (CNAME para o túnel). Nunca toma um nome que já aponta para outra coisa: se `loja.dominio` já é de outro aparelho ou site, usa
+`loja-aparelho.dominio`. Ao excluir o site, tira a rota e o DNS. A chave fica em `~/.config/servidor-celular.env` (0600).
+
+Depois de publicar, o painel **abre o site como um visitante** antes de dizer "está no ar" (`site_verificar`) e mostra o motivo quando não abre
+(página inicial 404, app redirecionando para fora do endereço, app Java ainda iniciando, erro 500).
+

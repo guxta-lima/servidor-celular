@@ -28,6 +28,7 @@ require __DIR__ . '/mestre.php';
 require __DIR__ . '/rede.php';
 require __DIR__ . '/vigia.php';
 require __DIR__ . '/acesso.php';
+require __DIR__ . '/cloudflare.php';
 require __DIR__ . '/manutencao.php';
 require __DIR__ . '/envio.php';
 require __DIR__ . '/java-banco.php';
@@ -662,6 +663,7 @@ if (in_array($acao, ['comp_listar', 'comp_criar', 'comp_revogar', 'site_exportar
 if (str_starts_with($acao, 'mestre_')) rota_mestre($acao, $entrada, $EU, $PAPEL);
 if (str_starts_with($acao, 'rede_')) rota_rede($acao, $entrada, $EU, $PAPEL);
 if (str_starts_with($acao, 'acesso_')) rota_acesso($acao, $entrada, $EU, $PAPEL);
+if (str_starts_with($acao, 'cf_') || $acao === 'site_verificar') rota_cf($acao, $entrada, $EU, $PAPEL);
 if (preg_match('/^((backup|atualizar|avisos|totp)_|app_android$)/', $acao)) rota_manutencao($acao, $entrada, $EU, $PAPEL, $metodo);
 if (str_starts_with($acao, 'envio_')) rota_envio($acao, $entrada, $EU);
 if (in_array($acao, ['alertas', 'alertas_lidos', 'alertas_vigiar', 'alertas_seguranca'], true)) rota_alertas($acao, $entrada, $EU);
@@ -749,7 +751,8 @@ case 'sites': {
         $java = java_info($n);
         $tipo = $java ? 'java' : (is_file($s['root'] . '/index.php') || ($s['docroot'] !== '' && is_file($s['root'] . "/{$s['docroot']}/index.php")) ? 'php' : 'estatico');
         $pub = null; foreach (publicos() as $sl => $pp) if ($pp['site'] === $n) { $pub = URL_EXTERNA . "/$sl/"; break; }
-        $lista[] = ['nome' => $n, 'publico' => $pub, 'porta' => $s['porta'], 'online' => $java ? $java['pronto'] : porta_aberta($s['porta']), 'kb' => (int)$du, 'arquivos' => $arqs,
+        if (!empty($meta[$n]['host'])) $pub = 'https://' . $meta[$n]['host'] . '/';   // endereço próprio (Cloudflare) tem prioridade
+        $lista[] = ['nome' => $n, 'publico' => $pub, 'host' => $meta[$n]['host'] ?? null, 'porta' => $s['porta'], 'online' => $java ? $java['pronto'] : porta_aberta($s['porta']), 'kb' => (int)$du, 'arquivos' => $arqs,
             'tipo' => $tipo, 'php' => $tipo === 'php', 'java' => $java, 'git' => $g ? ['hash' => $g[0], 'msg' => $g[1] ?? '', 'quando' => $g[2] ?? ''] : null,
             'desc' => $meta[$n]['desc'] ?? '', 'criado' => $meta[$n]['criado'] ?? null, 'cor' => $meta[$n]['cor'] ?? null,
             'repo' => isset($deps[$n]['url']) ? ['url' => $deps[$n]['url'], 'branch' => $deps[$n]['branch'], 'auto' => !empty($deps[$n]['webhook']), 'ultimo' => $deps[$n]['ultimo'] ?? null] : null];
@@ -792,6 +795,7 @@ case 'site_excluir': {
     if (!isset(listar_confs()[$n]) || ($entrada['confirmar'] ?? '') !== $n) erro('Confirmação inválida.');
     $root = listar_confs()[$n]['root'];
     if (!str_starts_with($root, HOME_DIR . '/sites/')) erro('Pasta fora do local esperado; exclusão recusada.');
+    if ($h = site_host($n)) cf_host_remover($h);   // tira a rota e o DNS do endereço próprio no Cloudflare
     if (is_file("$root/java.env")) rodar_args(['java-app', 'stop', $n], 30);
     @unlink(SITES_CONF . "/$n.conf");
     rm_rf($root, HOME_DIR . "/repos/$n.git", DEPLOYS . "/$n", VERSOES . "/$n", VERSOES . "/$n.lock");

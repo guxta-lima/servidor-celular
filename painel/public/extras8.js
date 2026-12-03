@@ -139,17 +139,54 @@ function githubAcompanhar(r, alvo, repo) {
   passo();
 }
 
-function githubPronto(r, alvo, msgFinal) {
-  const url = r.url || `/s/${r.site}/`;
-  githubTela(`✅ ${esc(r.site)} está no ar`, `
-    <p style="margin:0"><a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener">abrir o site</a></p>
-    <p class="mono sel" style="margin:0">${esc(r.url || location.origin + url)}</p>
-    ${r.url ? '' : '<p class="hint" style="margin:0">Este endereço só abre para quem está logado no painel. Para abrir a todos, use <b>endereço público</b> na aba do site.</p>'}
-    ${r.aviso_publico ? `<p class="hint" style="margin:0">⚠ Não deu para abrir o endereço público: ${esc(r.aviso_publico)}</p>` : ''}
+// Só diz "no ar" depois de abrir o site como um visitante abriria. Java leva 1-2 min para subir: espera e repete.
+async function githubPronto(r, alvo, msgFinal) {
+  const ini = Date.now(); let v = null;
+  const olhar = async () => {
+    try { v = await api('site_verificar', { query: `&nome=${encodeURIComponent(r.site)}` }); } catch (x) { v = { estado: 'erro', msg: x.message }; }
+  };
+  const passo = async () => {
+    if (!ghAberta()) return;
+    await olhar();
+    if (v.estado === 'iniciando' && Date.now() - ini < 4 * 60000) {
+      githubTela(`⏳ ${esc(r.site)}: o app está iniciando`, `<p>${esc(v.msg)}</p><p class="hint">Conferindo a cada poucos segundos…</p>`);
+      return setTimeout(passo, 5000);
+    }
+    githubResultado(r, v, alvo, msgFinal);
+  };
+  githubTela(`🔎 Conferindo ${esc(r.site)}`, '<p>Abrindo o site como um visitante abriria…</p>');
+  passo();
+}
+
+function githubResultado(r, v, alvo, msgFinal) {
+  const url = v.host ? `https://${v.host}/` : (r.url || `/s/${r.site}/`);
+  const ok = v.estado === 'no_ar';
+  githubTela(ok ? `✅ ${esc(r.site)} está no ar` : v.estado === 'fora' ? `⚠ ${esc(r.site)} foi publicado, mas não abre direito` : `❌ ${esc(r.site)}: publicado, mas o site não abre`, `
+    ${ok ? `<p style="margin:0"><a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener">abrir o site</a></p>
+           <p class="mono sel" style="margin:0">${esc(url.startsWith('http') ? url : location.origin + url)}</p>`
+         : `<p style="margin:0">${esc(v.msg || '')}</p>${v.onde ? `<p class="hint" style="margin:0">Parou em: <span class="mono">${esc(v.onde)}</span> (HTTP ${v.codigo})</p>` : ''}`}
+    ${v.estado === 'fora' && !v.host ? '<div class="acts-row" id="gh-acoes-cf"></div>' : ''}
+    ${r.aviso_publico ? `<p class="hint" style="margin:0">⚠ ${esc(r.aviso_publico)}</p>` : ''}
     <p class="hint" style="margin:0">${r.sincronizado ? '🔄 Sincronizado: cada push na branch atualiza o site sozinho.' : '⚠ ' + esc((r.msg || '').split(' · ').pop())}</p>
     ${msgFinal ? `<p class="hint" style="margin:0">${esc(msgFinal)}</p>` : ''}
     <div class="acts-row"><button class="btn" id="gh-ver">abrir no painel</button><button class="btn" id="gh-outro">publicar outro</button></div>`);
   carregarSites();
+  if ($('#gh-acoes-cf')) {   // o app precisa de endereço próprio: se a chave do Cloudflare já existe, cria agora; senão, leva para Acesso
+    api('cf_estado').then(c => {
+      const el = $('#gh-acoes-cf'); if (!el) return;
+      if (c.tem_chave) {
+        el.innerHTML = '<button class="btn btn-primary" id="gh-host">criar endereço próprio para este site</button>';
+        $('#gh-host').onclick = async e => {
+          e.target.disabled = true; e.target.textContent = 'criando…';
+          try { const h = await post('cf_site_endereco', { nome: r.site }); toast('endereço criado: ' + h.host); r.url = h.url; githubPronto(r, alvo, msgFinal); }
+          catch (x) { toast(x.message, 'err'); e.target.disabled = false; e.target.textContent = 'criar endereço próprio para este site'; }
+        };
+      } else {
+        el.innerHTML = '<button class="btn btn-primary" id="gh-chave">configurar a chave do Cloudflare (1 vez)</button>';
+        $('#gh-chave').onclick = () => { fechar(); acessoEscolha = 'cloudflare'; location.hash = '#acesso'; irPara('acesso'); };
+      }
+    }).catch(() => {});
+  }
   $('#gh-ver').onclick = async () => { fechar(); await carregarSites(); abrirSite(r.site, 'publicar'); };
   $('#gh-outro').onclick = () => githubLista(alvo);
 }

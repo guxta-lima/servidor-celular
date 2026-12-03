@@ -72,8 +72,8 @@ function carregarAcessoPassos() {
         ${passo(4, 'Diga ao Cloudflare para onde mandar o tráfego', `<p>Ainda no túnel, aba <b>Public Hostname</b> (Rotas) → <b>Add a public hostname</b>:</p>
           <ul class="kv"><li><span>Subdomain</span><b class="mono">painel</b></li><li><span>Domain</span><b class="mono">seu domínio</b></li>
             <li><span>Service</span><b class="mono">HTTP</b> · <b class="mono">localhost:${a.local.porta}</b></li></ul>
-          <p class="c-muted">Os sites aparecem em <code>painel.seudominio/palavra</code> (endereço público de cada site). Se quiser um site num subdomínio próprio,
-            adicione outro hostname apontando para <code>localhost:PORTA-DO-SITE</code> (ex.: 8081).</p>`)}
+          <p class="c-muted">Os sites aparecem em <code>painel.seudominio/palavra</code>. Para que <b>cada site tenha o próprio endereço</b> (<code>nome.seudominio</code>,
+            que serve qualquer tipo de projeto, até os que usam caminhos como <code>/login</code>), use a chave de API do passo 6: o painel cria tudo sozinho.</p>`)}
         ${passo(5, 'Cole aqui e conecte', `<form id="f-acesso" class="grid" style="gap:10px;margin-top:6px">
             <label class="field">endereço do painel (o hostname do passo 4)<input name="dominio" value="${esc(a.cf.dominio || (a.modo === 'cloudflare' ? dom : ''))}" placeholder="painel.seudominio.com.br" required spellcheck="false"></label>
             ${a.vps.host ? `<label class="toggle"><input type="checkbox" name="junto" ${a.cf.junto || a.modo === 'vps' ? 'checked' : ''}><i></i>manter a VPS ligada também (os dois juntos)</label>
@@ -81,6 +81,7 @@ function carregarAcessoPassos() {
             <label class="field">token do túnel ${a.cf.tem_token ? '<span class="c-ok">(já salvo — deixe vazio para manter)</span>' : ''}<textarea name="cf_token" rows="3" placeholder="eyJhIjoi… (ou o comando inteiro do Cloudflare)" spellcheck="false"></textarea></label>
             <div class="acts-row"><button class="btn btn-primary">salvar e conectar</button><button type="button" class="btn" id="acesso-testar">testar</button></div>
             <div class="hint" id="acesso-res"></div></form>`)}
+        ${passo(6, 'Endereço próprio para cada site (recomendado)', `<div id="cf-chave"><p class="c-muted">carregando…</p></div>`)}
       </ol>
       <p class="c-muted">O celular conecta sozinho ao servidor do Cloudflare mais próximo — sem VPS, sem abrir porta no roteador. Versão do cloudflared no celular: ${esc(a.cf.versao || 'será instalada')}.</p>`;
   }
@@ -143,6 +144,7 @@ tunel-hub adicionar ${nomeCel} ${D} "${chave}"`;
             <div class="hint" id="acesso-res"></div></form>`)}
       </ol>`;
   }
+  if (m === 'cloudflare') cfChaveTela();
   const f = $('#f-acesso');
   if (f) f.onsubmit = async e => {
     e.preventDefault();
@@ -158,6 +160,41 @@ tunel-hub adicionar ${nomeCel} ${D} "${chave}"`;
       $('#acesso-res').innerHTML = [r.dns, r.vps, `túnel agora: ${r.estado.modo} · ${r.estado.on ? 'conectado ✔' : esc(r.estado.detalhe)}`].filter(Boolean).map(esc).join('<br>');
     } catch (x) { $('#acesso-res').textContent = x.message; }
   });
+}
+
+// Passo 6 do Cloudflare: a chave de API deixa o painel criar sozinho o endereço (NOME.dominio) de cada site que você publica.
+async function cfChaveTela() {
+  const el = $('#cf-chave'); if (!el) return;
+  let c; try { c = await api('cf_estado'); } catch (x) { el.innerHTML = `<p class="hint">⚠ ${esc(x.message)}</p>`; return; }
+  if (!c.tunel) { el.innerHTML = '<p class="c-muted">Conecte o túnel (passo 5) e volte aqui.</p>'; return; }
+  const sites = Object.entries(c.hosts || {});
+  if (c.tem_chave) {
+    el.innerHTML = `<p class="c-ok">✔ Chave configurada${c.zona ? ` para <b>${esc(c.zona)}</b>` : ''}: cada site publicado ganha o endereço <b class="mono">nome.${esc(c.zona || 'seudominio')}</b> sozinho.</p>
+      ${sites.length ? `<ul class="kv">${sites.map(([n, h]) => `<li><span>${esc(n)}</span><a class="mono" href="https://${esc(h)}/" target="_blank" rel="noopener">${esc(h)}</a></li>`).join('')}</ul>` : ''}
+      ${pode('admin') ? '<div class="acts-row"><button class="btn btn-sm" id="cf-tirar">remover a chave</button></div>' : ''}`;
+    $('#cf-tirar')?.addEventListener('click', async () => {
+      if (!confirm('Remover a chave? Os endereços já criados continuam funcionando; os próximos sites voltam a abrir só dentro do painel.')) return;
+      try { toast((await post('cf_chave', { chave: '' })).msg); cfChaveTela(); } catch (x) { toast(x.message, 'err'); }
+    });
+    return;
+  }
+  el.innerHTML = `
+    <p>Sem a chave, os sites abrem dentro do endereço do painel (<code>${esc(c.dominio || 'painel.seudominio')}/nome/</code>) e <b>apps que usam caminhos como <code>/login</code>
+      ou <code>/api</code> (Spring, Next, React com rotas) dão 404</b>. Com a chave, cada site ganha o próprio endereço, e funciona qualquer tipo de projeto.</p>
+    <ol class="c-muted" style="margin:8px 0 12px 18px">
+      <li>No Cloudflare: <b>perfil</b> (canto superior direito) → <b>API Tokens</b> → <b>Create Token</b> → <b>Create Custom Token</b>.</li>
+      <li>Permissões (duas linhas): <b>Account · Cloudflare Tunnel · Edit</b> e <b>Zone · DNS · Edit</b>.</li>
+      <li>Zone Resources: <b>Include · Specific zone · ${esc(c.dominio ? c.dominio.split('.').slice(1).join('.') : 'seu domínio')}</b>. Crie e copie a chave (ela só aparece uma vez).</li>
+    </ol>
+    <form id="f-cf" class="grid" style="gap:10px">
+      <label class="field">chave da API do Cloudflare<input name="chave" type="password" autocomplete="off" spellcheck="false" placeholder="cole a chave aqui" required></label>
+      <div class="acts-row"><button class="btn btn-primary">salvar chave</button></div><div class="hint" id="cf-res"></div>
+    </form>`;
+  $('#f-cf').onsubmit = async e => {
+    e.preventDefault(); const b = $('button', e.target); b.disabled = true; $('#cf-res').textContent = 'conferindo a chave…';
+    try { const r = await post('cf_chave', { chave: e.target.chave.value.trim() }); toast(r.msg); cfChaveTela(); }
+    catch (x) { $('#cf-res').textContent = '⚠ ' + x.message; b.disabled = false; }
+  };
 }
 
 // entra no menu como "Acesso"
