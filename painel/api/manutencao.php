@@ -10,7 +10,7 @@ const AVISOS_CFG = DATA . '/avisos.json';
 // config.env (REPO_GITHUB=...). Padrão: o projeto original.
 define('REPO_GITHUB', preg_match('~^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$~', cfg('REPO_GITHUB', '')) ? cfg('REPO_GITHUB') : 'guxta-lima/servidor-celular');
 // Versão deste código. Sobe junto com cada versão publicada (tag vX.Y.Z no GitHub).
-const VERSAO_SERVIDOR = '2.8.7';
+const VERSAO_SERVIDOR = '2.8.8';
 
 // =====================================================================================================
 // Backups (o trabalho pesado é do script celular/bin/backup; aqui é agenda, lista e download)
