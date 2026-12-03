@@ -65,6 +65,25 @@ function valor_parecido(?string $v, int $max): string {
     return substr($o, 0, max(1, $max ?: strlen($o)));
 }
 
+// Procura no código do site (fonte do deploy e arquivos do site) o texto que marca o administrador: "ADMIN", "ROLE_ADMIN"...
+// Vale para Java/Kotlin, PHP, JS/TS, Python, C#. Devolve o mais usado, ou null.
+function papel_admin_no_codigo(string $n): ?string {
+    $conta = []; $vistos = 0;
+    foreach ([HOME_DIR . "/deploys/$n", HOME_DIR . "/sites/$n"] as $raiz) {
+        if (!is_dir($raiz)) continue;
+        $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(new RecursiveDirectoryIterator($raiz, FilesystemIterator::SKIP_DOTS),
+            fn($f) => !in_array($f->getFilename(), ['node_modules', '.git', 'target', 'build', 'vendor', 'logs', 'dist'], true)));
+        foreach ($it as $f) {
+            if (!$f->isFile() || $f->getSize() > 400000 || !preg_match('/\.(java|kt|php|js|ts|py|cs|rb|go)$/i', $f->getFilename())) continue;
+            if (++$vistos > 600) break 2;
+            if (preg_match_all('/["\']((?:ROLE_)?(?:ADMIN(?:ISTRADOR)?|MASTER|ROOT|SUPER_?ADMIN|GESTOR))["\']/i', (string)file_get_contents($f->getPathname()), $m))
+                foreach ($m[1] as $v) $conta[$v] = ($conta[$v] ?? 0) + 1;
+        }
+    }
+    if (!$conta) return null;
+    arsort($conta); return (string)array_key_first($conta);
+}
+
 function aplicar_mestre(string $n, ?string $antigo = null): array {
     try { return aplicar_mestre_($n, $antigo); }
     catch (Throwable $e) { return ['ok' => false, 'msg' => 'Falhou: ' . $e->getMessage()]; }
@@ -87,6 +106,9 @@ function aplicar_mestre_(string $n, ?string $antigo): array {
         $colP = current(array_filter($u['cs'], fn($c) => $c['c'] === $u['papel']));
         if (preg_match_all("/'([^']*)'/", (string)$colP['ct'], $en) && str_starts_with($colP['ct'], 'enum')) $vals = array_merge($en[1], $vals);
         $papelValor = current(array_filter($vals, fn($v) => preg_match('/admin|adm|master|root|super/i', $v))) ?: null;
+        // tabela vazia (app novo): o valor de administrador vem do código do site; por último, "ADMIN" (coluna de texto)
+        if ($papelValor === null) $papelValor = papel_admin_no_codigo($n);
+        if ($papelValor === null && in_array($colP['d'], ['varchar', 'char', 'text', 'enum'], true)) $papelValor = 'ADMIN';
     }
     $r = $db->query("SELECT 1 FROM $T WHERE $L = " . q($db, $m['login']) . ' LIMIT 1'); $existe = $r ? $r->num_rows : 0;
     if (!$existe && $antigo && $antigo !== $m['login']) {
