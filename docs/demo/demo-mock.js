@@ -47,6 +47,7 @@
       const on = !!(S.svc[x.id] && S.svc[x.id].on);
       if (x.id !== 'tunel') return Object.assign(x, { on });
       if (et.acesso.modo === 'local') return Object.assign(x, { nome: 'Acesso de fora', desc: 'só rede local (sem túnel)', on: true });
+      if (et.acesso.modo === 'rapido') return Object.assign(x, { nome: 'Acesso rápido', desc: on ? 'acesso externo · endereço temporário' : 'acesso externo · desligado', on });
       if (et.acesso.modo === 'cloudflare') return Object.assign(x, { nome: 'Túnel Cloudflare', desc: on ? 'acesso externo · conectado' : 'acesso externo · desligado', on });
       return Object.assign(x, { nome: 'Túnel VPS', desc: on ? 'acesso externo · rota principal (2222)' : 'acesso externo · sem conexão', on });
     });
@@ -868,8 +869,8 @@
       return { ok: true, dns: dom ? `${dom} aponta para ${host}` : 'informe o endereço do painel', vps: `a VPS ${host} responde na porta ${b.porta || 2222} ✔`, estado: et };
     },
     acesso_salvar: ({ b }) => {
-      const modo = String(b.modo || ''); if (!['local', 'vps', 'cloudflare'].includes(modo)) erro('Modo inválido.');
-      const dom = String(b.dominio || '').trim().toLowerCase();
+      const modo = String(b.modo || ''); if (!['local', 'rapido', 'vps', 'cloudflare'].includes(modo)) erro('Modo inválido.');
+      const dom = modo === 'rapido' ? 'exemplo-sorteado-pelo-cloudflare.trycloudflare.com' : String(b.dominio || '').trim().toLowerCase();
       if (modo !== 'local' && !/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(dom)) erro('Informe o domínio do painel (ex.: painel.seudominio.com.br).');
       if (modo === 'vps') {
         const host = String(b.host || '').trim(); if (!/^[A-Za-z0-9.:-]{3,100}$/.test(host)) erro('Informe o IP (ou nome) da VPS.');
@@ -887,7 +888,7 @@
       if (E.ligado('tunel')) { E.agendar('tunel', 300, false); E.tunelDesceu(t + 200, false); }
       if (modo !== 'local') { E.agendar('tunel', 3500, true); E.tunelSubiu(t + 1500); } else E.tunelSubiu(t + 400);
       E.registrar(true, `acesso de fora: ${antes} → ${modo}`);
-      return { ok: true, msg: { local: 'Modo só rede local: túneis desligados.', vps: 'Túnel da VPS ligando…', cloudflare: 'Túnel do Cloudflare ligando…' }[modo] };
+      return { ok: true, msg: { local: 'Modo só rede local: túneis desligados.', rapido: 'Pedindo um endereço ao Cloudflare…', vps: 'Túnel da VPS ligando…', cloudflare: 'Túnel do Cloudflare ligando…' }[modo] };
     },    // ---- manutenção (backups, atualizar, avisos, duas etapas) ----
     backup_info: () => {
       const M = S.manut || (S.manut = { cfg: { ligado: true, hora: 3, manter: 7 }, lista: [0, 1, 2].map(d => { const t = new Date(Date.now() - d * 864e5); t.setHours(3, 0, 12, 0);

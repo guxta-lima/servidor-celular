@@ -28,7 +28,7 @@ function env_gravar(string $f, array $novos, bool $ini = false): void {
 
 function acesso_modo(): string {
     $e = env_ler(ENV_TUNEL); $m = $e['MODO_ACESSO'] ?? '';
-    return in_array($m, ['local', 'vps', 'cloudflare'], true) ? $m : (!empty($e['VPS_HOST']) ? 'vps' : 'local');
+    return in_array($m, ['local', 'rapido', 'vps', 'cloudflare'], true) ? $m : (!empty($e['VPS_HOST']) ? 'vps' : 'local');
 }
 // Estado do acesso de fora no modo atual (usado no status do painel e pelo vigia)
 function acesso_estado(): array {
@@ -38,7 +38,7 @@ function acesso_estado(): array {
         if (cf_junto()) $r['cf'] = cf_estado();   // Cloudflare ligado junto com a VPS (2 caminhos de fora)
         return $r;
     }
-    if ($modo === 'cloudflare') return ['modo' => 'cloudflare'] + cf_estado();
+    if ($modo === 'cloudflare' || $modo === 'rapido') return ['modo' => $modo] + cf_estado();
     return ['modo' => 'local', 'on' => true, 'detalhe' => 'só rede local', 'caiu' => 0, 'ligado' => true];
 }
 function cf_estado(): array {
@@ -79,10 +79,11 @@ function rota_acesso(string $acao, array $entrada, string $EU, string $PAPEL): n
     }
     if ($acao === 'acesso_salvar') {
         $modo = (string)($entrada['modo'] ?? '');
-        if (!in_array($modo, ['local', 'vps', 'cloudflare'], true)) erro('Modo inválido.');
+        if (!in_array($modo, ['local', 'rapido', 'vps', 'cloudflare'], true)) erro('Modo inválido.');
         $dom = strtolower(trim((string)($entrada['dominio'] ?? '')));
         $dom = preg_replace('~^https?://|/.*$~', '', $dom);
-        if ($modo !== 'local' && !preg_match('/^([a-z0-9-]+\.)+[a-z]{2,}$/', $dom)) erro('Informe o domínio do painel (ex.: painel.seudominio.com.br).');
+        if ($modo === 'rapido') $dom = '';   // o endereço é sorteado; o domínio salvo fica guardado para quem voltar
+        elseif ($modo !== 'local' && !preg_match('/^([a-z0-9-]+\.)+[a-z]{2,}$/', $dom)) erro('Informe o domínio do painel (ex.: painel.seudominio.com.br).');
         $novo = ['MODO_ACESSO' => $modo];
         if ($modo === 'vps') {
             $host = trim((string)($entrada['host'] ?? ''));
@@ -105,12 +106,12 @@ function rota_acesso(string $acao, array $entrada, string $EU, string $PAPEL): n
             $junto = !empty($entrada['junto']) && !empty($e['VPS_HOST']);
             $novo['CF_JUNTO'] = $junto ? '1' : '0';
             if ($junto) { $novo['MODO_ACESSO'] = 'vps'; $dom = ''; $modo = 'junto'; }
-        } elseif ($modo === 'local') $novo['CF_JUNTO'] = '0';
+        } elseif ($modo === 'local' || $modo === 'rapido') $novo['CF_JUNTO'] = '0';
         env_gravar(ENV_TUNEL, $novo);
         if ($dom) { env_gravar(HOME_DIR . '/painel/config.env', ['DOMINIO' => $dom], true); }
         registrar_acesso($EU, true, "acesso de fora: modo $modo" . ($dom ? " ($dom)" : ''));
         rodar_solto('acesso aplicar'); // solto: trocar o túnel pode derrubar esta própria conexão
-        resposta(['ok' => true, 'msg' => ['local' => 'Modo só rede local: túneis desligados.', 'vps' => 'Túnel da VPS ligando…', 'cloudflare' => 'Túnel do Cloudflare ligando…', 'junto' => 'Cloudflare ligando junto com a VPS…'][$modo]]);
+        resposta(['ok' => true, 'msg' => ['local' => 'Modo só rede local: túneis desligados.', 'rapido' => 'Pedindo um endereço ao Cloudflare…', 'vps' => 'Túnel da VPS ligando…', 'cloudflare' => 'Túnel do Cloudflare ligando…', 'junto' => 'Cloudflare ligando junto com a VPS…'][$modo]]);
     }
     erro('ação desconhecida', 404);
 }

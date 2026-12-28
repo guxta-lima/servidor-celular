@@ -310,7 +310,7 @@ article h2{font-size:1.3rem}
   const vpsHost = () => (S.acesso.vps && S.acesso.vps.host) || '203.0.113.10';
   function tunelSubiu(t) {
     if (S.acesso.modo === 'local') { tn(t, 'acesso: modo só rede local, nenhum túnel ligado'); return; }
-    if (S.acesso.modo === 'cloudflare') { tn(t, 'tunel-cf: iniciando cloudflared'); tn(t + 1800, 'tunel-cf: Registered tunnel connection connIndex=0 location=gru01 protocol=quic'); return; }
+    if (['cloudflare', 'rapido'].includes(S.acesso.modo)) { tn(t, 'tunel-cf: iniciando cloudflared'); tn(t + 1800, 'tunel-cf: Registered tunnel connection connIndex=0 location=gru01 protocol=quic'); return; }
     tn(t, `tunel-vps: conectando a ${vpsHost()}:${(S.acesso.vps && S.acesso.vps.porta) || 2222} (rota principal)`);
     tn(t + 1900, 'tunel-vps: conectado; portas publicadas: 8090 → VPS'); S.ultimoKeepalive = t + 1900;
   }
@@ -437,7 +437,7 @@ article h2{font-size:1.3rem}
     const tu = S.svc.tunel;
     if (S.acesso.modo !== 'local' && tu && !tu.on && !S.transicao.tunel) {
       if (S.parados.tunel) add('parado:tunel', 'info', 'Túnel parado por você', 'Ninguém de fora acessa o painel nem os sites.');
-      else add('tunel', 'critico', S.acesso.modo === 'cloudflare' ? 'Túnel do Cloudflare desligado' : 'Túnel até a VPS desligado', 'Já tentei religar há pouco.');
+      else add('tunel', 'critico', ['cloudflare', 'rapido'].includes(S.acesso.modo) ? 'Túnel do Cloudflare desligado' : 'Túnel até a VPS desligado', 'Já tentei religar há pouco.');
     }
     S.sites.forEach(s => { if (s.java && s.java.caiu) add('java:' + s.nome, 'critico', `App Java ${s.nome} caiu`, 'Já tentei religar há pouco; veja os logs do app.'); });
     const temp = tempAtual(); if (temp >= 45) add('temperatura', 'aviso', `Celular esquentando (${temp} °C)`, '');
@@ -494,7 +494,7 @@ article h2{font-size:1.3rem}
     if (ligado('nginx')) { const n = Math.random() < 0.45 ? 0 : Math.random() < 0.75 ? 1 : 2; for (let i = 0; i < n; i++) acessoFicticio(t - inteiro(0, 1900)); }
     if (ligado('php') && Math.random() < 0.01) ph(t, 'WARNING', `[pool www] child ${S.pid.php + inteiro(2, 30)} said into stderr: "PHP Notice:  Undefined index: pagina in ${HOME}/sites/blog/index.php on line 14"`);
     if (ligado('mariadb') && Math.random() < 0.005) mr(t, 'Warning', `Aborted connection ${inteiro(30, 400)} to db: '${sorteia(['loja', 'blog', 'api_spring'])}' user: 'dev' host: 'localhost' (Got timeout reading communication packets)`);
-    if (S.acesso.modo !== 'local' && ligado('tunel') && t - S.ultimoKeepalive > 60e3) { tn(t, S.acesso.modo === 'cloudflare' ? 'tunel-cf: conexão ativa (gru01)' : `tunel-vps: ativo (keepalive ${inteiro(28, 61)} ms)`); S.ultimoKeepalive = t; }
+    if (S.acesso.modo !== 'local' && ligado('tunel') && t - S.ultimoKeepalive > 60e3) { tn(t, ['cloudflare', 'rapido'].includes(S.acesso.modo) ? 'tunel-cf: conexão ativa (gru01)' : `tunel-vps: ativo (keepalive ${inteiro(28, 61)} ms)`); S.ultimoKeepalive = t; }
     S.links.forEach(l => { if (Math.random() < 0.02 && (!l.expira || l.expira > seg())) { l.acessos = (l.acessos || 0) + 1; l.ultimo = agoraISO(); } });
     if (t >= S.proxAlerta) proximoAcontecimento();
     if (!S.ultimaVigiaMs || t - S.ultimaVigiaMs > 5e3) vigiar();

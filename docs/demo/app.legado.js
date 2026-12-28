@@ -228,7 +228,7 @@ function avisoTunel(s) {
   let msg = "";
   const ac = s.acesso || { modo: "vps" };
   if (ac.modo === "local") msg = "";
-  else if (ac.modo === "cloudflare") {
+  else if (ac.modo === "cloudflare" || ac.modo === "rapido") {
     if (!ac.on) msg = ac.ligado ? "\u26A0 Conectando ao Cloudflare\u2026 (sem internet ou Wi-Fi com p\xE1gina de login?)" : "\u26A0 T\xFAnel do Cloudflare desligado: o painel n\xE3o abre de fora.";
   } else if (!t.on) msg = t.modo === "parado" ? "\u26A0 T\xFAnel desligado: o painel n\xE3o abre de fora." : `\u26A0 T\xFAnel caiu${t.caiu ? " \xE0s " + new Date(t.caiu * 1e3).toLocaleTimeString("pt-BR") : ""}: tentando reconectar (rota principal e reserva). Se o Wi-Fi tiver p\xE1gina de login, fa\xE7a o login no celular.`;
   else if (t.modo === "reserva") msg = "\u2139 Esta rede bloqueia a porta 2222: o acesso de fora est\xE1 usando a rota reserva (HTTPS 443). Funciona normal.";

@@ -7,6 +7,7 @@ define('DOMINIO', 'tablet.exemplo.com.br');
 const PAINEL_PORTA = 1;
 function listar_confs(): array { return ['meusite' => ['porta' => (int)getenv('FALSO_PORTA'), 'root' => '/x']]; }   // o painel de verdade lê o nginx; aqui basta a porta
 function publicos(): array { return []; }
+function rodando(string $padrao): bool { return false; }   // no aparelho, olha os processos (index.php)
 require __DIR__ . '/../../painel/api/acesso.php';       // ENV_TUNEL, env_ler/env_gravar
 require __DIR__ . '/../../painel/api/cloudflare.php';
 
@@ -26,6 +27,13 @@ t('erro 500 não está ok', ($r = $cv('/quebrado'))['ok'] === false && $r['codig
 t('laço de redirecionamento não trava', $cv('/loop')['ok'] === false);
 t('página inicial que leva a uma tela de login (401) conta como abrindo', $cv('/pede-login')['ok'] === true);
 $v = site_verificar('meusite'); t('site_verificar sem endereço próprio e sem caminho público: confere a porta do site', in_array($v['estado'], ['no_ar', 'erro', 'fora'], true) && $v['java'] === false);
+
+secao('Acesso rápido (sem domínio)');
+$end = "$RAIZ/tunel-rapido"; $lerRapido = fn(string $c) => file_put_contents($end, $c) === false ? null
+    : rodar_args([PHP_BINARY, '-r', 'require $argv[1]; echo dominio_rapido($argv[2]);', __DIR__ . '/../../painel/api/config.php', $end])[1];
+t('aceita o endereço sorteado', $lerRapido("nome-sorteado-1.trycloudflare.com\n") === 'nome-sorteado-1.trycloudflare.com');
+t('recusa outro domínio e lixo no arquivo', $lerRapido('trycloudflare.com.outro.com') === '' && $lerRapido('a"b.trycloudflare.com') === '' && $lerRapido('') === '');
+env_gravar(ENV_TUNEL, ['MODO_ACESSO' => 'rapido']); t('o modo rápido é reconhecido', acesso_modo() === 'rapido' && acesso_estado()['modo'] === 'rapido');
 
 secao('Cloudflare: endereço próprio de cada site (API de mentira)');
 $env = HOME_DIR . '/.config/servidor-celular.env'; @mkdir(dirname($env), 0700, true);

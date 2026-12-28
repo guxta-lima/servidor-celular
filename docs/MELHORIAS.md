@@ -61,7 +61,7 @@ Meta: a ferramenta ser a mais completa, eficiente e funcional possível. Para ca
 | Painel do tablet "offline" | Android 14 esconde /proc e a bateria | resolvido (2.5.4) |
 | Bateria sem leitura; modo-bateria achava 100% e fora da tomada | idem | resolvido: Termux:API (2.5.4); o instalador e o Diagnóstico instalam o app (2.6.0) |
 | Tela remota 502 no tablet | droidVNC-NG não instalado | 2.6.0: o Diagnóstico do app do Windows instala e configura. **Falta rodar no tablet** (precisa do cabo e de autorizar o ADB na tela) |
-| `tablet.lab.savix.ia.br` sem DNS | registro não salvo no Registro.br | resolvido em 30/11. O Diagnóstico confere DNS e HTTPS e explica o passo |
+| `tablet.exemplo.com.br` sem DNS | registro não salvo no Registro.br | resolvido em 30/11. O Diagnóstico confere DNS e HTTPS e explica o passo |
 | HTTPS do tablet sem certificado mesmo com o DNS certo | a VPS tentou o certificado antes de o DNS existir e entrou em espera | resolvido em 30/11 com `caddy reload --force`. **Melhoria:** o `tunel-hub` forçar nova tentativa quando o DNS aparecer |
 | Alarme falso de bateria em Android 10+ | vigia lia /sys direto (dava 0%) | resolvido (2.6.0): só alerta com leitura de verdade |
 | Notificações de coisas que se resolvem sozinhas em segundos | vigia avisava na primeira conferida | resolvido (2.6.0): só avisa o que se confirma na conferida seguinte |
