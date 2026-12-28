@@ -7,6 +7,7 @@ define('DOMINIO', 'tablet.exemplo.com.br');
 const PAINEL_PORTA = 1;
 function listar_confs(): array { return ['meusite' => ['porta' => (int)getenv('FALSO_PORTA'), 'root' => '/x']]; }   // o painel de verdade lê o nginx; aqui basta a porta
 function publicos(): array { return []; }
+function rodando(string $padrao): bool { return false; }   // no aparelho, olha os processos (index.php)
 require __DIR__ . '/../../painel/api/acesso.php';       // ENV_TUNEL, env_ler/env_gravar
 require __DIR__ . '/../../painel/api/cloudflare.php';
 
