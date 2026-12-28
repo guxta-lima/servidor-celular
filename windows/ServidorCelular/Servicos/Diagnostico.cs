@@ -461,11 +461,11 @@ public static partial class Diagnostico
                 }
                 catch { }
             }
-            // sem outro servidor com domínio salvo: o domínio "pai" (ex.: lab.savix.ia.br) costuma apontar para a mesma VPS
+            // sem outro servidor com domínio salvo: o domínio "pai" (ex.: lab.exemplo.com.br) costuma apontar para a mesma VPS
             if (ipVps == null && host.Count(c => c == '.') >= 2)
                 try { ipVps = (await Dns.GetHostAddressesAsync(host[(host.IndexOf('.') + 1)..], ct)).FirstOrDefault(i => i.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.ToString(); } catch { }
             var dom = host.Split('.');
-            var raiz = dom.Length >= 3 && dom[^2].Length <= 3 ? string.Join('.', dom[^3..]) : string.Join('.', dom[^2..]);   // ex.: savix.ia.br, exemplo.com
+            var raiz = dom.Length >= 3 && dom[^2].Length <= 3 ? string.Join('.', dom[^3..]) : string.Join('.', dom[^2..]);   // ex.: exemplo.com.br, exemplo.com
             var nome = host.EndsWith("." + raiz) ? host[..^(raiz.Length + 1)] : host;
             itens.Add(new(G, "Domínio (DNS)", EstadoItem.Falha,
                 $"{host} ainda não existe na internet. No site onde o domínio {raiz} foi registrado (ex.: Registro.br), na zona de DNS, crie um registro do tipo A com o nome \"{nome}\" apontando para {(ipVps ?? "o IP da VPS")}" +
