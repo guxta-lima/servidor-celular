@@ -29,7 +29,7 @@ async function carregarAcesso() {
   }
   const a = acessoInfo, admin = st.papel === "admin";
   acessoEscolha = acessoEscolha || a.modo;
-  const NOMEM = { local: "s\xF3 rede local", vps: "VPS pr\xF3pria", cloudflare: "Cloudflare Tunnel" };
+  const NOMEM = { local: "s\xF3 rede local", rapido: "r\xE1pido, sem dom\xEDnio", vps: "VPS pr\xF3pria", cloudflare: "Cloudflare Tunnel" };
   const est = a.estado;
   c.innerHTML = `
     <article class="card">
@@ -39,6 +39,7 @@ async function carregarAcesso() {
       <div class="modos">
         ${[
     ["local", "\u{1F3E0}", "S\xF3 rede local", "Gr\xE1tis, zero configura\xE7\xE3o. S\xF3 funciona para quem est\xE1 no mesmo Wi-Fi do celular.", "Para testar e para uso em casa."],
+    ["rapido", "\u26A1", "R\xE1pido, sem dom\xEDnio", "Gr\xE1tis, sem conta e sem dom\xEDnio. O Cloudflare sorteia um endere\xE7o, que muda quando o celular reinicia.", "Para come\xE7ar agora e mostrar para algu\xE9m."],
     ["cloudflare", "\u2601\uFE0F", "Cloudflare Tunnel", "Gr\xE1tis (s\xF3 o dom\xEDnio \xE9 pago, ~R$ 40/ano). R\xE1pido no Brasil, com prote\xE7\xE3o contra ataques. Precisa de um dom\xEDnio seu com DNS no Cloudflare.", "Recomendado para a maioria."],
     ["vps", "\u{1F5A5}\uFE0F", "VPS pr\xF3pria", "Voc\xEA aluga um servidor (VPS, a partir de ~R$ 25/m\xEAs) que recebe o t\xFAnel do celular. Controle total; precisa de um dom\xEDnio (s\xF3 um registro A).", "Para quem j\xE1 tem VPS ou quer controle total."]
   ].map(([m, ic, t, d, q]) => `<button type="button" class="modo ${acessoEscolha === m ? "on" : ""}" data-modo="${m}"><span class="modo-ic">${ic}</span><b>${t}</b><small>${d}</small><em>${q}</em>${a.modo === m ? '<span class="tag">atual</span>' : ""}</button>`).join("")}
@@ -54,14 +55,25 @@ async function carregarAcesso() {
   if (!admin) $$("#acesso-corpo form button").forEach((b) => b.disabled = true);
 }
 function carregarAcessoPassos() {
-  var _a, _b;
-  const el = $("#acesso-passos"), a = acessoInfo, m = acessoEscolha, dom = a.dominio || "";
+  var _a, _b, _c;
+  const el = $("#acesso-passos"), a = acessoInfo, m = acessoEscolha, dom = a.modo === "rapido" && m !== "rapido" ? "" : a.dominio || "";
   if (m === "local") {
     el.innerHTML = `<header class="card-h"><h2>s\xF3 rede local</h2></header>
       <p>O painel e os sites ficam acess\xEDveis s\xF3 para quem est\xE1 no mesmo Wi-Fi do celular:</p>
       <ul class="kv"><li><span>painel</span><b class="mono sel">http://${esc(a.local.ip || "IP-DO-CELULAR")}:${a.local.porta}</b></li></ul>
       <p class="c-muted">Nenhum t\xFAnel fica ligado (economiza bateria e dados). D\xE1 para trocar de caminho a qualquer momento.</p>
       <form id="f-acesso"><button class="btn btn-primary">usar s\xF3 rede local</button></form>`;
+  }
+  if (m === "rapido") {
+    el.innerHTML = `<header class="card-h"><h2>r\xE1pido, sem dom\xEDnio</h2></header>
+      ${a.modo === "rapido" ? dom && a.estado.on ? `<ul class="kv"><li><span>endere\xE7o de agora</span><a class="mono sel" href="https://${esc(dom)}/" target="_blank" rel="noopener">https://${esc(dom)}</a></li></ul>` : '<p class="c-muted">Esperando o Cloudflare dar o endere\xE7o (leva at\xE9 1 minuto). <button type="button" class="btn btn-sm" id="rapido-ver">ver de novo</button></p>' : ""}
+      <p>Um clique e o servidor ganha um endere\xE7o <code>https://\u2026.trycloudflare.com</code>, que abre de qualquer lugar.</p>
+      <ul><li>O endere\xE7o <b>muda</b> toda vez que o t\xFAnel ou o celular reinicia. O novo aparece aqui e chega pelos seus avisos (Telegram ou ntfy).</li>
+        <li>O Cloudflare oferece isto para testes: <b>sem garantia de ficar no ar</b> e at\xE9 200 pedidos ao mesmo tempo.</li>
+        <li>Quem tiver o endere\xE7o chega na tela de login do painel. Use uma senha forte e o login em duas etapas.</li></ul>
+      <p class="c-muted">Para um endere\xE7o fixo, use o Cloudflare Tunnel com um dom\xEDnio seu.</p>
+      ${a.modo === "rapido" && a.estado.ligado ? "" : '<form id="f-acesso"><button class="btn btn-primary">criar endere\xE7o</button></form>'}`;
+    (_a = $("#rapido-ver")) == null ? void 0 : _a.addEventListener("click", carregarAcesso);
   }
   if (m === "cloudflare") {
     el.innerHTML = `<header class="card-h"><h2>Cloudflare Tunnel \u2014 passo a passo</h2></header>
@@ -90,7 +102,7 @@ function carregarAcessoPassos() {
   }
   if (m === "vps") {
     const D = dom || "painel.seudominio.com.br", cam = a.vps.caminho_ws, chave = a.vps.chave_publica || "ssh-ed25519 \u2026(a chave aparece aqui)\u2026";
-    const nomeCel = String(((_a = st.status) == null ? void 0 : _a.nome) || "celular").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "celular";
+    const nomeCel = String(((_b = st.status) == null ? void 0 : _b.nome) || "celular").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "celular";
     const compose = `# /srv/proxy/compose.yml \u2014 HTTPS (Caddy) + t\xFAnel reserva pela 443
 services:
   caddy:
@@ -163,7 +175,7 @@ tunel-hub adicionar ${nomeCel} ${D} "${chave}"`;
       toast(x.message, "err");
     }
   };
-  (_b = $("#acesso-testar")) == null ? void 0 : _b.addEventListener("click", async () => {
+  (_c = $("#acesso-testar")) == null ? void 0 : _c.addEventListener("click", async () => {
     const d = { modo: m };
     new FormData(f).forEach((v, k) => d[k] = v);
     $("#acesso-res").textContent = "testando\u2026";

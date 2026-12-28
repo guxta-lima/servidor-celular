@@ -257,7 +257,7 @@ if (in_array($_GET['a'] ?? '', ['comp_check', 'comp_info', 'comp_entrar', 'comp_
 // público do servidor e continua achando o aparelho quando ele muda de rede ou de IP. Para quem pergunta de fora vai só
 // o domínio (que já é público); nome do aparelho, versão e IP da rede local só para a própria rede (ou pelo cabo).
 if (($_GET['a'] ?? '') === 'identidade') {
-    $dom = DOMINIO !== 'localhost' ? DOMINIO : null;
+    $dom = DOMINIO !== 'localhost' && !dominio_rapido() ? DOMINIO : null;   // endereço sorteado não serve para reencontrar o aparelho
     resposta(ip_local(ip_cliente())
         ? ['ok' => true, 'nome' => NOME_APARELHO, 'dominio' => $dom, 'versao' => VERSAO_SERVIDOR, 'ip' => rede_atual()['ip'] ?: null]
         : ['ok' => true, 'dominio' => $dom]);
@@ -686,6 +686,7 @@ case 'status': {
     $servTunel = match ($acesso['modo']) {
         'vps' => ['id' => 'tunel', 'nome' => 'Túnel VPS', 'desc' => ['direto' => 'acesso externo · rota principal (2222)', 'reserva' => 'acesso externo · rota reserva (HTTPS 443)'][$tunel['modo']] ?? 'acesso externo · sem conexão', 'on' => $tunel['on']],
         'cloudflare' => ['id' => 'tunel', 'nome' => 'Túnel Cloudflare', 'desc' => $acesso['on'] ? 'acesso externo · conectado' : 'acesso externo · ' . $acesso['detalhe'], 'on' => $acesso['on']],
+        'rapido' => ['id' => 'tunel', 'nome' => 'Acesso rápido', 'desc' => $acesso['on'] ? 'acesso externo · endereço temporário' : 'acesso externo · ' . $acesso['detalhe'], 'on' => $acesso['on']],
         default => ['id' => 'tunel', 'nome' => 'Acesso de fora', 'desc' => 'só rede local (sem túnel)', 'on' => true],
     };
     $vnc = porta_aberta(5800); // porta web do droidVNC: não incomoda o servidor VNC (5900) a cada 3 s

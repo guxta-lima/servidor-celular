@@ -51,7 +51,9 @@ function vigiar(): array {
             $add("servico:$id", 'critico', "$nome caiu", consertar($e, "servico:$id", $cmd) ?? 'Já tentei religar há pouco; veja os logs.');
         }
         $t = tunel_estado(); $ac = acesso_estado();
-        if ($ac['modo'] === 'cloudflare') {
+        if ($ac['modo'] === 'rapido' && ($rap = dominio_rapido()))   // a chave leva o endereço: mudou, avisa de novo
+            $add("rapido:$rap", 'aviso', "Endereço de fora agora: https://$rap", 'É temporário: muda quando o túnel ou o aparelho reinicia. Para um endereço fixo, use um domínio seu em Acesso.');
+        if (in_array($ac['modo'], ['cloudflare', 'rapido'], true)) {
             if (!$ac['ligado']) {
                 if (isset($parados['tunel'])) $add('parado:tunel', 'info', 'Túnel parado por você', 'Ninguém de fora acessa o painel nem os sites.');
                 else $add('tunel', 'critico', 'Túnel do Cloudflare desligado', consertar($e, 'tunel', 'tunel-cf start') ?? 'Já tentei religar há pouco.');

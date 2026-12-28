@@ -95,3 +95,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Simular aparelho que cai e volta
         run: bash testes/testar-vigia-externo.sh
+      - name: Acesso rápido (sem domínio) com um cloudflared de mentira
+        run: bash testes/testar-acesso-rapido.sh

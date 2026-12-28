@@ -1,16 +1,17 @@
-# Acesso de fora: só rede local, Cloudflare Tunnel ou VPS própria
+# Acesso de fora: só rede local, rápido sem domínio, Cloudflare Tunnel ou VPS própria
 
 Tudo isto também aparece **dentro do painel**, no menu **Acesso**. Lá os arquivos da VPS já vêm preenchidos com a
 chave do seu celular e o seu domínio. Este documento é a versão para ler com calma.
 
-| | Só rede local | Cloudflare Tunnel | VPS própria |
-|---|---|---|---|
-| Custo | grátis | grátis + domínio (~R$ 40/ano) | VPS (~R$ 25+/mês) + domínio |
-| Quem acessa | só quem está no mesmo Wi-Fi | qualquer lugar | qualquer lugar |
-| Velocidade (Brasil) | a melhor (~30 ms) | muito boa (servidor do Cloudflare em São Paulo) | depende de onde fica a VPS |
-| Precisa mexer em | nada | DNS do domínio vai para o Cloudflare | um registro A no DNS |
-| Proteção contra ataques | — | ✔ (Cloudflare) | a sua (firewall da VPS) |
-| Bom para | testar, uso em casa | a maioria das pessoas | quem já tem VPS / quer controle total |
+| | Só rede local | Rápido, sem domínio | Cloudflare Tunnel | VPS própria |
+|---|---|---|---|---|
+| Custo | grátis | grátis, sem conta | grátis + domínio (~R$ 40/ano) | VPS (~R$ 25+/mês) + domínio |
+| Quem acessa | só quem está no mesmo Wi-Fi | qualquer lugar | qualquer lugar | qualquer lugar |
+| Velocidade (Brasil) | a melhor (~30 ms) | igual à do Cloudflare Tunnel | muito boa (servidor do Cloudflare em São Paulo) | depende de onde fica a VPS |
+| Precisa mexer em | nada | nada | DNS do domínio vai para o Cloudflare | um registro A no DNS |
+| Proteção contra ataques | — | ✔ (Cloudflare) | ✔ (Cloudflare) | a sua (firewall da VPS) |
+| Endereço | IP de casa | sorteado, muda ao reiniciar | fixo | fixo |
+| Bom para | testar, uso em casa | começar agora, demonstrar | a maioria das pessoas | quem já tem VPS / quer controle total |
 
 O celular **sempre** faz uma conexão de saída (túnel). Não precisa abrir porta no roteador nem ter IP fixo, e
 funciona em qualquer Wi-Fi ou no 4G.
@@ -29,6 +30,19 @@ funciona em qualquer Wi-Fi ou no 4G.
 - Mudança de DNS leva de minutos a algumas horas para valer.
 - Se o domínio já é usado por outros sistemas (de uma empresa, por exemplo), **prefira um domínio só seu**, porque o
   Cloudflare passa a controlar todo o DNS dele.
+
+---
+
+## Caminho: rápido, sem domínio
+
+No painel: **Acesso** → **Rápido, sem domínio** → **criar endereço**. Em até 1 minuto aparece um endereço
+`https://….trycloudflare.com`, que abre de qualquer lugar. Usa o
+[Quick Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)
+do Cloudflare:
+
+- o endereço **muda** quando o túnel ou o celular reinicia; o vigia manda o novo pelo Telegram ou ntfy;
+- é oferecido para testes: sem garantia de ficar no ar, até 200 pedidos ao mesmo tempo e sem *Server-Sent Events*;
+- quem tiver o endereço chega na tela de login: use senha forte e o login em duas etapas.
 
 ---
 

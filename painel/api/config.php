@@ -13,7 +13,12 @@ function cfg(string $chave, string $padrao = ''): string {
     return ($v === false || $v === null || $v === '') ? $padrao : trim((string)$v, " \"'");
 }
 
-define('DOMINIO', cfg('DOMINIO', 'localhost'));            // ex.: celular.lab.seudominio.com.br (sem https://)
+// Acesso rápido (sem domínio): o endereço que o Cloudflare sorteou agora; o tunel-cf apaga o arquivo quando ele deixa de valer.
+function dominio_rapido(?string $arquivo = null): string {
+    $d = trim((string)@file_get_contents($arquivo ?? dirname(__DIR__, 2) . '/.tunel-rapido'));
+    return preg_match('/^[a-z0-9-]+\.trycloudflare\.com$/D', $d) ? $d : '';
+}
+define('DOMINIO', dominio_rapido() ?: cfg('DOMINIO', 'localhost'));   // ex.: celular.lab.seudominio.com.br (sem https://)
 define('URL_EXTERNA', 'https://' . DOMINIO);
 define('VNC_SENHA', cfg('VNC_SENHA'));                     // senha configurada no droidVNC-NG
 define('VNC_CHAVE', cfg('VNC_CHAVE'));                     // chave de acesso do droidVNC-NG: com ela o vigia religa a tela sozinho

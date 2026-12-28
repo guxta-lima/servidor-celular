@@ -2,6 +2,7 @@
 # acesso: liga o caminho de acesso de fora escolhido no painel (Configuração → Acesso) e desliga os outros.
 # Uso: acesso [aplicar|status]
 #   MODO_ACESSO=local       só pela rede Wi-Fi (sem túnel)
+#   MODO_ACESSO=rapido      endereço sorteado do Cloudflare, sem conta e sem domínio (tunel-cf)
 #   MODO_ACESSO=vps         túnel SSH até a sua VPS (tunel-vps: VPS_HOST, TUNEL_WS_URL)
 #   MODO_ACESSO=cloudflare  Cloudflare Tunnel (tunel-cf: CF_TOKEN)
 CONF=$HOME/.config/servidor-celular.env; [ -f "$CONF" ] && . "$CONF"
@@ -18,7 +19,7 @@ case "${1:-aplicar}" in
       vps)        # CF_JUNTO=1: o Cloudflare Tunnel fica ligado junto com a VPS (2 caminhos de fora)
                   if [ "${CF_JUNTO:-0}" = 1 ] && [ -n "${CF_TOKEN:-}" ]; then tunel-cf start; else tunel-cf stop >/dev/null 2>&1; fi
                   tunel-vps start ;;
-      cloudflare) tunel-vps stop >/dev/null 2>&1; tunel-cf start ;;
+      cloudflare|rapido) tunel-vps stop >/dev/null 2>&1; tunel-cf start ;;
       local)      tunel-vps stop >/dev/null 2>&1; tunel-cf stop >/dev/null 2>&1; echo "modo local: sem túnel (acesso só pela rede Wi-Fi)" ;;
       *)          echo "MODO_ACESSO inválido: $MODO"; exit 1 ;;
     esac ;;

@@ -35,7 +35,7 @@ sozinho** e não precisa de root.
 | | |
 |---|---|
 | 🚀 **Publica qualquer site** | estático, PHP ou Spring Boot (`.jar`) — por upload, `git push`, GitHub ou link |
-| 🌍 **Acesso de qualquer lugar** | só rede local, **Cloudflare Tunnel** (grátis) ou **VPS própria** — com assistente passo a passo |
+| 🌍 **Acesso de qualquer lugar** | só rede local, **rápido sem domínio** (grátis, um clique), **Cloudflare Tunnel** ou **VPS própria** — com assistente passo a passo |
 | 🔗 **Link direto para o site** | `seudominio/loja` abre direto no site — perfeito para mandar para alguém |
 | 🔔 **Se cuida sozinho** | vigia a cada minuto: religa o que cai e avisa no sininho — e no seu celular, por **Telegram ou ntfy** |
 | 💾 **Backup todo dia** | sites, bancos e configuração às 3h; guarda 7 e o app do Windows copia o último para o PC |
@@ -73,7 +73,7 @@ sozinho** e não precisa de root.
 | 5 | **Instalar servidor** → escolha a **limpeza** (*segura* é a recomendada) e confira a lista | 2 min |
 | 6 | **Espere** — o assistente instala Termux, tela remota e todo o servidor, mostrando cada etapa | 20–40 min |
 | 7 | Abra o painel, entre com `root` e a senha inicial e **crie sua conta de administrador** (o `root` é desativado) | 1 min |
-| 8 | Menu **Acesso** → escolha *só rede local*, *Cloudflare Tunnel* ou *VPS* e siga o assistente | 5–30 min |
+| 8 | Menu **Acesso** → escolha *só rede local*, *rápido sem domínio*, *Cloudflare Tunnel* ou *VPS* e siga o assistente | 5–30 min |
 | 9 | **Acoplar** → crie seu primeiro site → em *compartilhar*, crie o **endereço público** | 2 min |
 | 10 | (opcional) No celular do dia a dia, instale o app: `seu-endereço/app.apk` | 1 min |
 
@@ -112,7 +112,7 @@ Detalhes em [docs/APP-WINDOWS.md](docs/APP-WINDOWS.md). Código em [`windows/`](
 | 📱 **Celular-servidor** | Android 7+, 2 GB de RAM, 3 GB livres, Wi-Fi | um aparelho dedicado; iPhone não serve como servidor |
 | 🖥️ **PC** (para instalar) | Windows 10 (1809+) ou 11, 64 bits, cabo USB de dados | o app instala sozinho o resto (ADB, espelhador, WebView2) |
 | 📣 **Seu celular do dia a dia** (opcional) | app **ntfy** — [Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy) · [iPhone](https://apps.apple.com/app/ntfy/id1625396347) | para receber os avisos do servidor; funciona no iPhone também |
-| 🌐 **Domínio** (opcional) | ~R$ 40/ano | para acessar de fora com endereço próprio (Cloudflare ou VPS) |
+| 🌐 **Domínio** (opcional) | ~R$ 40/ano | só para ter um endereço fixo (Cloudflare ou VPS); sem ele, use o acesso rápido |
 
 ---
 

@@ -28,7 +28,7 @@ async function carregarAcesso() {
   try { acessoInfo = await api('acesso_info'); } catch (x) { c.innerHTML = `<p class="c-muted">${esc(x.message)}</p>`; return; }
   const a = acessoInfo, admin = st.papel === 'admin';
   acessoEscolha = acessoEscolha || a.modo;
-  const NOMEM = { local: 'só rede local', vps: 'VPS própria', cloudflare: 'Cloudflare Tunnel' };
+  const NOMEM = { local: 'só rede local', rapido: 'rápido, sem domínio', vps: 'VPS própria', cloudflare: 'Cloudflare Tunnel' };
   const est = a.estado;
   c.innerHTML = `
     <article class="card">
@@ -37,6 +37,7 @@ async function carregarAcesso() {
         ${a.dominio ? `Endereço atual: <b class="mono">https://${esc(a.dominio)}</b>` : ''}</p>
       <div class="modos">
         ${[['local', '🏠', 'Só rede local', 'Grátis, zero configuração. Só funciona para quem está no mesmo Wi-Fi do celular.', 'Para testar e para uso em casa.'],
+           ['rapido', '⚡', 'Rápido, sem domínio', 'Grátis, sem conta e sem domínio. O Cloudflare sorteia um endereço, que muda quando o celular reinicia.', 'Para começar agora e mostrar para alguém.'],
            ['cloudflare', '☁️', 'Cloudflare Tunnel', 'Grátis (só o domínio é pago, ~R$ 40/ano). Rápido no Brasil, com proteção contra ataques. Precisa de um domínio seu com DNS no Cloudflare.', 'Recomendado para a maioria.'],
            ['vps', '🖥️', 'VPS própria', 'Você aluga um servidor (VPS, a partir de ~R$ 25/mês) que recebe o túnel do celular. Controle total; precisa de um domínio (só um registro A).', 'Para quem já tem VPS ou quer controle total.']]
           .map(([m, ic, t, d, q]) => `<button type="button" class="modo ${acessoEscolha === m ? 'on' : ''}" data-modo="${m}"><span class="modo-ic">${ic}</span><b>${t}</b><small>${d}</small><em>${q}</em>${a.modo === m ? '<span class="tag">atual</span>' : ''}</button>`).join('')}
@@ -49,13 +50,26 @@ async function carregarAcesso() {
 }
 
 function carregarAcessoPassos() {
-  const el = $('#acesso-passos'), a = acessoInfo, m = acessoEscolha, dom = a.dominio || '';
+  const el = $('#acesso-passos'), a = acessoInfo, m = acessoEscolha, dom = a.modo === 'rapido' && m !== 'rapido' ? '' : a.dominio || '';
   if (m === 'local') {
     el.innerHTML = `<header class="card-h"><h2>só rede local</h2></header>
       <p>O painel e os sites ficam acessíveis só para quem está no mesmo Wi-Fi do celular:</p>
       <ul class="kv"><li><span>painel</span><b class="mono sel">http://${esc(a.local.ip || 'IP-DO-CELULAR')}:${a.local.porta}</b></li></ul>
       <p class="c-muted">Nenhum túnel fica ligado (economiza bateria e dados). Dá para trocar de caminho a qualquer momento.</p>
       <form id="f-acesso"><button class="btn btn-primary">usar só rede local</button></form>`;
+  }
+  if (m === 'rapido') {
+    el.innerHTML = `<header class="card-h"><h2>rápido, sem domínio</h2></header>
+      ${a.modo === 'rapido' ? (dom && a.estado.on
+        ? `<ul class="kv"><li><span>endereço de agora</span><a class="mono sel" href="https://${esc(dom)}/" target="_blank" rel="noopener">https://${esc(dom)}</a></li></ul>`
+        : '<p class="c-muted">Esperando o Cloudflare dar o endereço (leva até 1 minuto). <button type="button" class="btn btn-sm" id="rapido-ver">ver de novo</button></p>') : ''}
+      <p>Um clique e o servidor ganha um endereço <code>https://….trycloudflare.com</code>, que abre de qualquer lugar.</p>
+      <ul><li>O endereço <b>muda</b> toda vez que o túnel ou o celular reinicia. O novo aparece aqui e chega pelos seus avisos (Telegram ou ntfy).</li>
+        <li>O Cloudflare oferece isto para testes: <b>sem garantia de ficar no ar</b> e até 200 pedidos ao mesmo tempo.</li>
+        <li>Quem tiver o endereço chega na tela de login do painel. Use uma senha forte e o login em duas etapas.</li></ul>
+      <p class="c-muted">Para um endereço fixo, use o Cloudflare Tunnel com um domínio seu.</p>
+      ${a.modo === 'rapido' && a.estado.ligado ? '' : '<form id="f-acesso"><button class="btn btn-primary">criar endereço</button></form>'}`;
+    $('#rapido-ver')?.addEventListener('click', carregarAcesso);
   }
   if (m === 'cloudflare') {
     el.innerHTML = `<header class="card-h"><h2>Cloudflare Tunnel — passo a passo</h2></header>
